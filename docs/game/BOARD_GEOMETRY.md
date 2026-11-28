@@ -1,6 +1,6 @@
 # Island board geometry prototype
 
-The standard board is a radius-two axial coordinate set `(q, r)` with column sizes 3–4–5–4–3. The expanded 5–6 player board inserts one additional five-hex column horizontally, producing 3–4–5–5–4–3 and 24 total hexes. Iteration is deterministic: ascending `q`, then ascending `r`. Every hex ID is `h:q,r` using signed decimal integers.
+The standard board is a radius-two axial coordinate set `(q, r)` with column sizes 3–4–5–4–3. The expanded board inserts one additional five-hex column horizontally, producing 3–4–5–5–4–3 and 24 total hexes. Iteration is deterministic: ascending `q`, then ascending `r`. Every hex ID is `h:q,r` using signed decimal integers.
 
 Twin Capes has five horizontal rows. Each `+` is one of the three new land hexes in the north or south crossing, `L` is existing land, and `~` is a lake hex. Hexes in neighboring rows are offset by half a tile.
 

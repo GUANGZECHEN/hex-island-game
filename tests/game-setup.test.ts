@@ -43,7 +43,7 @@ test('game setup validates player counts and identity', () => {
 });
 
 
-for (const count of [5,6]) test(`${count}-player expanded setup uses the 24-hex board and normal snake placement`,()=>{
+for (const count of [2,3,4,5,6]) test(`${count}-player expanded setup uses the 24-hex board and normal snake placement`,()=>{
  let state=createGame(321,Array.from({length:count},(_,i)=>`p${i}`),undefined,{boardLayout:'expanded-5-6'});
  const initial=structuredClone(state),geometry=createIslandBoard('expanded-5-6'),order:number[]=[];
  assert.equal(state.board.layout,'expanded-5-6');assert.equal(state.board.hexes.length,24);assert.equal(state.board.hexes.filter(hex=>hex.terrain==='desert').length,2);
@@ -63,7 +63,8 @@ for (const count of [5,6]) test(`${count}-player expanded setup uses the 24-hex 
 
 test('expanded and standard player-count limits are enforced separately',()=>{
  assert.throws(()=>createGame(1,['a','b','c','d','e']));
- assert.throws(()=>createGame(1,['a','b','c','d'],undefined,{boardLayout:'expanded-5-6'}));
+ for(const count of [2,3,4])assert.doesNotThrow(()=>createGame(1,Array.from({length:count},(_,i)=>String(i)),undefined,{boardLayout:'expanded-5-6'}));
+ assert.throws(()=>createGame(1,['a'],undefined,{boardLayout:'expanded-5-6'}));
  assert.doesNotThrow(()=>createGame(1,['a','b','c','d','e'],undefined,{boardLayout:'expanded-5-6'}));
  assert.doesNotThrow(()=>createGame(1,['a','b','c','d','e','f'],undefined,{boardLayout:'expanded-5-6'}));
  assert.throws(()=>createGame(1,['a','b','c','d','e','f','g'],undefined,{boardLayout:'expanded-5-6'}));

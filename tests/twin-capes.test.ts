@@ -9,7 +9,7 @@ const tokenDeck = [2,3,3,3,4,4,4,5,5,5,6,6,8,8,9,9,9,10,10,10,11,11,11,12];
 
 test('Twin Capes has three crossings and two enclosed two-hex lakes on its 25-land footprint', () => {
   assert.deepEqual(boardPlayerRange('standard'), {min:2,max:4});
-  assert.deepEqual(boardPlayerRange('expanded-5-6'), {min:5,max:6});
+  assert.deepEqual(boardPlayerRange('expanded-5-6'), {min:2,max:6});
   assert.deepEqual(boardPlayerRange('twin-capes'), {min:2,max:6});
   assert.equal(isBoardLayout('twin-capes'), true);
   for (const value of [null, 1, {}, '__proto__', 'toString']) assert.equal(isBoardLayout(value), false);

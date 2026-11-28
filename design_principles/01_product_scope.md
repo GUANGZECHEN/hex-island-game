@@ -3,12 +3,12 @@
 ## Approved MVP scope
 
 - A browser-based game supporting desktop and mobile.
-- Remote multiplayer for 2–6 players, using a host-selected standard 2–4 player board or expanded 5–6 player board.
+- Remote multiplayer for 2–6 players. In Classic, the host explicitly selects the standard 19-hex map for 2–4 players, the expanded 24-hex map for 2–6 players, or Twin Capes for 2–6 players; map choice is independent of the seated player count.
 - Private rooms using invitation links or room codes.
 - After a multiplayer game starts, a valid room invitation may join as a live spectator with public-only game information and no gameplay controls.
 - Classic base-game Catan-inspired mechanics: a hexagonal map, dice, resource production, construction, trading, development cards, the robber, and victory conditions.
 - No account registration required.
-- No ranking system. Remote multiplayer has no AI opponents; local play may optionally use one to five deterministic test bots, with Player 1 as the only human viewer. Bot count determines total local player count as one human plus the selected bots; five or six total local players use the expanded 5–6 player board automatically. In two-player Harbor Co-op, the human occupies the city-start seat and the single teammate Bot occupies the settlement-and-roads seat.
+- No ranking system. Remote multiplayer has no AI opponents; local play may optionally use one to five deterministic test bots, with Player 1 as the only human viewer. Bot count determines total local player count as one human plus the selected bots, but never silently changes the selected map. In two-player Harbor Co-op, the human occupies the city-start seat and the single teammate Bot occupies the settlement-and-roads seat.
 - Prefer free or low-cost deployment.
 - Use original project branding and visual assets.
 
@@ -16,7 +16,7 @@ Detailed rules and implementation choices require the appropriate approved speci
 
 ## Private-room access
 
-The game website may be publicly accessible. Joining or spectating a private game room requires a valid invitation or capability; possession of the website URL alone does not grant access to a private room. Before game start, invitations may claim an available player seat up to the selected board version's capacity: four seats on the standard board or six seats on the expanded board. After game start, new invite holders join as spectators unless they present an existing player seat capability.
+The game website may be publicly accessible. Joining or spectating a private game room requires a valid invitation or capability; possession of the website URL alone does not grant access to a private room. Before game start, invitations may claim an available player seat up to the selected map's capacity: four seats on the standard map or six seats on the expanded or Twin Capes map. After game start, new invite holders join as spectators unless they present an existing player seat capability.
 
 ## Harbor-order cooperative mode (2026-11-15)
 

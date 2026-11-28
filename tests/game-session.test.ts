@@ -199,7 +199,7 @@ test('nicknames are display-only, propagate in lobby/snapshots and survive recov
 });
 
 
-for(const count of [5,6])test(`expanded room starts with ${count} connected ready players and advertises its board version`,()=>{
+for(const count of [2,3,4,5,6])test(`expanded room starts with ${count} connected ready players and advertises its board version`,()=>{
  const messages=new Map<string,any[]>(),published:any[]=[];let serial=0;
  const host=new HostSession(
   (peer,text)=>messages.set(peer,[...(messages.get(peer)??[]),JSON.parse(text)]),
@@ -238,13 +238,21 @@ test('expanded room admits six seats and rejects a seventh before start',()=>{
  assert.equal(host.lobby().length,6);
 });
 
-test('expanded room cannot start until it has at least five players',()=>{
+test('expanded room requires at least two ready players',()=>{
  let serial=0;
  const host=new HostSession(()=>{},()=>{},()=>String(++serial).padStart(43,'a'),()=>0,{boardLayout:'expanded-5-6'});
- const send=(id:string,message:object)=>host.receive(id,JSON.stringify({protocol:1,...message}));
- for(let i=2;i<=4;i++){send(`p${i}`,{type:'hello'});send(`p${i}`,{type:'ready',ready:true});}
  host.setHostReady(true);
- assert.throws(()=>host.start(1),/Five to six/);
+ assert.throws(()=>host.start(1),/Two to six/);
+});
+
+test('two-player expanded checkpoint survives JSON roundtrip and same-room restart',()=>{
+ let serial=0;const host=new HostSession(()=>{},()=>{},()=>String(++serial).padStart(43,'a'),()=>0,{boardLayout:'expanded-5-6'});
+ host.receive('guest',JSON.stringify({protocol:1,type:'hello'}));host.receive('guest',JSON.stringify({protocol:1,type:'ready',ready:true}));host.setHostReady(true);host.start(12345);
+ host.restart();assert.equal(host.recovery().authority.state.board.layout,'expanded-5-6');assert.equal(host.recovery().authority.state.board.seed,12345);assert.equal(host.recovery().seats.length,2);
+ const checkpoint=parseSessionRecovery(JSON.parse(JSON.stringify(host.recovery())));
+ assert.ok(checkpoint);assert.equal(checkpoint.authority.state.board.layout,'expanded-5-6');assert.equal(checkpoint.authority.state.board.seed,12345);
+ const restored=HostSession.fromRecovery(()=>{},()=>{},()=>String(++serial).padStart(43,'a'),()=>0,checkpoint);
+ assert.equal(restored.recovery().authority.state.board.layout,'expanded-5-6');
 });
 
 test('host selects map and seed inside the lobby and every player sees the selection',()=>{

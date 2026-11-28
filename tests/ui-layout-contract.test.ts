@@ -133,7 +133,7 @@ test('public gameplay actions surface as centered board alerts without replacing
 });
 
 
-test('local test bot selector supports one through five bots and expands the board at five total players',()=>{
+test('local test bot selector supports one through five bots and retains the selected board',()=>{
  const html=readFileSync('index.html','utf8');
  const ui=readFileSync('src/game-ui.ts','utf8');
  const targets=readFileSync('src/game/ui/targets.ts','utf8');
@@ -145,7 +145,7 @@ test('local test bot selector supports one through five bots and expands the boa
  assert.ok(local.includes("botCount===1?'Bot'"));
  assert.ok(local.includes("const humanId=botCount>0?'Player 1':null"));
  assert.ok(local.includes("mode==='harbor-coop'?[...botIds,humanId]:[humanId,...botIds]"));
- assert.ok(local.includes("totalPlayers>=5?'expanded-5-6':'standard'"));
+ assert.ok(local.includes("const boardLayout:BoardLayout=boardChoice"));
  assert.ok(ui.includes("localBotIds=new Set(settings.botIds)"));
  assert.ok(ui.includes("if(settings.humanId){viewer=settings.humanId;"));
  assert.ok(readFileSync('src/style.css','utf8').includes('.development-row[hidden]{display:none}'));
@@ -157,7 +157,7 @@ test('local test bot selector supports one through five bots and expands the boa
  assert.ok(ui.includes('function refreshLocalMapPreview()'));
  assert.ok(ui.includes('startLocalRound(activeLocalRoom)'));
  assert.ok(ui.includes("localSeats.value=String(count+1);localSeats.disabled=true"));
- assert.ok(ui.includes("count>=5?'expanded 24-hex board':'standard 19-hex board'"));
+ assert.ok(ui.includes("choice==='expanded-5-6'?'expanded 24-hex board':'standard 19-hex board'"));
  assert.ok(ui.includes("if(old.currentSeat!==next.currentSeat&&localBotIds.size===0&&next.phase!=='finished')handoff"));
  assert.ok(ui.includes('pendingLocalBot'));
  assert.ok(ui.includes('scheduleLocalBot()'));

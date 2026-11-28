@@ -11,7 +11,7 @@ const sampleCount = 20;
 // Vite adds this only to the QA build held in memory. The shipped game has no
 // fixture setter. Measurements go through the game's normal controls/reducers.
 function prepareDenseBoard() {
-  activeLocalRoom = createLocalRoomSettings(86420, 6, 0);
+  activeLocalRoom = createLocalRoomSettings(86420, 6, 0, 'classic', undefined, 'expanded-5-6');
   const next = createGame(86420, activeLocalRoom.ids, () => 0, { boardLayout: activeLocalRoom.boardLayout });
   const graph = createIslandBoard(next.board.layout);
   const occupied = new Set();
@@ -307,6 +307,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     url.searchParams.set('qa3d', '1');
     await page.goto(url.href);
     await page.locator('#local-room-create').click();
+    await page.locator('#local-board-version').selectOption('expanded-5-6');
     await page.locator('#seats').selectOption('6');
     await page.locator('#seed').fill('86420');
     await page.locator('#start').click();

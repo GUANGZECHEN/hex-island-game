@@ -155,7 +155,7 @@ const applyTurnCommand = (s:GameState, c:Parameters<typeof localTurn>[1]) => app
 const applyBuildCommand = (s:GameState, c:Parameters<typeof localBuild>[1]) => applyWithLocalUndo(s,c,localBuild);
 const applyEconomyCommand = (s:GameState, c:Parameters<typeof localEconomy>[1]) => applyWithLocalUndo(s,c,localEconomy);
 const applyHarborCommand=(s:GameState,c:HarborCommand)=>applyWithLocalUndo(s,c,localHarbor);
-const localBoardChoice=(): 'auto'|'twin-capes' => el<HTMLSelectElement>('local-board-version').value==='twin-capes'?'twin-capes':'auto';
+const localBoardChoice=(): 'standard'|'expanded-5-6'|'twin-capes' => {const value=el<HTMLSelectElement>('local-board-version').value;return value==='twin-capes'||value==='expanded-5-6'?value:'standard';};
 const localMode=()=>el<HTMLSelectElement>('local-game-mode').value as GameMode;
 const localOptionalRules=()=>({catchUp:localMode()==='classic'&&el<HTMLInputElement>('local-rule-catch-up').checked,
  ships:localMode()==='classic'&&el<HTMLInputElement>('local-rule-ships').checked});
@@ -782,15 +782,20 @@ function refreshLocalMapPreview(){
  const input=el<HTMLInputElement>('seed'),preview=el('local-map-preview');
  const bots=Number(el<HTMLSelectElement>('local-bot-count').value),selected=Number(el<HTMLSelectElement>('seats').value);
  const count=bots>0?bots+1:selected;
- const boardLabel=localBoardChoice()==='twin-capes'?'Twin Capes · 25 land hexes · two lakes · unlimited ship supply':count>=5?'expanded 24-hex board':'standard 19-hex board';
- el('local-board-layout').textContent=`${count} players · ${boardLabel}`;
+ const choice=localBoardChoice();
+ const boardLabel=choice==='twin-capes'?'Twin Capes · 25 land hexes · two lakes · unlimited ship supply':choice==='expanded-5-6'?'expanded 24-hex board':'standard 19-hex board';
+ const status=el('local-board-layout'),start=el<HTMLButtonElement>('start');
+ status.textContent=`${count} players · ${boardLabel}`;
+ start.disabled=true;
  if(!input.value||!input.validity.valid){preview.textContent='Enter a valid map seed.';return;}
+ renderIslandBoard(preview,generateBoardSetup(input.valueAsNumber,choice));
+ const svg=preview.querySelector('svg');
+ if(svg){svg.removeAttribute('aria-hidden');svg.setAttribute('aria-label',`Local map preview, seed ${input.valueAsNumber}, ${count} players`);}
  try{
-  const settings=createLocalRoomSettings(input.valueAsNumber,selected,bots,localMode(),localOptionalRules(),localBoardChoice());
-  renderIslandBoard(preview,generateBoardSetup(settings.seed,settings.boardLayout));
-  const svg=preview.querySelector('svg');
-  if(svg){svg.removeAttribute('aria-hidden');svg.setAttribute('aria-label',`Local map preview, seed ${settings.seed}, ${count} players`);}
- }catch(error){preview.textContent=error instanceof Error?error.message:'Invalid local room settings.';}
+  createLocalRoomSettings(input.valueAsNumber,selected,bots,localMode(),localOptionalRules(),choice);
+  start.disabled=false;
+ }catch(error){status.textContent+=` · ${error instanceof Error?error.message:'Invalid local room settings.'}`;}
+
 }
 function startLocalRound(settings:LocalRoomSettings){
  localMusicRound++;
@@ -849,7 +854,7 @@ const updateLocalMode=()=>{
  if(coop){localSeats.value='2';if(Number(localBotCount.value)>1)localBotCount.value='1';}
  localSeats.disabled=coop||Number(localBotCount.value)>0;
  localBoardSelect.disabled=coop;
- if(coop)localBoardSelect.value='auto';
+ if(coop)localBoardSelect.value='standard';
  const twin=localBoardChoice()==='twin-capes';
  localShips.disabled=coop||twin;
  localShips.checked=!coop&&(twin||standardLocalShips);

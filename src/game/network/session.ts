@@ -270,7 +270,7 @@ export class HostSession {
  start(seed:number){
   const {min,max}=boardPlayerRange(this.boardLayout);
   const countValid=this.mode==='harbor-coop'?this.seats.length===2:this.seats.length>=min&&this.seats.length<=max;
-  if(this.authority||!countValid||this.seats.some(s=>!s.connected||!s.ready))throw new Error(this.boardLayout==='twin-capes'?'Two to six connected, ready players are required for Twin Capes.':this.boardLayout==='expanded-5-6'?'Five to six connected, ready players are required for the 5–6 player board.':'Two to four connected, ready players are required for the standard board.');
+  if(this.authority||!countValid||this.seats.some(s=>!s.connected||!s.ready))throw new Error(this.boardLayout==='twin-capes'?'Two to six connected, ready players are required for Twin Capes.':this.boardLayout==='expanded-5-6'?'Two to six connected, ready players are required for the expanded board.':'Two to four connected, ready players are required for the standard board.');
   if(!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw new Error('Invalid map seed.');
   this.mapSeed=seed;this.gameId=this.token();const state=createGame(seed,this.seats.map(s=>s.id),this.random,{qaTwoPlayers:this.qaTwoPlayers,boardLayout:this.boardLayout,mode:this.mode,rules:this.effectiveRules()});this.authority=new HostAuthority(this.gameId,state,this.random);this.recovering=false;this.announce();this.emitCheckpoint();this.broadcast();
  }

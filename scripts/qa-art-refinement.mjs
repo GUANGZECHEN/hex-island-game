@@ -15,7 +15,7 @@ const inspect = () => page.evaluate(() => window.__hex3D.inspect());
 async function ready() { await page.waitForFunction(() => window.__hex3D?.inspect().mode === '3d' && window.__hex3D.inspect().frames > 0); await delay(180); }
 async function start(players) {
   await page.goto(url.href, { waitUntil: 'networkidle' });
-  await page.locator('#local-room-create').click(); await page.locator('#seats').selectOption(String(players)); await page.locator('#seed').fill('24680');
+  await page.locator('#local-room-create').click(); if(players>4) await page.locator('#local-board-version').selectOption('expanded-5-6'); await page.locator('#seats').selectOption(String(players)); await page.locator('#seed').fill('24680');
   await page.locator('#start').click(); if (await page.locator('#pass').isVisible()) await page.locator('#reveal').click(); await ready();
 }
 try {

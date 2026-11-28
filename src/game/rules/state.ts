@@ -76,7 +76,7 @@ export function createGame(seed: number, ids: readonly string[], secureRandom?: 
   if(!validCount||ids.some(id=>typeof id!=='string'||!id)||new Set(ids).size!==ids.length){
     const requirement={
       standard:'The standard board requires two to four distinct player IDs.',
-      'expanded-5-6':'The 5–6 player board requires five or six distinct player IDs.',
+      'expanded-5-6':'The expanded board requires two to six distinct player IDs.',
       'twin-capes':'Twin Capes requires two to six distinct player IDs.',
     };
     throw new Error(requirement[boardLayout]);

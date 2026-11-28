@@ -34,7 +34,7 @@ async function ready(page) { await page.waitForFunction(() => window.__hex3D?.in
 async function reveal(page) { if (await page.locator('#pass').isVisible()) await page.locator('#reveal').click(); }
 async function startLocal(page, count, seed = '24680') {
   await page.goto(url.href, { waitUntil: 'networkidle' });
-  await page.locator('#local-room-create').click(); await page.locator('#seats').selectOption(String(count)); await page.locator('#seed').fill(seed);
+  await page.locator('#local-room-create').click(); if(count>4) await page.locator('#local-board-version').selectOption('expanded-5-6'); await page.locator('#seats').selectOption(String(count)); await page.locator('#seed').fill(seed);
   await page.locator('#start').click(); await reveal(page); await ready(page);
 }
 async function canvasPlace(page, action) {

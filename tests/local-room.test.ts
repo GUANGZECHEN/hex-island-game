@@ -3,21 +3,27 @@ import assert from 'node:assert/strict';
 import { createLocalRoomSettings } from '../src/game/ui/local-room.ts';
 import { createGame } from '../src/game/rules/state.ts';
 
-test('local lobby maps seat/bot choice to standard or expanded board',()=>{
+test('local lobby keeps the selected map independent of seat and bot counts',()=>{
  for(let count=2;count<=6;count++){
-  const settings=createLocalRoomSettings(24680,count,0);
-  assert.equal(settings.totalPlayers,count);
-  assert.equal(settings.boardLayout,count>=5?'expanded-5-6':'standard');
-  assert.deepEqual(settings.ids,Array.from({length:count},(_,i)=>`Player ${i+1}`));
-  assert.equal(createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout}).board.hexes.length,count>=5?24:19);
+  for(const bots of [0,count-1]){
+   const settings=createLocalRoomSettings(24680,bots>0?2:count,bots,'classic',undefined,'expanded-5-6');
+   assert.equal(settings.totalPlayers,count);assert.equal(settings.boardLayout,'expanded-5-6');
+   assert.equal(settings.ids.length,count);
+   if(bots>0){
+    assert.equal(settings.humanId,'Player 1');assert.equal(settings.ids[0],'Player 1');
+    assert.equal(settings.ids[1],bots===1?'Bot':'Bot 1');
+    assert.deepEqual(settings.botIds,Array.from({length:bots},(_,i)=>bots===1?'Bot':`Bot ${i+1}`));
+   }else{
+    assert.equal(settings.humanId,null);
+    assert.deepEqual(settings.ids,Array.from({length:count},(_,i)=>`Player ${i+1}`));
+   }
+   assert.equal(createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout}).board.hexes.length,24);
+  }
  }
- for(let botCount=1;botCount<=5;botCount++){
-  const settings=createLocalRoomSettings(13579,2,botCount);
-  assert.equal(settings.totalPlayers,botCount+1);
-  assert.equal(settings.ids.length,botCount+1);
-  assert.equal(settings.ids[0],'Player 1');
-  assert.equal(settings.ids[1],botCount===1?'Bot':'Bot 1');
-  assert.equal(settings.boardLayout,botCount>=4?'expanded-5-6':'standard');
+ for(const count of [2,3,4])assert.equal(createLocalRoomSettings(1,count,0).boardLayout,'standard');
+ for(const count of [5,6]){
+  assert.throws(()=>createLocalRoomSettings(1,count,0),/Standard board supports 2–4/);
+  assert.throws(()=>createLocalRoomSettings(1,2,count-1),/Standard board supports 2–4/);
  }
 });
 test('local room validates seed and player settings before starting',()=>{
@@ -26,7 +32,7 @@ test('local room validates seed and player settings before starting',()=>{
  for(const bots of [-1,6,1.5])assert.throws(()=>createLocalRoomSettings(1,3,bots),/bots/);
 });
 test('new local round can recreate clean initial state on same map with identical participants',()=>{
- const settings=createLocalRoomSettings(81234,5,2);
+ const settings=createLocalRoomSettings(81234,2,1,'classic',undefined,'expanded-5-6');
  const first=createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout});
  first.players[0].hand.brick=3;
  first.buildings['v-test']={playerId:'Player 1',kind:'settlement'};
@@ -49,6 +55,7 @@ test('co-op bot game assigns the human the city seat while hotseat keeps its ide
  assert.deepEqual(hotseat.ids,['Player 1','Player 2']);
  assert.equal(hotseat.humanId,null);
  assert.deepEqual(hotseat.botIds,[]);
+ assert.throws(()=>createLocalRoomSettings(10,2,0,'harbor-coop',undefined,'expanded-5-6'),/Classic/);
 });
 
 test('Twin Capes is selectable at every Classic table size with mandatory ships',()=>{

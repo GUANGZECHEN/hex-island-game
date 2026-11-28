@@ -105,22 +105,40 @@ async function assertRoomWorkspaceLayout(page,label){
 }
 
 try{
+  // Expanded is playable at each smaller table size as an explicit choice.
+  for(const count of ['2','3','4']){
+    await host.goto(qaUrl,{waitUntil:'networkidle'});
+    await host.getByRole('button',{name:'Create local room'}).click();
+    await host.locator('#local-board-version').selectOption('expanded-5-6');
+    await host.locator('#seats').selectOption(count);
+    await host.locator('#start').click();
+    if(await host.locator('#pass').isVisible())await host.locator('#reveal').click();
+    await host.locator('#game').waitFor({state:'visible'});
+    if(await host.locator('#player-strip .player-summary').count()!==Number(count)||await host.locator('#board [data-hex-id]').count()!==24)throw new Error('Expanded board failed to start with '+count+' players.');
+  }
   // Local-only deterministic bot range: one human plus up to five bots.
   await host.goto(qaUrl,{waitUntil:'networkidle'});
   if(await host.locator('#local-room-lobby').isVisible())throw new Error('Local map controls were exposed before creating a local room.');
   await host.getByRole('button',{name:'Create local room'}).click();
   await host.locator('#local-room-lobby').waitFor({state:'visible'});
   if(await host.locator('#local-map-preview [data-hex-id]').count()!==19)throw new Error('Local room initial preview did not show the standard map.');
+  await host.locator('#local-board-version').selectOption('expanded-5-6');
+  for(const count of ['2','3','4']){
+    await host.locator('#seats').selectOption(count);
+    if(await host.locator('#local-board-version').inputValue()!=='expanded-5-6'||await host.locator('#local-map-preview [data-hex-id]').count()!==24||await host.locator('#start').isDisabled())throw new Error('Expanded board selection did not persist for '+count+' players.');
+  }
+  await host.locator('#local-board-version').selectOption('standard');
   await host.locator('#local-bot-count').selectOption('4');
   if(await host.locator('#seats').inputValue()!=='5'||!(await host.locator('#seats').isDisabled()))throw new Error('Four-bot mode did not lock the game to five players.');
-  if(await host.locator('#local-map-preview [data-hex-id]').count()!==24)throw new Error('Local room did not switch to expanded preview for five seats.');
+  if(await host.locator('#local-board-version').inputValue()!=='standard'||await host.locator('#local-map-preview [data-hex-id]').count()!==19||!(await host.locator('#start').isDisabled())||!(await host.locator('#local-board-layout').textContent())?.includes('2–4 players'))throw new Error('Invalid standard board must remain selected with preview and capacity error.');
+  await host.locator('#local-board-version').selectOption('expanded-5-6');
   await host.locator('#local-bot-count').selectOption('5');
   if(await host.locator('#seats').inputValue()!=='6'||!(await host.locator('#seats').isDisabled()))throw new Error('Five-bot mode did not lock the game to six players.');
   await host.locator('#seed').fill('86420');
   await host.getByRole('button',{name:'Start game'}).click();
   await host.locator('#game').waitFor({state:'visible'});
   if(await host.locator('#player-strip .player-summary').count()!==6)throw new Error('Five-bot mode did not create six player cards.');
-  if(await host.locator('#board [data-hex-id]').count()!==24)throw new Error('Five-bot mode did not automatically use the expanded board.');
+  if(await host.locator('#board [data-hex-id]').count()!==24)throw new Error('Five-bot mode did not use the selected expanded board.');
   if(!(await host.locator('#connection-summary').textContent())?.includes('5 test bots enabled'))throw new Error('Five-bot mode status was missing.');
   if(!(await host.locator('#local-restart').isVisible()))throw new Error('Local restart was not available during an active bot game.');
   host.once('dialog',dialog=>dialog.accept());
@@ -794,7 +812,21 @@ try{
   await hostRecovered.locator('#room-start').click();
   await hostRecovered.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Seed 67890')&&document.querySelector('#turn-banner')?.textContent?.includes('Harbor Co-op'),null,{timeout:15000});
   await guestRecovered.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Seed 67890')&&document.querySelector('#turn-banner')?.textContent?.includes('Harbor Co-op'),null,{timeout:15000});
-  console.log('E2E passed: immediate board, room setup, role switching, reconnect/recovery, restart, abort and reconfigure.');
+  // Reconfigure the same two-seat room to Expanded Classic and verify both clients.
+  hostRecovered.once('dialog',dialog=>dialog.accept());
+  await hostRecovered.locator('#game-change-map').click();
+  for(const page of recoveredPages)await page.waitForFunction(()=>document.body.classList.contains('room-configuring')&&document.querySelector('#room-map-lobby')?.getClientRects().length>0,null,{timeout:15000});
+  await hostRecovered.locator('#room-game-mode').selectOption('classic');
+  await hostRecovered.locator('#room-board-version').selectOption('expanded-5-6');
+  await hostRecovered.locator('#room-seed').fill('13579');
+  await hostRecovered.locator('#room-seed').dispatchEvent('change');
+  for(const page of recoveredPages)await page.waitForFunction(()=>document.querySelector('#room-game-mode')?.value==='classic'&&document.querySelector('#room-board-version')?.value==='expanded-5-6'&&document.querySelector('#room-seed')?.value==='13579'&&document.querySelectorAll('#room-map-preview [data-hex-id]').length===24,null,{timeout:15000});
+  await hostRecovered.locator('#room-ready').click();
+  await guestRecovered.locator('#room-ready').click();
+  await hostRecovered.waitForFunction(()=>!document.querySelector('#room-start')?.disabled,null,{timeout:15000});
+  await hostRecovered.locator('#room-start').click();
+  for(const page of recoveredPages)await page.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Seed 13579')&&document.querySelector('#game-status')?.textContent?.includes('phase: setup-settlement')&&document.querySelectorAll('#board [data-hex-id]').length===24&&document.querySelectorAll('#player-strip .player-summary').length===2,null,{timeout:15000});
+  console.log('E2E passed: immediate board, room setup, role switching, reconnect/recovery, restart, abort and reconfigure, and two-player Expanded Classic.');
 } finally {
   await spectatorContext.close();
   await guestContext.close();

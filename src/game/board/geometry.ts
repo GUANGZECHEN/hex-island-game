@@ -1,7 +1,7 @@
 /** Logical board topology. All identities use integer lattice coordinates. */
 const PLAYER_RANGES = {
   standard: { min: 2, max: 4 },
-  'expanded-5-6': { min: 5, max: 6 },
+  'expanded-5-6': { min: 2, max: 6 },
   'twin-capes': { min: 2, max: 6 },
 } as const;
 
