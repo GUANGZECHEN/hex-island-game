@@ -17,12 +17,13 @@
 #game.board-workspace .board-command-column #private-hand-card .piece-supply {margin-top:.25rem}
 
 @media(min-width:1101px) {
-  /* The middle track follows the actual rendered SVG width, not spare monitor width. */
+  /* The stage is flush with the panel; the middle track receives all width
+     left after the readable side trays and their narrow gaps. */
   #game.board-workspace .board-stage {
     grid-template-columns: var(--compact-player-width,230px) minmax(0,1fr) var(--compact-control-width,330px);
     gap: var(--compact-gap,8px);
     width: 100%;
-    max-width: var(--compact-stage-width,100%);
+    max-width: none;
     margin-inline: auto;
   }
   #game.board-workspace .board-player-column,
