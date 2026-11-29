@@ -177,6 +177,29 @@ try{
    check(renderer+': v3 exposes no development card purchase, play or hand controls');
    await page.evaluate(()=>window.__harborFixture.load('seven'));
    const beforeSeven=await page.evaluate(()=>window.__harborFixture.snapshot());
+   if(renderer==='2d')await page.evaluate(()=>{
+    const board=document.querySelector('#board'),trace=[];
+    window.__harborOverlayTrace=trace;
+    const snap=label=>{
+     const overlay=board.querySelector('.board-roll-overlay'),effect=window.__hex3D?.inspect()?.rollEffect??null;
+     trace.push({label,at:performance.now(),connected:!!overlay,
+      gains:board.querySelectorAll('.board-roll-gain-resource').length,effect,
+      hidden:document.hidden,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches});
+    };
+    const relevant=node=>node instanceof Element&&(node.matches('.board-roll-overlay,.board-roll-gain,.board-roll-gain-resource')||!!node.querySelector('.board-roll-gain,.board-roll-gain-resource'));
+    const observer=new MutationObserver(records=>{
+     for(const record of records)for(const [kind,nodes] of [['added',record.addedNodes],['removed',record.removedNodes]])for(const node of nodes)if(relevant(node)){
+      trace.push({label:kind,at:performance.now(),className:node.getAttribute('class'),resources:node.querySelectorAll('.board-roll-gain-resource').length});
+     }
+     snap('mutation');
+    });
+    observer.observe(board,{childList:true,subtree:true});
+    document.addEventListener('click',event=>{
+     if(!event.target.closest('#actions [data-action="dice"]'))return;
+     snap('roll-click');for(const ms of [0,400,850,1400,2600,3500,5000])setTimeout(()=>snap('after-'+ms),ms);
+    },{capture:true,once:true});
+    snap('armed');
+   });
    await page.getByRole('button',{name:'Roll dice',exact:true}).click();
    const seven=await page.evaluate(()=>window.__harborFixture.snapshot());
    assert.equal(seven.dice[0]+seven.dice[1],7);assert.equal(seven.phase,'action');
@@ -202,7 +225,11 @@ try{
      assert.deepEqual(shown,expected);
     }
    }else{
-    await page.waitForFunction(()=>document.querySelectorAll('.board-roll-gain-resource').length===4,null,{timeout:7000});
+    await page.evaluate(()=>window.__harborOverlayTrace.push({label:'wait-start',at:performance.now(),gains:document.querySelectorAll('.board-roll-gain-resource').length}));
+    try{await page.waitForFunction(()=>document.querySelectorAll('.board-roll-gain-resource').length===4,null,{timeout:7000});}
+    finally{await page.evaluate(()=>window.__harborOverlayTrace.push({label:'wait-end',at:performance.now(),gains:document.querySelectorAll('.board-roll-gain-resource').length,effect:window.__hex3D?.inspect()?.rollEffect??null}));}
+    report.overlayDiagnostics=await page.evaluate(()=>window.__harborOverlayTrace);
+    console.log('2D roll overlay trace summary:',JSON.stringify(report.overlayDiagnostics.filter(item=>['roll-click','wait-start','wait-end'].includes(item.label)).map(({label,at,gains})=>({label,at,gains}))));
     labels=await page.locator('.board-roll-gain-resource').evaluateAll(ns=>ns.map(n=>n.getAttribute('data-resource')+': '+n.textContent.trim().slice(1))).then(ns=>ns.sort());
     for(const player of seven.players){
      const home=Object.entries(beforeSeven.buildings).find(([,building])=>building.playerId===player.id)[0];
@@ -271,5 +298,5 @@ try{
   await hc.close();await gc.close();await sc.close();
  }
  assert.deepEqual(report.errors,[]);
-}catch(e){report.error=String(e.stack||e);console.error(report.error);process.exitCode=1;try{await page?.screenshot({path:`${evidence}/failure.png`,fullPage:true});}catch{}}
+}catch(e){report.error=String(e.stack||e);console.error(report.error);process.exitCode=1;try{report.overlayDiagnostics=await page?.evaluate(()=>window.__harborOverlayTrace??null);if(report.overlayDiagnostics)console.error('2D roll overlay trace:',JSON.stringify(report.overlayDiagnostics));}catch{}try{await page?.screenshot({path:`${evidence}/failure.png`,fullPage:true});}catch{}}
 finally{await writeFile(`${evidence}/report.json`,JSON.stringify(report,null,2));await browser?.close();server?.kill('SIGTERM');if(!process.env.QA_URL){await rm(html,{force:true});await rm(source,{force:true});}}
