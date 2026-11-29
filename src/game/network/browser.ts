@@ -1,11 +1,11 @@
 import { RoomClient, RoomError, type CheckpointMeta, type StoredCheckpoint } from '../../rooms';
 import { HostSession } from './session';
 import type { projectState, projectSpectatorState } from './authority';
-import { GENERATOR_VERSION } from '../board/setup';
+import { GENERATOR_VERSION, LAKEHEART_VERSION } from '../board/setup';
 import { parseSessionRecovery } from './recovery';
 import { isTwoPlayerQa } from './qa';
 import type { GameMode } from '../rules/harbor';
-import { boardPlayerRange, isBoardLayout, type BoardLayout } from '../board/geometry';
+import { boardPlayerRange, boardRequiresShips, isBoardLayout, type BoardLayout } from '../board/geometry';
 import { validateOptionalRules, type OptionalRules } from '../rules/optional-rules.ts';
 import type { TurnClockSnapshot } from '../rules/turn-clock.ts';
 import { isRoomMusicMessage, RoomMusicGuest, type RoomMusicBus } from './room-music.ts';
@@ -157,14 +157,14 @@ export function initializeNetwork(callbacks:Callbacks):BrowserGame {
   const mapSeed=el<HTMLInputElement>('room-seed');
   if(Number.isSafeInteger(lobby.mapSeed)&&Number(lobby.mapSeed)>=0&&Number(lobby.mapSeed)<=0xffffffff)mapSeed.value=String(lobby.mapSeed);
   // Older Twin Capes hosts did not advertise a generator version.
-  if(boardLayout==='twin-capes')mapSeed.dataset.generatorVersion=typeof lobby.mapVersion==='string'?lobby.mapVersion:GENERATOR_VERSION;
+  if(boardRequiresShips(boardLayout))mapSeed.dataset.generatorVersion=typeof lobby.mapVersion==='string'?lobby.mapVersion:boardLayout==='lakeheart'?LAKEHEART_VERSION:GENERATOR_VERSION;
   else delete mapSeed.dataset.generatorVersion;
   confirmedMap={layout:boardLayout,seed:mapSeed.valueAsNumber};
   const canEditMap=role==='host'&&!lobby.started&&!lobby.recovering;
   const rules=validateOptionalRules(lobby.rules),canEditRules=canEditMap&&lobby.mode!=='harbor-coop';
   const catchUp=el<HTMLInputElement>('room-rule-catch-up'),ships=el<HTMLInputElement>('room-rule-ships');
   catchUp.checked=rules.catchUp;ships.checked=rules.ships;
-  catchUp.disabled=!canEditRules;ships.disabled=!canEditRules||boardLayout==='twin-capes';
+  catchUp.disabled=!canEditRules;ships.disabled=!canEditRules||boardRequiresShips(boardLayout);
   // Guests and spectators only need the compact checked/unchecked rule state.
   // `hidden` also removes the host-only explanation from the accessibility tree.
   document.querySelectorAll<HTMLElement>('[data-room-rule-host-detail]').forEach(detail=>{detail.hidden=role!=='host';});
@@ -195,7 +195,7 @@ export function initializeNetwork(callbacks:Callbacks):BrowserGame {
    el('room-start').hidden=role!=='host';
   }
   const spectatorCount=Number.isSafeInteger(lobby.spectators)?Number(lobby.spectators):0;
-  el('lobby').textContent=[lobby.mode==='harbor-coop'?'Harbor Co-op · two-player team':'Classic',rules.catchUp?'Catch-up ON':'Catch-up OFF',rules.ships?'Harbor ships ON':'Harbor ships OFF',boardLayout==='twin-capes'?'Board: Twin Capes · unlimited ships':boardLayout==='expanded-5-6'?'Board: expanded':'Board: standard',seats.map(s=>`${typeof s.name==='string'?s.name:String(s.id)}: ${s.connected?'connected':'disconnected'}, ${s.ready?'ready':'not ready'}`).join(' | '),`Map seed: ${mapSeed.value}`,spectatorCount?`Spectators: ${spectatorCount}`:''].filter(Boolean).join(' | ');
+  el('lobby').textContent=[lobby.mode==='harbor-coop'?'Harbor Co-op · two-player team':'Classic',rules.catchUp?'Catch-up ON':'Catch-up OFF',rules.ships?'Harbor ships ON':'Harbor ships OFF',boardLayout==='lakeheart'?'Board: Lakeheart · island in a lake · unlimited ships':boardLayout==='twin-capes'?'Board: Twin Capes · unlimited ships':boardLayout==='expanded-5-6'?'Board: expanded':'Board: standard',seats.map(s=>`${typeof s.name==='string'?s.name:String(s.id)}: ${s.connected?'connected':'disconnected'}, ${s.ready?'ready':'not ready'}`).join(' | '),`Map seed: ${mapSeed.value}`,spectatorCount?`Spectators: ${spectatorCount}`:''].filter(Boolean).join(' | ');
   if(room)callbacks.lobby?.({mode:lobby.mode==='harbor-coop'?'harbor-coop':'classic',boardLayout,mapSeed:mapSeed.valueAsNumber,rules,started:!!lobby.started,recovering:!!lobby.recovering,spectators:spectatorCount,seats:seats.map(s=>({id:String(s.id??''),name:typeof s.name==='string'?s.name:String(s.id??''),connected:s.connected===true,ready:s.ready===true}))});
   if(role==='guest'&&lobby.recovering===true&&(playerId||spectator)){
    clearSyncTimer();syncAttempts=0;setSynchronizing(true,spectator?'Spectating paused saved game. Waiting for host to resume.':`Seat restored as ${playerId}. Waiting for host to resume saved game.`);

@@ -2,7 +2,7 @@ import { validateHarborState } from '../rules/harbor.ts';
 import { robberVictims } from '../rules/turn.ts';
 import { validateOptionalRules } from '../rules/optional-rules.ts';
 import { RESOURCES, type GameState, type Hand } from '../rules/state.ts';
-import { boardPlayerRange, isBoardLayout, type BoardLayout } from '../board/geometry.ts';
+import { boardPlayerRange, boardRequiresShips, isBoardLayout, type BoardLayout } from '../board/geometry.ts';
 import { generateBoardSetup, GENERATOR_VERSION } from '../board/setup.ts';
 
 export interface AuthorityRecovery {
@@ -26,7 +26,7 @@ export interface SessionRecovery {
   seats: RecoverySeat[];
   qaTwoPlayers: boolean;
   boardLayout: BoardLayout;
-  /** Optional ship preference to restore if the host later switches away from Twin Capes. */
+  /** Optional ship preference to restore if the host later switches away from a ship-required map. */
   mainlandShips?: boolean;
 }
 
@@ -44,12 +44,13 @@ export function validateSavedBoard(state:GameState, declared?:unknown):BoardLayo
   if(!board||!isBoardLayout(layout)||(board.layout!==undefined&&board.layout!==layout))throw new Error('Saved game board layout is invalid.');
   const {min,max}=boardPlayerRange(layout);
   if(!Array.isArray(state.players)||state.players.length<min||state.players.length>max)throw new Error('Saved game player count is invalid.');
-  if(layout!=='twin-capes'){
+  if(!boardRequiresShips(layout)){
     if(state.phase==='pirate'||board.piratePortEdgeId!==undefined)throw new Error('Pirate data is only valid on Twin Capes.');
     return layout;
   }
+  const boardName=layout==='twin-capes'?'Twin Capes':'Lakeheart';
   if(board.layout!==layout||state.mode==='harbor-coop'||state.rules?.ships!==true||!Array.isArray(state.victims))
-    throw new Error('Invalid saved Twin Capes rules.');
+    throw new Error(`Invalid saved ${boardName} rules.`);
   const expected=generateBoardSetup(board.seed,layout,board.version);
   const sameHexes=Array.isArray(board.hexes)&&board.hexes.length===expected.hexes.length&&expected.hexes.every((hex,index)=>{
     const saved=board.hexes[index];
@@ -60,16 +61,16 @@ export function validateSavedBoard(state:GameState, declared?:unknown):BoardLayo
     return saved?.edgeId===port.edgeId&&saved.type===port.type&&Array.isArray(saved.vertexIds)&&saved.vertexIds.length===2&&
       saved.vertexIds[0]===port.vertexIds[0]&&saved.vertexIds[1]===port.vertexIds[1];
   });
-  if(board.version!==expected.version||!sameHexes||!samePorts)throw new Error('Invalid saved Twin Capes map.');
-  if(board.version===GENERATOR_VERSION){
+  if(board.version!==expected.version||!sameHexes||!samePorts)throw new Error(`Invalid saved ${boardName} map.`);
+  if(layout==='twin-capes'&&board.version===GENERATOR_VERSION){
     if(board.robberHexId!==''||state.phase==='robber'||state.phase==='steal'||state.victims.length||
        !expected.ports.some(port=>port.edgeId===board.piratePortEdgeId))throw new Error('Invalid saved legacy pirate harbor.');
   }else{
     if(board.piratePortEdgeId!==undefined||state.phase==='pirate'||!expected.hexes.some(hex=>hex.hexId===board.robberHexId))
-      throw new Error('Invalid saved Twin Capes robber position.');
+      throw new Error(`Invalid saved ${boardName} robber position.`);
     const eligible=state.phase==='steal'?robberVictims(state,board.robberHexId):[];
     if((state.phase==='steal'&&!eligible.length)||eligible.length!==state.victims.length||eligible.some(id=>!state.victims.includes(id)))
-      throw new Error('Invalid saved Twin Capes robber victims.');
+      throw new Error(`Invalid saved ${boardName} robber victims.`);
   }
   return layout;
 }
@@ -95,7 +96,7 @@ export function parseSessionRecovery(value:unknown):SessionRecovery {
   const state=authority.state as GameState;validateHarborState(state);
   const boardLayout=validateSavedBoard(state,x.boardLayout);
   validateSavedRollPayout(state);
-  if(x.mainlandShips!==undefined&&(boardLayout!=='twin-capes'||typeof x.mainlandShips!=='boolean'))throw new Error('Invalid saved board ship preference.');
+  if(x.mainlandShips!==undefined&&(!boardRequiresShips(boardLayout)||typeof x.mainlandShips!=='boolean'))throw new Error('Invalid saved board ship preference.');
   const rules=validateOptionalRules(state.rules);
   if(state.mode==='harbor-coop'&&(rules.catchUp||rules.ships))throw new Error('Optional Classic rules conflict with Harbor mode.');
   if(Object.values(state.buildings).some(b=>b.kind==='ship')&&!rules.ships)throw new Error('Saved ships rule is disabled.');

@@ -219,8 +219,9 @@ export class ThreeBoardRenderer {
     this.host.querySelector('.three-accessible-map')?.remove();
     const list = document.createElement('ul'); list.className = 'sr-only three-accessible-map'; list.setAttribute('aria-label', 'Island terrain and number tokens');
     for (const hex of this.view.board.hexes) { const li = document.createElement('li'); li.textContent = `${hex.hexId}: ${hex.terrain}${hex.token ? `, ${hex.token}` : ', sand dunes'}`; list.append(li); }
-    if (this.view.board.layout === 'twin-capes') {
-      list.setAttribute('aria-label', this.geometry.lakeDividers.length ? 'Twin Capes terrain, number tokens, coastal ports and two lakes of two water hexes each' : 'Twin Capes terrain, number tokens and coastal ports');
+    if (this.view.board.layout === 'lakeheart') list.setAttribute('aria-label', 'Lakeheart terrain and number tokens, with a central island and surrounding lake');
+    if (this.view.board.layout === 'twin-capes' || this.view.board.layout === 'lakeheart') {
+      if(this.view.board.layout === 'twin-capes') list.setAttribute('aria-label', this.geometry.lakeDividers.length ? 'Twin Capes terrain, number tokens, coastal ports and two lakes of two water hexes each' : 'Twin Capes terrain, number tokens and coastal ports');
       this.view.board.ports.forEach((port, index) => {
         const li = document.createElement('li');
         const closed = port.edgeId === this.view.board.piratePortEdgeId;

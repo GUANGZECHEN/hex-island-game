@@ -71,3 +71,14 @@ test('Twin Capes is selectable at every Classic table size with mandatory ships'
  }
  assert.throws(()=>createLocalRoomSettings(42,2,0,'harbor-coop',undefined,'twin-capes'),/Classic/);
 });
+
+test('Lakeheart supports two to six local players and always enables ships',()=>{
+ for(let count=2;count<=6;count++)for(const bots of [0,count-1]){
+  const settings=createLocalRoomSettings(42,count,bots,'classic',{catchUp:true,ships:false},'lakeheart');
+  assert.equal(settings.totalPlayers,count);assert.equal(settings.boardLayout,'lakeheart');assert.equal(settings.rules.ships,true);
+  const game=createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout,mode:settings.mode,rules:settings.rules});
+  assert.equal(game.board.hexes.length,25);assert.equal(game.board.version,'lakeheart-v1');
+  assert.equal(game.board.hexes.find(h=>h.hexId===game.board.robberHexId)?.terrain,'desert');
+ }
+ assert.throws(()=>createLocalRoomSettings(1,2,0,'harbor-coop',undefined,'lakeheart'),/Classic/);
+});

@@ -9,7 +9,7 @@ import { bestShip, savingGoal, settlementScore } from '../src/game/bot/strategy.
 import { legalTargetIds } from '../src/game/rules/legal.ts';
 
 const hand=(p:Partial<Hand>={}):Hand=>({lumber:0,brick:0,wool:0,grain:0,ore:0,...p});
-function fixture(layout:'standard'|'expanded-5-6'|'twin-capes'='standard', archived=false):GameState {
+function fixture(layout:'standard'|'expanded-5-6'|'twin-capes'|'lakeheart'='standard', archived=false):GameState {
  const s=createGame(71,['Human','Bot'],undefined,{boardLayout:layout,rules:{ships:true,catchUp:false}});
  if(archived)s.board=generateBoardSetup(71,'twin-capes',GENERATOR_VERSION);
  s.currentSeat=1;s.phase='action';s.turn=5;
@@ -19,7 +19,7 @@ function fixture(layout:'standard'|'expanded-5-6'|'twin-capes'='standard', archi
 }
 
 test('bots rank legal harbors and build three ships while settlement pieces remain on every enabled map',()=>{
- for(const [layout,archived] of [['standard',false],['expanded-5-6',false],['twin-capes',false],['twin-capes',true]] as const){
+ for(const [layout,archived] of [['standard',false],['expanded-5-6',false],['twin-capes',false],['twin-capes',true],['lakeheart',false]] as const){
   let s=fixture(layout,archived);s.players[1].hand=hand({lumber:6,brick:6,ore:6});
   for(let i=0;i<3;i++){
    const targets=legalTargetIds(s,'Bot','ship'),command=chooseBotCommand(s,'Bot');

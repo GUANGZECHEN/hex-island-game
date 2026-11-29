@@ -4,12 +4,13 @@ export type Terrain = 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains' | 
 export type Resource = 'lumber' | 'brick' | 'wool' | 'grain' | 'ore' | null;
 export type NumberToken = 2 | 3 | 4 | 5 | 6 | 8 | 9 | 10 | 11 | 12;
 export interface HexSetup { hexId: string; terrain: Terrain; resource: Resource; token: NumberToken | null }
-export interface BoardSetup { seed: number; version: typeof GENERATOR_VERSION | typeof TWIN_CAPES_VERSION; layout: BoardLayout; robberHexId: string; piratePortEdgeId?: string; hexes: readonly HexSetup[]; ports: readonly Port[] }
+export interface BoardSetup { seed: number; version: typeof GENERATOR_VERSION | typeof TWIN_CAPES_VERSION | typeof LAKEHEART_VERSION; layout: BoardLayout; robberHexId: string; piratePortEdgeId?: string; hexes: readonly HexSetup[]; ports: readonly Port[] }
 
 export type PortType = Exclude<Resource, null> | 'generic';
 export interface Port { edgeId: string; vertexIds: readonly [string, string]; type: PortType }
 export const GENERATOR_VERSION = LEGACY_BOARD_VERSION;
 export const TWIN_CAPES_VERSION = 'twin-capes-lakes-v1' as const;
+export const LAKEHEART_VERSION = 'lakeheart-v1' as const;
 export const MAX_TOKEN_SHUFFLES = 1000;
 export const RESOURCE_BY_TERRAIN: Readonly<Record<Terrain, Resource>> = Object.freeze({forest:'lumber',hills:'brick',pasture:'wool',fields:'grain',mountains:'ore',desert:null});
 
@@ -51,9 +52,31 @@ function spacedBerths(coast: readonly Edge[], count: number): Edge[] {
   return Array.from({ length: count }, (_, i) => coast[Math.round(i * coast.length / count)]);
 }
 
+let lakeheartPortIds:readonly string[]|undefined;
 export function coastalPortSlots(layout: BoardLayout = 'standard', version?: string): Edge[] {
   const board = createIslandBoard(layout, version);
+  if(layout==='lakeheart'&&lakeheartPortIds){const byId=new Map(board.edges.map(edge=>[edge.id,edge]));return lakeheartPortIds.map(id=>byId.get(id)!);}
   const [outer, ...lakes] = shorelines(board).sort((a,b) => b.length - a.length);
+  if (layout === 'lakeheart') {
+    // The 42-edge ocean, 30-edge outer lakebank and 18-edge center island.
+    const lake=lakes[0],center=lakes[1];
+    const vertices=new Map(board.vertices.map(v=>[v.id,{x:v.u*Math.sqrt(3)/2,y:v.v/2}]));
+    const hexes=new Map(board.hexes.map(h=>[h.id,{x:Math.sqrt(3)*(h.q+h.r/2),y:1.5*h.r}]));
+    const boat=(edge:Edge)=>{
+      const a=vertices.get(edge.vertexIds[0])!,b=vertices.get(edge.vertexIds[1])!,h=hexes.get(edge.hexIds[0])!;
+      const x=(a.x+b.x)/2,y=(a.y+b.y)/2,dx=x-h.x,dy=y-h.y,d=Math.hypot(dx,dy);
+      return {x:x+1.03*dx/d,y:y+1.03*dy/d};
+    };
+    let selected:Edge[]=[],best=-Infinity;
+    for(let i=0;i<lake.length;i++)for(let j=0;j<center.length;j++){
+      const shifted=(edges:Edge[],offset:number)=>Array.from({length:4},(_,n)=>edges[(offset+Math.round(n*edges.length/4))%edges.length]);
+      const choices=[...shifted(lake,i),...shifted(center,j)],positions=choices.map(boat);
+      let min=Infinity;
+      for(let a=0;a<positions.length;a++)for(let b=a+1;b<positions.length;b++)min=Math.min(min,Math.hypot(positions[a].x-positions[b].x,positions[a].y-positions[b].y));
+      if(min>best+1e-9){best=min;selected=choices;}
+    }
+    const slots=[...spacedBerths(outer,8),...selected];lakeheartPortIds=slots.map(edge=>edge.id);return slots;
+  }
   if (layout === 'twin-capes') {
     if (version === GENERATOR_VERSION) return spacedBerths(outer, 16);
     // Opposing diagonal banks give each boat its own water hex in a two-hex lake.
@@ -176,10 +199,34 @@ function twinCapesSetup(seed: number, board: Board, random: () => number): Board
   return { seed, layout:'twin-capes', version:TWIN_CAPES_VERSION, hexes, ports, robberHexId:center[0].id };
 }
 
+/** The central island has all five resources; the outer ring has all five
+ * plus the only desert. Random shuffles never relax red-token adjacency. */
+function lakeheartSetup(seed:number,board:Board,random:()=>number):BoardSetup {
+  const distance=(hex:Hex)=>Math.max(Math.abs(hex.q),Math.abs(hex.r),Math.abs(hex.q+hex.r));
+  const center=board.hexes.filter(h=>distance(h)<=1),outer=board.hexes.filter(h=>distance(h)===3);
+  const innerTerrain=shuffle([...TWIN_TERRAINS,...shuffle(TWIN_TERRAINS,random).slice(0,2)],random);
+  const outerTerrain=shuffle([...TWIN_TERRAINS,...TWIN_TERRAINS,...TWIN_TERRAINS,...shuffle(TWIN_TERRAINS,random).slice(0,2),'desert' as Terrain],random);
+  const terrain=new Map([...center.map((h,i)=>[h.id,innerTerrain[i]] as const),...outer.map((h,i)=>[h.id,outerTerrain[i]] as const)]);
+  const numbered=board.hexes.filter(h=>terrain.get(h.id)!=='desert'),desert=outer.find(h=>terrain.get(h.id)==='desert')!;
+  for(let attempt=0;attempt<MAX_TOKEN_SHUFFLES;attempt++){
+    const tokens=shuffle(TWIN_TOKENS,random),byId=new Map(numbered.map((h,i)=>[h.id,tokens[i]]));
+    if(numbered.some(h=>isRed(byId.get(h.id)!)&&h.neighborIds.some(id=>isRed(byId.get(id)!))))continue;
+    const types=[...shuffle(TWIN_PORTS_PER_CAPE,random),...shuffle(TWIN_PORTS_PER_CAPE,random)];
+    const ports=coastalPortSlots('lakeheart').map((edge,i)=>({edgeId:edge.id,vertexIds:edge.vertexIds,type:types[i]}));
+    return {seed,version:LAKEHEART_VERSION,layout:'lakeheart',robberHexId:desert.id,ports,
+      hexes:board.hexes.map(h=>{const t=terrain.get(h.id)!;return {hexId:h.id,terrain:t,resource:RESOURCE_BY_TERRAIN[t],token:byId.get(h.id)??null};})};
+  }
+  throw new Error(`Unable to generate Lakeheart non-adjacent red tokens within ${MAX_TOKEN_SHUFFLES} shuffles.`);
+}
+
 /** Deterministically generates a setup in board hex order, or fails rather than relaxing adjacency. */
 export function generateBoardSetup(seed: number,layout:BoardLayout='standard',version?:string): BoardSetup {
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff)throw new RangeError('Seed must be an unsigned 32-bit integer.');
   const random=randomSource(seed), board=createIslandBoard(layout,version);
+  if (layout === 'lakeheart') {
+    if(version!==undefined&&version!==LAKEHEART_VERSION)throw new Error('Invalid Lakeheart board version.');
+    return lakeheartSetup(seed,board,random);
+  }
   if (layout === 'twin-capes') return version === GENERATOR_VERSION ? legacyTwinCapesSetup(seed, board, random) : twinCapesSetup(seed, board, random);
   const terrains=layout==='expanded-5-6'?EXPANDED_TERRAINS:STANDARD_TERRAINS;
   const tokenPool=layout==='expanded-5-6'?EXPANDED_TOKENS:STANDARD_TOKENS;

@@ -1,5 +1,5 @@
-import { createIslandBoard } from '../board/geometry.ts';
-import { isTwinCapes, RESOURCES, type GameState, type Hand } from './state.ts';
+import { boardRequiresShips, createIslandBoard } from '../board/geometry.ts';
+import { RESOURCES, type GameState, type Hand } from './state.ts';
 import { isHarbor } from './harbor.ts';
 import { usesTradeStations } from './trade-stations.ts';
 export type BuildCommand =
@@ -12,7 +12,7 @@ const SETTLEMENT: Hand = {lumber:1,brick:1,wool:1,grain:1,ore:0};
 const CITY: Hand = {lumber:0,brick:0,wool:0,grain:2,ore:3};
 export const SHIP_COST: Readonly<Hand> = Object.freeze({lumber:2,brick:2,wool:0,grain:0,ore:2});
 export function usesHarborShips(state:Pick<GameState,'board'|'mode'|'rules'>):boolean {
-  return !isHarbor(state)&&(isTwinCapes(state)||state.rules?.ships===true);
+  return !isHarbor(state)&&(boardRequiresShips(state.board.layout)||state.rules?.ships===true);
 }
 /** Display-only supply; no infinity is stored in game state or recovery. */
 export function shipsRemaining(_state:Pick<GameState,'buildings'> & Partial<Pick<GameState,'board'>>, _playerId:string):number {

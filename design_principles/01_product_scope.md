@@ -3,7 +3,7 @@
 ## Approved MVP scope
 
 - A browser-based game supporting desktop and mobile.
-- Remote multiplayer for 2–6 players. In Classic, the host explicitly selects the standard 19-hex map for 2–4 players, the expanded 24-hex map for 2–6 players, or Twin Capes for 2–6 players; map choice is independent of the seated player count.
+- Remote multiplayer for 2–6 players. In Classic, the host explicitly selects the standard 19-hex map for 2–4 players, the expanded 24-hex map for 2–6 players, Twin Capes for 2–6 players, or Lakeheart (湖心岛) for 2–6 players; Lakeheart uses layout `lakeheart` and version `lakeheart-v1`; map choice is independent of the seated player count.
 - Private rooms using invitation links or room codes.
 - After a multiplayer game starts, a valid room invitation may join as a live spectator with public-only game information and no gameplay controls.
 - Classic base-game Catan-inspired mechanics: a hexagonal map, dice, resource production, construction, trading, development cards, the robber, and victory conditions.
@@ -16,7 +16,7 @@ Detailed rules and implementation choices require the appropriate approved speci
 
 ## Private-room access
 
-The game website may be publicly accessible. Joining or spectating a private game room requires a valid invitation or capability; possession of the website URL alone does not grant access to a private room. Before game start, invitations may claim an available player seat up to the selected map's capacity: four seats on the standard map or six seats on the expanded or Twin Capes map. After game start, new invite holders join as spectators unless they present an existing player seat capability.
+The game website may be publicly accessible. Joining or spectating a private game room requires a valid invitation or capability; possession of the website URL alone does not grant access to a private room. Before game start, invitations may claim an available player seat up to the selected map's capacity: four seats on the standard map or six seats on the expanded, Twin Capes or Lakeheart map. After game start, new invite holders join as spectators unless they present an existing player seat capability.
 
 ## Harbor-order cooperative mode (2026-11-15)
 
@@ -60,6 +60,16 @@ Twin Capes is a selectable Classic map for two to six players. Its 25 land hexes
 The normal Classic robber starts on the desert. A seven requires the usual discards followed by a robber move. Playing a Knight also moves the robber. The occupied tile produces no resources, and the active player steals one random resource from an eligible opponent adjacent to the destination under the ordinary Classic rules. Harbors retain their trading rates.
 
 Sixteen harbors serve the map. Each player has unlimited ships. A ship requires an existing port foothold, a legal port destination and two lumber, two brick and two ore. Each ship earns one public victory point. Games already in progress on the original 29-hex Twin Capes retain their recorded map and blockade-only pirate rules.
+
+
+## Lakeheart
+
+Lakeheart (湖心岛) is a selectable Classic map with layout `lakeheart` and version `lakeheart-v1`, supporting two to six players independently of seated player count. It has 25 land hexes: an outer 18-hex ring and a central seven-hex island separated by 12 water hexes. One outer-ring hex is a desert with the normal Classic robber; all seven central-island hexes are productive. Sixteen ports serve the map: eight face the outer ocean, four face one lake bank and four face the other lake bank. The eight lake ports face distinct water cells. Lakeheart is a forced-ship map with unlimited ships; each ship costs two lumber, two brick and two ore and keeps the existing port foothold, no-road placement, settlement-distance spacing, one-victory-point and settlement-level production rules. Existing setup accepts every legal vertex, including central-island vertices, and has no discovery rules. Map, version and saved-game compatibility are preserved.
+
+
+## Local map chooser
+
+Local games provide an in-game Classic map chooser with a map preview, seed selection and a randomize control. Opening it pauses the current game without mutating its board, hands, camera or remaining timer. Cancel or Escape restores the prior paused state and its exact remaining timer. Apply explicitly validates the chosen map and seed before clearing the old match; invalid input blocks Apply and leaves the prior state intact. A valid Apply starts a new game while preserving the existing players, local Bots, mode and optional preferences. Standard remains 2–4 players; Expanded, Twin Capes and Lakeheart support 2–6, and no player or Bot count auto-switches the selected map. Harbor Co-op remains exactly two players on the standard map but may reroll its seed. Remote Classic map selection also includes Lakeheart through the existing host controls. Leaving a forced-ship map restores the destination map's manual Harbor Ships setting. Existing maps, board versions and saved-game compatibility remain preserved. The chooser adds no online AI, new infrastructure or authority change.
 
 
 ## Unlimited bank resources 2026 11 27

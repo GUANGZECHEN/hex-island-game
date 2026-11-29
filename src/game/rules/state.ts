@@ -1,4 +1,4 @@
-import { boardPlayerRange, createIslandBoard, type BoardLayout } from '../board/geometry.ts';
+import { boardPlayerRange, boardRequiresShips, createIslandBoard, type BoardLayout } from '../board/geometry.ts';
 import { GENERATOR_VERSION, generateBoardSetup, type BoardSetup } from '../board/setup.ts';
 
 import { beginHarbor, createHarborState, type GameMode, type HarborState } from './harbor.ts';
@@ -78,11 +78,12 @@ export function createGame(seed: number, ids: readonly string[], secureRandom?: 
       standard:'The standard board requires two to four distinct player IDs.',
       'expanded-5-6':'The expanded board requires two to six distinct player IDs.',
       'twin-capes':'Twin Capes requires two to six distinct player IDs.',
+      lakeheart:'Lakeheart requires two to six distinct player IDs.',
     };
     throw new Error(requirement[boardLayout]);
   }
   const board = generateBoardSetup(seed,boardLayout);
-  if(isTwinCapes({board}))rules.ships=true;
+  if(boardRequiresShips(boardLayout))rules.ships=true;
   let randomState = seed;
   const deck: Development[] = mode==='harbor-coop'?[]:[...Array<Development>(14).fill('knight'), ...Array<Development>(2).fill('monopoly'), ...Array<Development>(2).fill('road-building'), ...Array<Development>(2).fill('invention'), ...Array<Development>(5).fill('victory-point')];
   for (let i = deck.length - 1; i > 0; i--) {

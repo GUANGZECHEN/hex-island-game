@@ -161,7 +161,7 @@ function appendPirateBoat(face: SVGElement): void {
 export function renderIslandBoard(container: HTMLElement, setup: BoardSetup): void {
   const board = createIslandBoard(setup.layout, setup.version);
   const view = createSetupView(board, setup);
-  const twin = setup.layout === 'twin-capes';
+  const twin = setup.layout === 'twin-capes' || setup.layout === 'lakeheart';
   const pirate = Boolean(setup.piratePortEdgeId);
   const svg = document.createElementNS(SVG_NS, 'svg');
   const [x, y, width, height] = view.viewBox.split(' ').map(Number);
@@ -211,6 +211,7 @@ export function renderIslandBoard(container: HTMLElement, setup: BoardSetup): vo
       'pointer-events': 'none', 'data-lake-divider': 'true' }));
   }
   if (dividers.length) details.setAttribute('aria-label', 'Twin Capes land and number tokens, with two lakes of two water hexes each');
+  if (setup.layout === 'lakeheart') details.setAttribute('aria-label', 'Lakeheart terrain and number tokens, with a central island surrounded by a lake');
   const islandCenter={x:view.hexes.reduce((sum,hex)=>sum+hex.center.x,0)/view.hexes.length,y:view.hexes.reduce((sum,hex)=>sum+hex.center.y,0)/view.hexes.length};
   const ports = document.createElement('ul');ports.className = 'sr-only';ports.setAttribute('aria-label', 'Coastal ports');
 

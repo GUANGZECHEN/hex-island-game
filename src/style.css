@@ -1708,3 +1708,14 @@ html.invite-entry body.room-table.room-configuring #room-reconnect{display:none!
  width: .92rem; height: .92rem; box-sizing: border-box;
  background: #fff1d8; border-radius: 50%; padding: .1rem;
 }
+
+/* Local map drafts are modal and never replace the active board until applied. */
+#local-map-dialog{width:min(94vw,38rem);max-height:90dvh;overflow:auto;border:1px solid #a9c5b7;border-radius:1rem;padding:1rem;background:#fffef9;color:#17382e;box-shadow:0 1rem 3rem #142c27aa}
+#local-map-dialog::backdrop{background:#10241db3}
+#local-map-dialog h2{margin:0 0 .3rem}
+#local-map-dialog label{display:block;font-weight:700;margin:.45rem 0 .15rem}
+#local-map-dialog select,#local-map-dialog input{width:100%;min-width:0}
+#local-map-draft-preview{max-width:25rem;margin:.35rem auto}
+#local-map-draft-preview .island-board{min-width:0;max-width:100%}
+.local-map-dialog-actions{display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:420px){#local-map-dialog{width:96vw;padding:.65rem}.local-map-dialog-actions button{flex:1 1 auto}}

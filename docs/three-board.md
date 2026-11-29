@@ -106,3 +106,7 @@ The Product Owner reduced the optional Classic Harbor Ships construction cost fr
 ## Harbor ship cost adjustment amendment (2026-11-22)
 
 The Product Owner further reduced the optional Classic Harbor Ships construction cost from the historical 2 lumber + 2 brick + 3 ore to **2 lumber + 2 brick + 2 ore**. This is a cost-only amendment: the already-owned port prerequisite, remote placement without roads, settlement-distance spacing, the then-current ship supply cap, 1 VP, settlement-level production, port trading and non-road-anchoring behavior were unchanged at that time; the cap was later removed. The authoritative cost constant, Actions affordability/cost display and insufficient-material hints use the 2 lumber + 2 brick + 2 ore thresholds. Harbor Co-op rules remain unchanged.
+
+## Lakeheart
+
+The versioned Lakeheart Classic board has seven central land hexes, a twelve-cell annular lake and eighteen outer-ring land hexes, with one outer desert. Both land components contain all five resources; 16 coastal ports are distributed 8 on the ocean and 4 on each lake shore. The ship rule is mandatory and unlimited, uses the existing port foothold and remote-placement rules, and requires no lake-crossing road. A 2–6 player host can select it independently of seat count. Normal robber and production rules apply; deterministic saved board identities and host authority remain unchanged.

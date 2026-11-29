@@ -11,3 +11,5 @@ Enter an integer seed from 0 through 4294967295 and select **Apply seed** to rep
 The counts and red-number spacing follow the [CATAN base-game rules](https://www.catan.com/sites/default/files/2021-06/catan_base_rules_2020_200707.pdf). The layout is not a statement of additional game or balancing rules.
 
 To check locally, run `npm install`, `npm run typecheck`, `npm test`, `npm run build`, and `npm run dev`. At desktop and narrow mobile widths, inspect both the 19-cell standard board and 24-cell expanded board, try a seed twice, generate a new board, and check that the previous seed plus layout reproduces the previous setup. The private room and manual signaling controls remain available separately.
+
+Lakeheart (`lakeheart-v1`) uses seven central land hexes, twelve lake-water cells in an annulus, and eighteen outer-ring land hexes. One outer tile is desert; both land areas contain all five resources. It uses the same 24-number pool and red-token spacing constraint as current Twin Capes. Of sixteen ports, eight face the sea and four face the lake from each shore. Ship supply is unlimited and mandatory; the normal robber starts on the desert.

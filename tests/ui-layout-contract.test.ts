@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { boardRequiresShips } from '../src/game/board/geometry.ts';
+
+test('Classic instructions select the mainland or mandatory-ship map guidance',()=>{
+ const ui=readFileSync('src/game-ui.ts','utf8');
+ assert.ok(ui.includes("el('mainland-how-to-play').hidden=boardRequiresShips(s.board.layout)"));
+ assert.ok(ui.includes("el('twin-capes-how-to-play').hidden=!boardRequiresShips(s.board.layout)"));
+ for(const layout of ['standard','expanded-5-6'] as const)assert.equal(boardRequiresShips(layout),false);
+ for(const layout of ['twin-capes','lakeheart'] as const)assert.equal(boardRequiresShips(layout),true);
+});
 
 test('nickname field, target focus styling and development-card purchase placement stay in the intended UI surfaces',()=>{
   const html=readFileSync('index.html','utf8');
@@ -62,9 +71,10 @@ test('room creation exposes standard and 5-6 player board versions and six-playe
  assert.ok(html.includes('value="expanded-5-6"'));
  assert.ok(html.includes('<option value="5">5</option>'));
  assert.ok(html.includes('<option value="6">6</option>'));
- assert.ok(ui.includes("generateBoardSetup(input.valueAsNumber,boardVersion==='twin-capes'||boardVersion==='expanded-5-6'?boardVersion:'standard',input.dataset.generatorVersion)"));
+ assert.ok(ui.includes("generateBoardSetup(input.valueAsNumber,isBoardLayout(boardVersion)?boardVersion:'standard',input.dataset.generatorVersion)"));
  assert.ok(html.includes('id="local-board-version"'));
- assert.equal((html.match(/<option value="twin-capes">/g)||[]).length,2);
+ assert.equal((html.match(/<option value="twin-capes">/g)||[]).length,3);
+ assert.equal((html.match(/<option value="lakeheart">/g)||[]).length,3);
  assert.ok(browser.includes('boardPlayerRange(boardLayout)'));
  assert.ok(css.includes('.player-strip[data-player-count="6"]'));
 });

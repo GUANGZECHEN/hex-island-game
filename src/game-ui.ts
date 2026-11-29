@@ -25,12 +25,12 @@ import { bankTradeRate } from './game/ui/interactions';
 import { createActionAvailabilityReader, type ActionAvailability } from './game/ui/action-availability';
 import { initializeNetwork, type BrowserGame, type RoomTableLobby } from './game/network/browser';
 import type { projectState, projectSpectatorState } from './game/network/authority';
-import { createIslandBoard } from './game/board/geometry';
+import { boardRequiresShips, createIslandBoard, isBoardLayout, type BoardLayout } from './game/board/geometry';
 import { generateBoardSetup } from './game/board/setup';
 import { createLocalRoomSettings, type LocalRoomSettings } from './game/ui/local-room';
 import { createBoardView } from './game/board/presentation';
 import { paintGrainPreview, renderIslandBoard } from './game/board/render';
-import { createGame, isTwinCapes, usesHarborPirate, publicVictoryPoints, RESOURCES, type GameState, type Hand, type Resource, type Development } from './game/rules/state';
+import { createGame, usesHarborPirate, publicVictoryPoints, RESOURCES, type GameState, type Hand, type Resource, type Development } from './game/rules/state';
 import { applySetupCommand as localSetup } from './game/rules/state';
 import { applyTurnCommand as localTurn } from './game/rules/turn';
 import { applyBuildCommand as localBuild, longestRoute } from './game/rules/build';
@@ -155,7 +155,7 @@ const applyTurnCommand = (s:GameState, c:Parameters<typeof localTurn>[1]) => app
 const applyBuildCommand = (s:GameState, c:Parameters<typeof localBuild>[1]) => applyWithLocalUndo(s,c,localBuild);
 const applyEconomyCommand = (s:GameState, c:Parameters<typeof localEconomy>[1]) => applyWithLocalUndo(s,c,localEconomy);
 const applyHarborCommand=(s:GameState,c:HarborCommand)=>applyWithLocalUndo(s,c,localHarbor);
-const localBoardChoice=(): 'standard'|'expanded-5-6'|'twin-capes' => {const value=el<HTMLSelectElement>('local-board-version').value;return value==='twin-capes'||value==='expanded-5-6'?value:'standard';};
+const localBoardChoice=(): BoardLayout => {const value=el<HTMLSelectElement>('local-board-version').value;return isBoardLayout(value)?value:'standard';};
 const localMode=()=>el<HTMLSelectElement>('local-game-mode').value as GameMode;
 const localOptionalRules=()=>({catchUp:localMode()==='classic'&&el<HTMLInputElement>('local-rule-catch-up').checked,
  ships:localMode()==='classic'&&el<HTMLInputElement>('local-rule-ships').checked});
@@ -272,7 +272,7 @@ function enterGame(newMatch:boolean){
  el('game').querySelector<HTMLElement>('.board-view-toolbar')!.hidden=false;
  el('game').querySelector<HTMLElement>('.board-help')!.textContent='Choose an action, then select a highlighted target on the board.';
  const local=!remote&&activeLocalRoom!==null;
- el('local-restart').hidden=!local;el('pass-local-restart').hidden=!local;
+ el('local-restart').hidden=!local;el('pass-local-restart').hidden=!local;el('local-change-map').hidden=!local;el('pass-local-change-map').hidden=!local;
  if(remote){el('reconnect-holder').append(el('room-reconnect'));el('turn-card').append(el('qa-indicator'));}
  else el('connection-summary').textContent=localBotIds.size?`Local game · ${localBotIds.size} test bot${localBotIds.size===1?'':'s'} enabled`:'Local game';
  // The setup-to-game transition changes the shell; fit once for this new layout.
@@ -344,7 +344,7 @@ let lobbyPreviewBoard: ReturnType<typeof generateBoardSetup>|null=null;
 function renderRoomMapPreview(){
  const input=el<HTMLInputElement>('room-seed'),preview=el('room-map-preview');if(!input.value||!input.validity.valid){preview.textContent='Enter a valid map seed.';return;}
  const boardVersion=el<HTMLSelectElement>('room-board-version').value;
- const setup=generateBoardSetup(input.valueAsNumber,boardVersion==='twin-capes'||boardVersion==='expanded-5-6'?boardVersion:'standard',input.dataset.generatorVersion);
+ const setup=generateBoardSetup(input.valueAsNumber,isBoardLayout(boardVersion)?boardVersion:'standard',input.dataset.generatorVersion);
  renderIslandBoard(preview,setup);const svg=preview.querySelector('svg');if(svg){svg.removeAttribute('aria-hidden');svg.setAttribute('aria-label',`Preview of map seed ${input.value}`);}
  // Reuse the live Three.js renderer from lobby through gameplay.
  if(document.body.classList.contains('room-configuring')){
@@ -357,6 +357,7 @@ function renderRoomMapPreview(){
 function enterNetworkRoom(){
  document.body.classList.add('playing','room-table','room-configuring');
  document.body.classList.remove('room-running');
+ el('local-change-map').hidden=true;el('pass-local-change-map').hidden=true;
  const sidebar=el('game').querySelector<HTMLElement>('.board-command-column')!;
  const room=el('room-section');
  if(room.parentElement!==sidebar)sidebar.insertBefore(room,el('turn-card'));
@@ -396,7 +397,7 @@ function renderNetworkLobby(view:RoomTableLobby){
  el('board-ledger').hidden=true;el('harbor-panel').hidden=true;
  el('game').querySelector<HTMLElement>('.board-view-toolbar')!.hidden=true;
  el('turn-banner').textContent=view.recovering?'Recovering saved room':view.started?'Resuming game':view.mode==='harbor-coop'?'Harbor Co-op · room setup':'Classic · room setup';
- el('public-action').textContent=view.recovering?'Waiting for original players to reconnect.':`${view.seats.length} seated · ${view.spectators} spectating · Host chooses mode and map · Catch-up ${view.rules.catchUp?'ON':'OFF'} · ${view.boardLayout==='twin-capes'?'Unlimited ships':`Ships ${view.rules.ships?'ON':'OFF'}`}`;
+ el('public-action').textContent=view.recovering?'Waiting for original players to reconnect.':`${view.seats.length} seated · ${view.spectators} spectating · Host chooses mode and map · Catch-up ${view.rules.catchUp?'ON':'OFF'} · ${boardRequiresShips(view.boardLayout)?'Unlimited ships':`Ships ${view.rules.ships?'ON':'OFF'}`}`;
  renderRoomMapPreview();
  scheduleDesktopBoardFit();
 }
@@ -647,7 +648,7 @@ function render(){if(!state)return;const s=state,active=s.players[s.currentSeat]
  const chooseMap=el<HTMLButtonElement>('game-change-map');if(!chooseMap.hidden)chooseMap.textContent=s.phase==='finished'?'Next match · choose mode and map':'Abort game · choose mode and map';el('game-status').textContent=`Seed ${s.board.seed}.${remote ? ` Revision ${networkRevision}.` : ''} ${playerName(active.id)}'s turn; phase: ${s.phase}${s.dice?`; dice ${s.dice.join(' + ')}`:''}${s.winner?`; winner: ${s.winner}`:''}.`;
  el('turn-banner').textContent=isHarbor(s)?`Harbor Co-op · Round ${s.harbor!.round} · ${s.harbor!.outcome==='playing'?playerName(active.id)+"'s turn":s.harbor!.outcome==='won'?'Team victory':'Game over'}`:turnAnnouncement(activityState(s));
  el('classic-how-to-play').hidden=isHarbor(s);
- el('mainland-how-to-play').hidden=isTwinCapes(s);el('twin-capes-how-to-play').hidden=!isTwinCapes(s);
+ el('mainland-how-to-play').hidden=boardRequiresShips(s.board.layout);el('twin-capes-how-to-play').hidden=!boardRequiresShips(s.board.layout);
  el('twin-capes-robber-help').hidden=usesHarborPirate(s);el('twin-capes-pirate-help').hidden=!usesHarborPirate(s);
  renderHarborPanel(el('harbor-panel'),s,viewer,c=>attempt(()=>commit(applyHarborCommand(s,c),'Supplies delivered.')),playerName);
  el('public-action').textContent=publicActivity||'Game ready.';
@@ -785,7 +786,7 @@ function refreshLocalMapPreview(){
  const bots=Number(el<HTMLSelectElement>('local-bot-count').value),selected=Number(el<HTMLSelectElement>('seats').value);
  const count=bots>0?bots+1:selected;
  const choice=localBoardChoice();
- const boardLabel=choice==='twin-capes'?'Twin Capes · 25 land hexes · two lakes · unlimited ship supply':choice==='expanded-5-6'?'expanded 24-hex board':'standard 19-hex board';
+ const boardLabel=choice==='lakeheart'?'Lakeheart · island in a lake · unlimited ships':choice==='twin-capes'?'Twin Capes · 25 land hexes · two lakes · unlimited ship supply':choice==='expanded-5-6'?'expanded 24-hex board':'standard 19-hex board';
  const status=el('local-board-layout'),start=el<HTMLButtonElement>('start');
  status.textContent=`${count} players · ${boardLabel}`;
  start.disabled=true;
@@ -802,7 +803,7 @@ function refreshLocalMapPreview(){
 function startLocalRound(settings:LocalRoomSettings){
  localMusicRound++;
  clearBotTimer();remote=null;projection=null;networkRevision=0;localPaused=false;localPauseAt=0;localActionDeadlines.clear();pendingClockCommand=null;
- localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;targetMode=null;
+ localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;targetMode=null;discardSubmitted=false;
  renderedRoadOwners=new Map();renderedBuildings=new Map();renderedRobberHex='';
  localBotIds=new Set(settings.botIds);
  botTurnKey='';botActionCount=0;viewer='';
@@ -838,6 +839,67 @@ const restartLocal=()=>{
 };
 el('local-restart').onclick=restartLocal;
 el('pass-local-restart').onclick=restartLocal;
+// The draft lives outside the game renderer, so opening/cancelling cannot alter
+// the board, targets, private hand, undo state or the current camera.
+const localMapDialog=el<HTMLDialogElement>('local-map-dialog');
+const draftBoard=el<HTMLSelectElement>('local-map-draft-board'),draftSeed=el<HTMLInputElement>('local-map-draft-seed');
+let resumeAfterMapDialog=false;
+function localMapDraftSettings():LocalRoomSettings {
+ if(!activeLocalRoom||!state||remote)throw new Error('No local game is active.');
+ if(!draftSeed.value||!draftSeed.validity.valid)throw new Error('Enter a valid map seed.');
+ if(!isBoardLayout(draftBoard.value))throw new Error('Choose a valid map.');
+ const current=activeLocalRoom;
+ return createLocalRoomSettings(draftSeed.valueAsNumber,current.totalPlayers,current.botCount,current.mode,
+  {catchUp:current.rules.catchUp,ships:current.mode==='classic'&&standardLocalShips},draftBoard.value);
+}
+function refreshLocalMapDraft(){
+ const preview=el('local-map-draft-preview'),status=el('local-map-draft-status'),apply=el<HTMLButtonElement>('local-map-apply');
+ apply.disabled=true;status.textContent='';
+ if(!draftSeed.value||!draftSeed.validity.valid||!isBoardLayout(draftBoard.value)){preview.textContent='Enter a valid map seed.';status.textContent='Enter a valid map seed.';return;}
+ renderIslandBoard(preview,generateBoardSetup(draftSeed.valueAsNumber,draftBoard.value));
+ const svg=preview.querySelector('svg');if(svg){svg.removeAttribute('aria-hidden');svg.setAttribute('aria-label',`New map preview, seed ${draftSeed.valueAsNumber}`);}
+ try{localMapDraftSettings();apply.disabled=false;}catch(error){status.textContent=error instanceof Error?error.message:'Invalid map selection.';}
+}
+function openLocalMapDialog(){
+ if(remote||!activeLocalRoom||!state||localMapDialog.open)return;
+ const current=activeLocalRoom;
+ draftBoard.value=state.board.layout;draftSeed.value=String(state.board.seed);draftBoard.disabled=current.mode==='harbor-coop';
+ el('local-map-summary').textContent=`${current.mode==='harbor-coop'?'Harbor Co-op':'Classic'} · ${current.totalPlayers} players · ${current.botCount} bots · Catch-up ${current.rules.catchUp?'on':'off'}. Applying starts a new game.`;
+ resumeAfterMapDialog=!localPaused;
+ if(resumeAfterMapDialog){localPaused=true;localPauseAt=Date.now();clearBotTimer();}
+ refreshLocalMapDraft();localMapDialog.showModal();
+}
+function restoreLocalMapPause(){
+ if(resumeAfterMapDialog){
+  const now=Date.now();for(const [id,deadline] of localActionDeadlines)localActionDeadlines.set(id,now+Math.max(0,deadline-localPauseAt));
+  if(localUndoDeadlines)for(const [id,deadline] of localUndoDeadlines)localUndoDeadlines.set(id,now+Math.max(0,deadline-localPauseAt));
+  localPaused=false;localPauseAt=0;scheduleLocalBot();actionClockDisplay();
+ }
+ resumeAfterMapDialog=false;
+}
+function closeLocalMapDialog(restore:boolean){
+ if(restore)restoreLocalMapPause();else resumeAfterMapDialog=false;
+ localMapDialog.close();
+}
+// The native close event is queued asynchronously. Normal closes restore the
+// clock synchronously, before the chooser can be reopened; this handles an
+// unexpected external close without disturbing a newly opened chooser.
+localMapDialog.addEventListener('close',()=>{if(!localMapDialog.open)restoreLocalMapPause();});
+localMapDialog.addEventListener('cancel',event=>{event.preventDefault();closeLocalMapDialog(true);});
+el('local-change-map').onclick=openLocalMapDialog;el('pass-local-change-map').onclick=openLocalMapDialog;
+el('local-map-cancel').onclick=()=>closeLocalMapDialog(true);
+draftBoard.addEventListener('change',refreshLocalMapDraft);draftSeed.addEventListener('input',refreshLocalMapDraft);
+el('local-map-draft-random').onclick=()=>{draftSeed.value=String(crypto.getRandomValues(new Uint32Array(1))[0]);refreshLocalMapDraft();};
+el('local-map-apply').onclick=()=>{
+ try{
+  const settings=localMapDraftSettings();
+  const differentLayout=state!.board.layout!==settings.boardLayout;
+  // Prepare a complete new state before replacing the active match.
+  createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout,mode:settings.mode,rules:settings.rules});
+  closeLocalMapDialog(false);activeLocalRoom=settings;startLocalRound(settings);
+  if(differentLayout)boardRenderer?.resetCamera();
+ }catch(error){el('local-map-draft-status').textContent=error instanceof Error?error.message:'Could not change the map.';}
+};
 el<HTMLInputElement>('seed').addEventListener('input',refreshLocalMapPreview);
 el('local-randomize-map').onclick=()=>{
  el<HTMLInputElement>('seed').value=String(crypto.getRandomValues(new Uint32Array(1))[0]);
@@ -857,9 +919,9 @@ const updateLocalMode=()=>{
  localSeats.disabled=coop||Number(localBotCount.value)>0;
  localBoardSelect.disabled=coop;
  if(coop)localBoardSelect.value='standard';
- const twin=localBoardChoice()==='twin-capes';
- localShips.disabled=coop||twin;
- localShips.checked=!coop&&(twin||standardLocalShips);
+ const mandatory=boardRequiresShips(localBoardChoice());
+ localShips.disabled=coop||mandatory;
+ localShips.checked=!coop&&(mandatory||standardLocalShips);
  el<HTMLInputElement>('local-rule-catch-up').disabled=coop;
  el('local-optional-rules').classList.toggle('optional-rules-disabled',coop);
  refreshLocalMapPreview();

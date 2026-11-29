@@ -3,12 +3,17 @@ const PLAYER_RANGES = {
   standard: { min: 2, max: 4 },
   'expanded-5-6': { min: 2, max: 6 },
   'twin-capes': { min: 2, max: 6 },
+  lakeheart: { min: 2, max: 6 },
 } as const;
 
 export type BoardLayout = keyof typeof PLAYER_RANGES;
 
 export function isBoardLayout(value: unknown): value is BoardLayout {
   return typeof value === 'string' && Object.hasOwn(PLAYER_RANGES, value);
+}
+
+export function boardRequiresShips(layout: BoardLayout): boolean {
+  return layout === 'twin-capes' || layout === 'lakeheart';
 }
 
 export function boardPlayerRange(layout: BoardLayout) {
@@ -45,7 +50,8 @@ const TWIN_CAPES_COLUMNS: readonly (readonly [number, number, number])[] = [
 ];
 export const TWIN_CAPES_LAKES = [[[0,-1],[1,-1]],[[-1,1],[0,1]]] as const;
 const lakeCells = new Set(TWIN_CAPES_LAKES.flat().map(([q,r]) => `h:${q},${r}`));
-const COLUMNS = { standard: STANDARD_COLUMNS, 'expanded-5-6': EXPANDED_COLUMNS, 'twin-capes': TWIN_CAPES_COLUMNS };
+const LAKEHEART_COLUMNS = Array.from({length:7},(_,i):readonly [number,number,number]=>{const q=i-3;return [q,Math.max(-3,-3-q),Math.min(3,3-q)];});
+const COLUMNS = { standard: STANDARD_COLUMNS, 'expanded-5-6': EXPANDED_COLUMNS, 'twin-capes': TWIN_CAPES_COLUMNS, lakeheart: LAKEHEART_COLUMNS };
 
 /**
  * Standard island columns are 3-4-5-4-3.
@@ -62,6 +68,7 @@ export function createIslandBoard(layout:BoardLayout='standard', version?: strin
     for (let r=rMin;r<=rMax;r++) {
       const id = `h:${q},${r}`;
       if (layout === 'twin-capes' && !legacyTwin && lakeCells.has(id)) continue;
+      if (layout === 'lakeheart' && Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r)) === 2) continue;
       const vertexIds = CORNERS.map(([du,dv]) => {
         const u = 2*q + r + du, v = 3*r + dv, key = vertexId(u,v);
         if (!vertices.has(key)) vertices.set(key, { id:key, u, v });
