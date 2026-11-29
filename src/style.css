@@ -1560,8 +1560,9 @@ html.invite-entry body.room-table.room-configuring #room-reconnect{display:none!
  .room-table #game-change-map{width:100%}
 }
 
-/* Shared active-player clock, pinned over the board's top-right edge.
-   Works in both WebGL and SVG, with no new Three meshes or hit targets. */
+/* Shared active-player clock. Desktop pins it over the board's top-right edge;
+   narrow screens move it above the board as a compact bar. Works in both WebGL
+   and SVG, with no new Three meshes or hit targets. */
 .board-workspace .board-map-column{position:relative}
 .board-workspace .turn-action-clock{
  position:absolute;top:.42rem;right:.58rem;z-index:28;
@@ -1609,6 +1610,27 @@ html.invite-entry body.room-table.room-configuring #room-reconnect{display:none!
 
 .board-workspace #turn-clock-pause{pointer-events:auto;min-height:28px;margin:.15rem 0 0;padding:.18rem .48rem;font-size:.7rem;line-height:1.1}
 .board-workspace #turn-clock-pause[hidden]{display:none!important}
+@media(max-width:760px){
+ .board-workspace .board-map-column .turn-action-clock{
+  position:static;
+  order:-1;
+  align-self:flex-end;
+  flex-direction:row;
+  align-items:center;
+  gap:.35rem;
+  width:auto;
+  max-width:100%;
+  margin:0 0 .2rem;
+  padding:.24rem .38rem;
+ }
+ .board-workspace .board-map-column #turn-action-clock-player{
+  flex:1 1 auto;
+  min-width:0;
+  max-width:min(46vw,11rem);
+ }
+ .board-workspace .board-map-column #turn-action-clock-seconds{flex:0 0 auto}
+ .board-workspace .board-map-column #turn-clock-pause{flex:0 0 auto;margin:0}
+}
 
 /* Keep unavailable draft controls legible while distinguishing them from active inputs. */
 .board-workspace .board-command-pane .resource-stepper-grid:disabled,

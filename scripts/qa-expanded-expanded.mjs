@@ -41,9 +41,19 @@ try{
     assert.ok(bounds.every(p=>p.every(x=>x>=-2)),'all 14 SVG ports fit in the board viewport');
    }
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'no horizontal overflow');
+   if(width===390){
+    const clock=page.locator('#turn-action-clock'),pause=page.locator('#turn-clock-pause');
+    assert.equal(await clock.isVisible(),true,'mobile clock is visible');assert.equal(await pause.isEnabled(),true,'mobile pause control is enabled');
+    await pause.click();assert.equal((await page.evaluate(()=>window.__expandedMap.read())).paused,false,'mobile pause control resumes');
+    await pause.click();assert.equal((await page.evaluate(()=>window.__expandedMap.read())).paused,true,'mobile pause control pauses again');
+    const rects=await page.evaluate(()=>{const rect=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};};return {clock:rect('#turn-action-clock'),board:rect('#board')};});
+    const {clock:c,board:b}=rects;
+    assert.ok(c.bottom<=b.top+1||b.bottom<=c.top+1||c.right<=b.left+1||b.right<=c.left+1,'mobile clock does not overlap the board');
+   }
    for(const selector of ['.turn-alert','.activity-alert','.victory-alert','.supplement-alert'])await page.locator('#board '+selector).waitFor({state:'detached',timeout:12000});
    await page.locator('#board').scrollIntoViewIfNeeded();await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    await page.locator('#board').screenshot({path:`${evidence}/${mode}-${width}-board.png`,animations:'disabled'});
+   if(width===390)await page.locator('.board-map-column').screenshot({path:`${evidence}/${mode}-${width}-board-with-clock.png`,animations:'disabled'});
   }
   await page.locator('#local-change-map').click();await page.locator('#local-map-draft-board').selectOption('standard');await page.locator('#local-map-cancel').click();
   assert.equal((await page.evaluate(()=>window.__expandedMap.read())).state.board.layout,'expanded-expanded','Cancel keeps current map');
