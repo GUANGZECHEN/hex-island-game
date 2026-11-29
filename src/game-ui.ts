@@ -12,7 +12,7 @@ import { matchMusicScene } from './game/music-outcome.ts';
 import { GameMusic } from './game/ui/music.ts';
 import { RoomMusicControls } from './game/ui/room-music-controls.ts';
 import { ACTION_WINDOW_MS, clockParticipants, effectiveActionResetActors, formatClockSeconds, remainingClockSeconds, timeoutCommand } from './game/rules/turn-clock.ts';
-import { shipActionLabel } from './game/ui/ship-action.ts';
+import { shipActionAvailability, shipActionLabel } from './game/ui/ship-action.ts';
 import { SHIP_COST, shipsRemaining, usesHarborShips } from './game/rules/build.ts';
 import { describeRoll, isNewRoll, type RollPresentation } from './game/board/three/roll-presentation';
 import { stableBoardFitHeight } from './game/ui/board-fit';
@@ -330,8 +330,7 @@ function playerStat(path:string,count:number|string,title:string,className:strin
  item.append(icon(path,'icon player-stat-icon'),document.createTextNode(String(count)));return item;
 }
 function shipSupplyStat(s:GameState,playerId:string,className:string){
- const remaining=shipsRemaining(s,playerId);
- return remaining===Infinity?playerStat(ACTION_PATHS.ship,'∞','Unlimited ships',className,'Ship'):playerStat(ACTION_PATHS.ship,remaining,'Ships remaining (max 2)',className,'Ship');
+ return playerStat(ACTION_PATHS.ship,shipsRemaining(s,playerId)===Infinity?'∞':'','Unlimited ships',className,'Ship');
 }
 function renderPieceSupply(player:GameState['players'][number]){
  const supply=el('piece-supply');supply.replaceChildren();
@@ -714,9 +713,12 @@ function render(){if(!state)return;const s=state,active=s.players[s.currentSeat]
    settlementIsFree?'Need your turn and a legal settlement location':'Need your turn, a legal settlement location, and 1 wood + 1 brick + 1 wool + 1 grain');
   learningAction('Upgrade house to city','city',()=>mode('city'),base.city,cityIsFree?0:{grain:2,ore:3},
    cityIsFree?'Need your turn and a legal starting city location':'Need your turn, an eligible settlement, 2 grain + 3 ore');
+  if(base.ship.visible){
+   const shipReason=isPaused()?'Game paused':s.phase==='finished'?'Game over':base.ship.enabled?reason:shipActionAvailability(s,viewer,availability.targetIds('ship')).reason??reason;
+   learningAction(shipActionLabel(s,viewer),'ship',()=>mode('ship'),base.ship,SHIP_COST,shipReason);
+  }
   if(usesDevelopmentCards(s))learningAction('Buy development card','card',()=>commit(applyEconomyCommand(s,{type:'buy-card',playerId:viewer}),`${playerName(viewer)} bought a development card.`),base.buyDevelopment,{wool:1,grain:1,ore:1},'Need your turn, a card in the deck, 1 wool + 1 grain + 1 ore');
  add('Build trade station','trade',()=>mode('station'),base.station,stationCost(s));
- if(base.ship.enabled){const b=add(shipActionLabel(s,viewer),'ship',()=>mode('ship'),base.ship,SHIP_COST);if(b)b.dataset.shipAvailability='ready';}
  add('End turn','end',()=>commit(applyTurnCommand(s,{type:'end-turn',playerId:viewer}),`${viewer} ended the turn.`),base.endTurn);
  add('Move pirate','pirate',()=>mode('pirate'),base.pirate);
  add('Move robber','settlement',()=>mode('robber'),base.robber);

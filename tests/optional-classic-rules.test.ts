@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { createGame, publicVictoryPoints, RESOURCES, type GameState } from '../src/game/rules/state.ts';
 import { createIslandBoard } from '../src/game/board/geometry.ts';
 import { applyTurnCommand } from '../src/game/rules/turn.ts';
-import { applyBuildCommand, SHIP_COST, longestRoute, MAX_SHIPS_PER_PLAYER, shipsRemaining } from '../src/game/rules/build.ts';
+import { applyBuildCommand, SHIP_COST, longestRoute, shipsRemaining } from '../src/game/rules/build.ts';
 import { shipActionAvailability } from '../src/game/ui/ship-action.ts';
 import { legalTargetIds, bankTradeRate } from '../src/game/rules/legal.ts';
 import { describeRoll } from '../src/game/board/three/roll-presentation.ts';
+import { HostAuthority } from '../src/game/network/authority.ts';
+import { getActionAvailability } from '../src/game/ui/action-availability.ts';
 import { HostSession } from '../src/game/network/session.ts';
 
 function catchUpGame(leader:number,actor=2): GameState {
@@ -163,48 +165,68 @@ test('host options are public before the room starts, require reready and surviv
 });
 
 
-test('every Classic player receives two ship pieces and a third build is prohibited by the reducer',()=>{
-  const {s,home}=shipGame();
-  assert.equal(MAX_SHIPS_PER_PLAYER,2);
-  assert.equal(shipsRemaining(s,'a'),2);
-  assert.equal(shipsRemaining(s,'b'),2);
-  // Two pieces can be placed at legal port vertices with no roads at all.
-  s.roads={};
-  s.players[0].hand={lumber:10,brick:10,wool:0,grain:0,ore:10};
-  s.bank={lumber:9,brick:9,wool:19,grain:19,ore:9};
-  let valid=legalTargetIds(s,'a','ship');
-  assert.ok(valid.length>=2,'at least two candidate port vertices should be accessible');
-  let first=applyBuildCommand(s,{type:'build-ship',playerId:'a',vertexId:valid[0]});
-  assert.equal(shipsRemaining(first,'a'),1);
-  assert.equal(shipsRemaining(first,'b'),2,'another player retains their own two pieces');
-  assert.equal(publicVictoryPoints(first,'a'),publicVictoryPoints(s,'a')+1);
-  valid=legalTargetIds(first,'a','ship');
-  assert.ok(valid.length>=1,'another suitably spaced port slot is available');
-  const saved=structuredClone(first);
-  const second=applyBuildCommand(first,{type:'build-ship',playerId:'a',vertexId:valid[0]});
-  assert.equal(shipsRemaining(second,'a'),0);
-  assert.equal(publicVictoryPoints(second,'a'),publicVictoryPoints(s,'a')+2);
-  assert.deepEqual(legalTargetIds(second,'a','ship'),[]);
-  const noMore=structuredClone(second);
-  assert.throws(()=>applyBuildCommand(second,{type:'build-ship',playerId:'a',vertexId:home}),/Only two ships per player/);
-  assert.deepEqual(second,noMore,'rejected attempts cannot change state or pay a third ship cost');
-  assert.equal(shipsRemaining(saved,'a'),1,'undo/recovery from before second build restores one available ship');
-  const restart=createGame(9001,['a','b'],undefined,{rules:{catchUp:false,ships:true}});
-  assert.equal(shipsRemaining(restart,'a'),2,'fresh game restores both ship pieces');
+test('standard and expanded ships remain unlimited through third and fourth builds, recovery and undo',()=>{
+ for(const layout of ['standard','expanded-5-6'] as const){
+  let state=createGame(9001,['a','b'],undefined,{boardLayout:layout,rules:{catchUp:false,ships:true}});
+  state.phase='action';state.currentSeat=0;state.roads={};
+  state.buildings[state.board.ports[0].vertexIds[0]]={playerId:'a',kind:'settlement'};
+  state.players[0].hand={lumber:12,brick:12,wool:0,grain:0,ore:12};
+  state.players[1].hand={lumber:0,brick:0,wool:2,grain:0,ore:0};
+  for(let i=0;i<2;i++){
+   const target=legalTargetIds(state,'a','ship')[0];assert.ok(target);
+   state=applyBuildCommand(state,{type:'build-ship',playerId:'a',vertexId:target});
+  }
+  const saved=new HostAuthority('old-save',state,()=>0,0,()=>0).checkpoint();
+  const encoded=JSON.stringify(saved);assert.ok(!encoded.includes('Infinity'));
+  const restored=HostAuthority.fromRecovery(JSON.parse(encoded),()=>0,()=>0);
+  assert.deepEqual(restored.checkpoint().state,state,'recovery preserves the board and private data');
+  const send=(revision:number,id:string,command:Record<string,unknown>)=>restored.receive('a',JSON.stringify({protocol:1,gameId:'old-save',revision,commandId:id,sender:'a',command}));
+  const candidate=legalTargetIds(state,'a','ship')[0];
+  assert.equal(restored.setPaused(true),true);
+  assert.equal(send(0,'paused',{type:'build-ship',playerId:'a',vertexId:candidate}).ok,false);
+  assert.equal(restored.setPaused(false),true);
+  assert.equal(restored.receive('b',JSON.stringify({protocol:1,gameId:'old-save',revision:0,commandId:'off-turn',sender:'b',command:{type:'build-ship',playerId:'b',vertexId:candidate}})).ok,false);
+  for(let i=0;i<2;i++){
+   const before=restored.checkpoint().state;
+   const target=legalTargetIds(before,'a','ship')[0];assert.ok(target,`${layout} has legal target ${i+3}`);
+   assert.equal(send(i,`ship${i}`,{type:'build-ship',playerId:'a',vertexId:target}).ok,true);
+   const after=restored.checkpoint().state;
+   assert.equal(after.buildings[target].kind,'ship');
+   const hex=createIslandBoard(layout).hexes.find(h=>h.vertexIds.includes(target)&&after.board.hexes.some(t=>t.hexId===h.id&&t.token!==null));
+   if(hex){
+    const tile=after.board.hexes.find(t=>t.hexId===hex.id)!;
+    const production=structuredClone(after);production.board.robberHexId=production.board.hexes.find(t=>t.terrain==='desert')!.hexId;
+    const dice:[number,number]=tile.token!<=7?[tile.token!-1,1]:[tile.token!-6,6];
+    assert.equal(describeRoll(production,dice).gains.find(g=>g.vertexId===target&&g.resource===tile.resource)?.count,1);
+   }
+   assert.equal(publicVictoryPoints(after,'a'),publicVictoryPoints(before,'a')+1);
+   for(const resource of ['lumber','brick','ore'] as const)assert.equal(after.players[0].hand[resource],before.players[0].hand[resource]-2);
+   assert.deepEqual(after.players[1].hand,before.players[1].hand);
+   assert.equal(shipsRemaining(after,'a'),Infinity);
+  }
+  const four=restored.checkpoint().state;
+  assert.equal(Object.values(four.buildings).filter(b=>b.kind==='ship').length,4);
+  assert.equal(send(2,'undo',{type:'undo',playerId:'a'}).ok,true);
+  const undone=restored.checkpoint().state;
+  assert.equal(Object.values(undone.buildings).filter(b=>b.kind==='ship').length,3);
+  for(const resource of ['lumber','brick','ore'] as const)assert.equal(undone.players[0].hand[resource],four.players[0].hand[resource]+2);
+  assert.equal(shipsRemaining(undone,'a'),Infinity);
+  assert.equal(shipsRemaining(createGame(9001,['a','b'],undefined,{boardLayout:layout,rules:{catchUp:false,ships:true}}),'a'),Infinity);
+ }
 });
 
 test('Classic ship action stays discoverable when resources are present but a harbor prerequisite is missing',()=>{
   const {s,home,target}=shipGame();
   assert.equal(s.mode,undefined,'Classic uses an implicit default mode in saved game state');
   const ready=shipActionAvailability(s,'a');
-  assert.deepEqual(ready,{remaining:2,enabled:true,reason:null});
+  assert.deepEqual(ready,{remaining:Infinity,enabled:true,reason:null});
   const withoutPort=structuredClone(s);delete withoutPort.buildings[home];
   const portStatus=shipActionAvailability(withoutPort,'a');
   assert.equal(portStatus.enabled,false);
   assert.match(portStatus.reason!,/port first/);
-  assert.equal(portStatus.remaining,2);
+  assert.equal(portStatus.remaining,Infinity);
   const withoutRoad=structuredClone(s);withoutRoad.roads={};
-  assert.deepEqual(shipActionAvailability(withoutRoad,'a'),{remaining:2,enabled:true,reason:null});
+  assert.deepEqual(shipActionAvailability(withoutRoad,'a'),{remaining:Infinity,enabled:true,reason:null});
   assert.ok(legalTargetIds(withoutRoad,'a','ship').includes(target),'remote legal ship targets need no road');
   for(const [resource,count] of [['lumber',1],['brick',1],['ore',1]] as const){
     const short=structuredClone(s);short.players[0].hand[resource]=count;
@@ -218,11 +240,13 @@ test('Classic ship action stays discoverable when resources are present but a ha
   const unavailablePhase=structuredClone(s);unavailablePhase.phase='roll';
   assert.equal(shipActionAvailability(unavailablePhase,'a').enabled,false);
   const alreadyBuilt=structuredClone(s);
-  for(const vertex of alreadyBuilt.board.ports.flatMap(port=>port.vertexIds)){
-    if(alreadyBuilt.buildings[vertex])continue;
-    alreadyBuilt.buildings[vertex]={playerId:'a',kind:'ship'};
-    if(shipsRemaining(alreadyBuilt,'a')===0)break;
-  }
-  assert.equal(shipActionAvailability(alreadyBuilt,'a').remaining,0);
-  assert.match(shipActionAvailability(alreadyBuilt,'a').reason!,/Both of your ships/);
+  for(const vertex of alreadyBuilt.board.ports.flatMap(port=>port.vertexIds))
+    if(!alreadyBuilt.buildings[vertex])alreadyBuilt.buildings[vertex]={playerId:'a',kind:'ship'};
+  assert.equal(shipActionAvailability(alreadyBuilt,'a').remaining,Infinity);
+  assert.match(shipActionAvailability(alreadyBuilt,'a').reason!,/No free harbor/);
+  assert.equal(getActionAvailability(s,'a',{paused:true}).ship.enabled,false);
+  assert.equal(getActionAvailability(s,'b').ship.enabled,false);
+  assert.equal(getActionAvailability(disabledRule,'a').ship.visible,false);
+  const coop=createGame(10,['a','b'],undefined,{mode:'harbor-coop'});
+  assert.equal(getActionAvailability(coop,'a').ship.visible,false);
 });

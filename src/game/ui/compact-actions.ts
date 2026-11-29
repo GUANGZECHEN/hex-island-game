@@ -25,8 +25,7 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
 });
 
 export function compactActionLabel(fullLabel: string): string {
-  const ship=/^Build ship · (?:(\d+)\/2 left|Unlimited supply) · 1 VP(?: · .+)?$/.exec(fullLabel);
-  if(ship)return ship[1]===undefined?'Ship (+1 VP)':`Ship · ${ship[1]}/2 (+1 VP)`;
+  if(/^Build ship · Unlimited supply · 1 VP(?: · .+)?$/.test(fullLabel))return 'Ship (+1 VP)';
   return Object.hasOwn(LABELS, fullLabel) ? LABELS[fullLabel] : fullLabel;
 }
 

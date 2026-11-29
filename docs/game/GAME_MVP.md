@@ -6,11 +6,13 @@ The rules below describe Classic unless specified otherwise. [Harbor Co-op](../h
 
 The setup reducer validates settlement distance and a connected road in clockwise then reverse order. Normal turns roll two dice, distribute the full resources owed from an unlimited bank, resolve seven/discards/robber/theft when required, and enter the action phase. Roads, settlements and cities validate geometry, supply and costs. Domestic trades require explicit acceptance; bank trades use 4:1 or an owned 3:1/2:1 port. Development cards implement knight, road building, invention, monopoly and hidden victory points. A player may claim ten points on their turn. Longest route enumerates edge-disjoint trails, including cycles, and stops at an opponent's building; award ties retain an eligible incumbent. Largest army uses played knights and the same incumbent tie rule.
 
+## Classic harbor ships
+
+Ships are available on Standard and Expanded when the host enables Harbor Ships, and on current and archived Twin Capes games. Harbor Co-op does not use this rule. Establish a foothold at a port, then spend 2 lumber, 2 brick and 2 ore to place a ship on an eligible empty port junction without a road connection. Settlement spacing still applies. Each ship earns 1 public victory point, produces like a settlement and gives access to its port rate; it cannot become a city or anchor a road. Ship supply is unlimited, while legal harbor junctions remain finite. The supply indicator shows ∞ and the build cost card stays visible with a reason when building is unavailable. Existing saved matches use the unlimited rule without altering their saved board or hands.
+
 ## Twin Capes
 
 Choose **Classic → Twin Capes** in local room setup or in the host's private-room map selector. Two to six players share 25 land hexes and 16 harbors. The middle crossing and two three-hex outer corridors enclose two lakes of two hexes each. The desert has no number. The 24 productive tiles use the standard tokens plus **5, 9, 4, 10, 3, 11**.
-
-**Unlimited ships.** Establish a foothold at a port, then spend 2 lumber, 2 brick and 2 ore to place a ship on an eligible empty port junction. Settlement spacing still applies. Each ship earns 1 public victory point and gives access to its port rate at that harbor. The supply indicator shows ∞.
 
 **The robber.** The robber starts on the desert. Sevens and Knights move it under the normal Classic rules, including ordinary discards on a seven and a one-card steal from an eligible neighboring opponent. The occupied tile stops producing. All harbors continue trading.
 

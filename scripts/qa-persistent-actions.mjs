@@ -9,6 +9,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 const source='src/__persistent-actions-fixture.ts', html='__persistent-actions-fixture.html';
 const evidence=process.env.PERSISTENT_ACTIONS_EVIDENCE || 'persistent-actions-evidence';
 const fixture=`
+import { legalTargetIds as fixtureLegalTargets } from './game/rules/legal.ts';
+import { GENERATOR_VERSION as fixtureLegacyVersion } from './game/board/setup.ts';
 (window as any).__persistentFixture={
  load(mode:'classic'|'harbor-coop'='classic',ships=false){
   clearBotTimer();remote=null;projection=null;networkRevision=0;localBotIds=new Set();
@@ -29,6 +31,23 @@ const fixture=`
  cards(age:'none'|'new'|'old'){state!.players[0].cards=age==='none'?[]:[{type:'knight',boughtTurn:age==='new'?state!.turn:state!.turn-1}];render();},
  offer(canAccept=true){const empty=()=>({lumber:0,brick:0,wool:0,grain:0,ore:0});state!.offer={id:'fixture',proposer:'Player 1',targets:['Player 2'],give:{...empty(),lumber:1},receive:{...empty(),brick:1}};state!.players[1].hand.brick=canAccept?1:0;render();},
  discard(){state!.phase='discard';state!.discards={'Player 1':2};discardSubmitted=false;render();},
+ shipSetup(layout:'standard'|'expanded-5-6'|'twin-capes',legacy=false,built=0){
+  this.load('classic',true);
+  let s=createGame(24680,['Player 1','Player 2'],()=>0,{boardLayout:layout,rules:{catchUp:false,ships:true}});
+  if(legacy)s.board=generateBoardSetup(24680,'twin-capes',fixtureLegacyVersion);
+  s.phase='action';s.currentSeat=0;s.turn=10;s.buildings={};s.roads={};
+  s.buildings[s.board.ports[0].vertexIds[0]]={playerId:'Player 1',kind:'settlement'};
+  for(const r of RESOURCES)s.players[0].hand[r]=12;
+  for(let i=0;i<built;i++){
+   const id=fixtureLegalTargets(s,'Player 1','ship')[0];if(!id)throw new Error('Need legal ship fixture target');
+   s=localBuild(s,{type:'build-ship',playerId:'Player 1',vertexId:id});
+  }
+  state=s;viewer='Player 1';targetMode=null;syncLocalActionClock();render();
+ },
+ noPort(){for(const port of state!.board.ports)for(const id of port.vertexIds)if(state!.buildings[id]?.playerId==='Player 1')delete state!.buildings[id];render();},
+ noShipTargets(){for(const port of state!.board.ports)for(const id of port.vertexIds)if(!state!.buildings[id])state!.buildings[id]={playerId:'Player 2',kind:'settlement'};render();},
+ spectator(){remote={canPause:()=>false} as unknown as BrowserGame;viewer='spectator';render();},
+ finiteState(){const walk=(value:unknown):boolean=>typeof value==='number'?Number.isFinite(value):!value||typeof value!=='object'?true:Object.values(value).every(walk);return walk(state);},
  deadline(){return localActionDeadlines.get('Player 1');},
  snapshot(){return JSON.stringify(state);}
 };`;
@@ -36,6 +55,25 @@ const origin='http://127.0.0.1:4183/hex-island-game/__persistent-actions-fixture
 let server,browser;
 const button=(p,name)=>p.getByRole('button',{name,exact:true});
 const presentDisabled=async (p,name)=>{const b=button(p,name);assert.equal(await b.count(),1,name+' remains present');assert.equal(await b.isDisabled(),true,name+' is disabled');};
+const shipCard=async (p,enabled,label,reason)=>{
+ const all=p.locator('[data-action="ship"]'),card=p.locator('.learn-action-grid [data-action="ship"]');
+ assert.equal(await all.count(),1,label+' has exactly one ship action');
+ assert.equal(await card.count(),1,label+' ship action belongs to learning grid');
+ assert.equal(await card.isDisabled(),!enabled,label+' availability');
+ if(!enabled){const title=await card.getAttribute('title'),description=await card.getAttribute('aria-description');assert.ok(title?.trim(),label+' disabled reason');assert.ok(description?.trim(),label+' accessible disabled reason');if(reason){assert.match(title,reason,label+' reason describes the constraint');assert.match(description,reason,label+' accessible reason describes the constraint');}}
+ const chips=await card.locator('.action-cost .resource-chip').evaluateAll(nodes=>nodes.map(n=>({className:n.className,text:n.textContent.trim()})));
+ assert.equal(chips.length,3,label+' has three cost resources');
+ for(const resource of ['lumber','brick','ore'])assert.ok(chips.some(chip=>chip.className.includes('resource-chip-'+resource)&&chip.text.endsWith('2')),label+' costs two '+resource);
+};
+const infiniteShips=async(p,label)=>{
+ for(const selector of ['#piece-supply .supply-ship','#player-strip .player-ship-count']){
+  const supply=p.locator(selector);assert.ok(await supply.count()>0,label+' '+selector+' exists');
+  for(let i=0;i<await supply.count();i++){
+   assert.match(await supply.nth(i).innerText(),/∞/,label+' displays infinity');
+   assert.match(await supply.nth(i).getAttribute('title'),/unlimited ships/i,label+' supply label');
+  }
+ }
+};
 const bank=async p=>{assert.equal(await p.locator('#trade-actions .bank-trade-button').count(),20,'all distinct resource pairs remain present');};
 const fieldDisabled=async (field,label)=>{
  assert.equal(await field.evaluate(node=>node.disabled),true,label+' fieldset disabled');
@@ -187,21 +225,52 @@ try{
  for(const name of ['Build road','Build settlement','Upgrade house to city','Buy development card'])await presentDisabled(page,name);
  await page.evaluate(()=>window.__persistentFixture.load('harbor-coop'));
  assert.equal(await learning.locator('button.action-button').count(),3,'Co-op omits development-card reference because that rule is disabled');
+ assert.equal(await page.locator('[data-action="ship"]').count(),0,'Co-op has no ship action');
  assert.equal(await page.locator('.development-actions-inline').count(),0,'Co-op has no development-card play panel');
  await page.evaluate(()=>window.__persistentFixture.paused(true));
  await screenshot(page,'coop-disabled-desktop');
  await page.evaluate(()=>window.__persistentFixture.load('classic',true));
- assert.equal(await page.locator('[data-action="ship"]').count(),0,'unavailable optional ship action is hidden');
+ await shipCard(page,false,'ship-enabled player with insufficient resources');
  await page.evaluate(()=>window.__persistentFixture.load('classic',false));
  assert.equal(await page.locator('[data-action="ship"]').count(),0,'optional ships remain excluded when off');
+ for(const [layout,legacy] of [['standard',false],['expanded-5-6',false],['twin-capes',false],['twin-capes',true]]){
+  const label=layout+(legacy?' legacy':'');
+  await page.evaluate(([layout,legacy])=>window.__persistentFixture.shipSetup(layout,legacy,2),[layout,legacy]);
+  await page.locator('#board-view-reset').click();
+  await shipCard(page,true,label+' two existing ships');await infiniteShips(page,label);
+  const before=JSON.parse(await page.evaluate(()=>window.__persistentFixture.snapshot()));
+  await page.locator('.learn-action-grid [data-action="ship"]').click();
+  await clickBoardTarget(page);
+  const raw=await page.evaluate(()=>window.__persistentFixture.snapshot()),after=JSON.parse(raw);
+  assert.equal(Object.values(after.buildings).filter(b=>b.playerId==='Player 1'&&b.kind==='ship').length,3,label+' builds a third ship via the real UI');
+  for(const resource of ['lumber','brick','ore'])assert.equal(after.players[0].hand[resource],before.players[0].hand[resource]-2,label+' pays 2 '+resource);
+  assert.equal(await page.evaluate(()=>window.__persistentFixture.finiteState()),true,label+' state has no non-finite numeric values before JSON serialization');
+  assert.ok(!raw.includes('Infinity'),label+' state remains JSON-safe');
+  await infiniteShips(page,label+' after third ship');await shipCard(page,true,label+' after third ship');
+ }
+ await page.evaluate(()=>window.__persistentFixture.shipSetup('standard'));
+ await page.evaluate(()=>window.__persistentFixture.hand(0));await shipCard(page,false,'insufficient funds',/need 2 wood/i);
+ await page.evaluate(()=>window.__persistentFixture.hand(12));await shipCard(page,true,'legal action');
+ await page.evaluate(()=>window.__persistentFixture.phase('setup-settlement'));await shipCard(page,false,'setup',/action phase/i);
+ await page.evaluate(()=>window.__persistentFixture.phase('action'));
+ await page.evaluate(()=>window.__persistentFixture.paused(true));await shipCard(page,false,'paused',/paused/i);
+ await page.evaluate(()=>window.__persistentFixture.paused(false));
+ await page.evaluate(()=>window.__persistentFixture.view('Player 2'));await shipCard(page,false,'off turn',/action phase/i);
+ await page.evaluate(()=>window.__persistentFixture.view('Player 1'));
+ await page.evaluate(()=>window.__persistentFixture.noPort());await shipCard(page,false,'no port',/port first/i);
+ await page.evaluate(()=>window.__persistentFixture.shipSetup('standard'));
+ await page.evaluate(()=>window.__persistentFixture.noShipTargets());await shipCard(page,false,'no legal harbor destination',/no free harbor vertex/i);
+ await page.evaluate(()=>window.__persistentFixture.spectator());
+ assert.equal(await page.locator('[data-action="ship"]').count(),0,'spectator sees no ship control');
+ await page.evaluate(()=>window.__persistentFixture.load('classic',true));
  for(const width of [1280,375,320]){
   await page.setViewportSize({width,height:812});
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,width+'px panel does not overflow');
   const metrics=await learning.locator('button.action-button').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,disabled:node.disabled};}));
-  assert.equal(metrics.length,4);
+  assert.equal(metrics.length,5);
   assert.ok(metrics.every(x=>x.width>0&&x.left>=0&&x.right<=width+1),width+'px learning cards fit viewport');
   await page.screenshot({path:`${evidence}/learning-panels-${width}.png`,fullPage:true});
  }
- assert.deepEqual(errors,[]);console.log('PASS actionable-only controls, four persistent learning panels, resource costs and mobile layout');
+ assert.deepEqual(errors,[]);console.log('PASS persistent ship and learning controls, unlimited supply, real third builds and responsive layout');
 }finally{await browser?.close();server?.kill('SIGTERM');await rm(source,{force:true});await rm(html,{force:true});}

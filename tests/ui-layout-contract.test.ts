@@ -455,10 +455,10 @@ test('desktop map fits the viewport height while only side columns can scroll',(
 
 test('ship action uses the approved resource cost and availability metadata',()=>{
   const ui=readFileSync('src/game-ui.ts','utf8');
-  assert.ok(ui.includes('if(base.ship.enabled)'));
-  assert.ok(ui.includes("add(shipActionLabel(s,viewer),'ship',()=>mode('ship'),base.ship,SHIP_COST)"),'Use the shared ship label and reducer price');
+  assert.ok(ui.includes('if(base.ship.visible)'));
+  assert.ok(ui.includes("learningAction(shipActionLabel(s,viewer),'ship',()=>mode('ship'),base.ship,SHIP_COST,shipReason)"),'Use the shared ship label and reducer price');
   assert.ok(ui.includes("shipSupplyStat(s,player.id,'player-ship-count')"));
-  assert.ok(ui.includes("b.dataset.shipAvailability='ready'"));
+  assert.ok(!ui.includes("add(shipActionLabel(s,viewer),'ship'"));
 });
 
 test('multiplayer waiting lobby keeps the final board workspace layout on desktop and mobile',()=>{

@@ -3,7 +3,7 @@ import { bankTradeRate, legalTargetIds, type TargetMode } from '../rules/legal.t
 import { usesDevelopmentCards } from '../rules/economy.ts';
 import { isHarbor, partnersConnected } from '../rules/harbor.ts';
 import { stationCost, usesTradeStations } from '../rules/trade-stations.ts';
-import { SHIP_COST, shipsRemaining, usesHarborShips } from '../rules/build.ts';
+import { SHIP_COST, usesHarborShips } from '../rules/build.ts';
 import { usesHarborPirate, publicVictoryPoints, RESOURCES, type GameState, type Hand, type Resource } from '../rules/state.ts';
 
 export interface Availability { visible: boolean; enabled: boolean }
@@ -53,7 +53,7 @@ export function createActionAvailabilityReader(state:GameState, playerId:string,
   if(mode==='settlement'&&(!['setup-settlement','action'].includes(state.phase)||!player.settlements||(state.phase==='action'&&!canPay({lumber:1,brick:1,wool:1,grain:1}))))return [];
   if(mode==='city'&&(!['setup-city','action'].includes(state.phase)||!player.cities||(state.phase==='action'&&!canPay({grain:2,ore:3}))))return [];
   if(mode==='station'&&(!stations||state.phase!=='action'||!canPay(stationCost(state))))return [];
-  if(mode==='ship'&&(!ships||state.phase!=='action'||!shipsRemaining(state,playerId)||!canPay(SHIP_COST)))return [];
+  if(mode==='ship'&&(!ships||state.phase!=='action'||!canPay(SHIP_COST)))return [];
   if(mode==='robber'&&(pirate||!seven||state.phase!=='robber'))return [];
   if(mode==='pirate'&&(!pirate||state.phase!=='pirate'))return [];
   const ids=mode==='robber'
