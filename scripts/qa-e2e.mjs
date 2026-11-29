@@ -826,7 +826,40 @@ try{
   await hostRecovered.waitForFunction(()=>!document.querySelector('#room-start')?.disabled,null,{timeout:15000});
   await hostRecovered.locator('#room-start').click();
   for(const page of recoveredPages)await page.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Seed 13579')&&document.querySelector('#game-status')?.textContent?.includes('phase: setup-settlement')&&document.querySelectorAll('#board [data-hex-id]').length===24&&document.querySelectorAll('#player-strip .player-summary').length===2,null,{timeout:15000});
-  console.log('E2E passed: immediate board, room setup, role switching, reconnect/recovery, restart, abort and reconfigure, and two-player Expanded Classic.');
+  // The new 29-hex map must synchronize and survive a genuine checkpoint recovery.
+  hostRecovered.once('dialog',dialog=>dialog.accept());await hostRecovered.locator('#game-change-map').click();
+  for(const page of recoveredPages)await page.waitForFunction(()=>document.body.classList.contains('room-configuring'),null,{timeout:15000});
+  await hostRecovered.locator('#room-board-version').selectOption('expanded-expanded');
+  await hostRecovered.locator('#room-seed').fill('24681');await hostRecovered.locator('#room-seed').dispatchEvent('change');
+  if(await hostRecovered.locator('#room-rule-ships').isDisabled())throw new Error('29-hex map must leave ships optional.');
+  for(const page of recoveredPages)await page.waitForFunction(()=>document.querySelector('#room-board-version')?.value==='expanded-expanded'&&document.querySelector('#room-seed')?.dataset.generatorVersion==='expanded-expanded-v1'&&document.querySelectorAll('#room-map-preview [data-hex-id]').length===29&&document.querySelectorAll('#room-map-preview [data-port-edge]').length===14,null,{timeout:15000});
+  if(await guestRecovered.locator('#room-board-version').isEnabled())throw new Error('Guest may not change the host map.');
+  if(await guestRecovered.locator('#room-rule-ships').isChecked()!==await hostRecovered.locator('#room-rule-ships').isChecked())throw new Error('29-hex ship option did not synchronize.');
+  await hostRecovered.locator('#room-ready').click();await guestRecovered.locator('#room-ready').click();
+  await hostRecovered.waitForFunction(()=>!document.querySelector('#room-start')?.disabled,null,{timeout:15000});
+  await hostRecovered.evaluate(()=>{window.__hexSocketTrace.events.length=0;});await hostRecovered.locator('#room-start').click();
+  for(const page of recoveredPages)await page.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Seed 24681')&&document.querySelectorAll('#board [data-hex-id]').length===29&&document.querySelectorAll('#board [data-port-edge]').length===14,null,{timeout:15000});
+  const boardContents=page=>page.evaluate(()=>({hexes:Array.from(document.querySelectorAll('#board [data-hex-id]'),n=>[n.dataset.hexId,n.dataset.terrain,n.dataset.token]),ports:Array.from(document.querySelectorAll('#board [data-port-edge]'),n=>[n.dataset.portEdge,n.dataset.portType])}));
+  const mapBefore=await boardContents(hostRecovered);
+  if(JSON.stringify(await boardContents(guestRecovered))!==JSON.stringify(mapBefore))throw new Error('29-hex host/guest boards differ.');
+  const priorReconnect=await guestRecovered.evaluate(()=>window.__hexQaReconnectCount?.()??0);
+  await guestRecovered.evaluate(()=>{if(typeof window.__hexQaDropRoomConnection!=='function')throw new Error('Reconnect test hook unavailable.');window.__hexQaDropRoomConnection();});
+  await guestRecovered.waitForFunction(previous=>(window.__hexQaReconnectCount?.()??0)>previous&&!document.body.classList.contains('network-resyncing')&&document.querySelectorAll('#board [data-hex-id]').length===29,priorReconnect,{timeout:30000});
+  if(JSON.stringify(await boardContents(guestRecovered))!==JSON.stringify(mapBefore))throw new Error('29-hex map changed after guest reconnect.');
+  // Wait for the host's authoritative initial checkpoint to be acknowledged.
+  await hostRecovered.waitForFunction(()=>window.__hexSocketTrace?.events.some(e=>e.event==='received'&&e.type==='checkpoint-saved'),null,{timeout:15000});
+  await guestRecovered.close();await hostRecovered.close();
+  const finalHost=await hostContext.newPage(),finalGuest=await guestContext.newPage();
+  await finalHost.goto(qaUrl,{waitUntil:'domcontentloaded'});await finalHost.getByRole('button',{name:'Rejoin previous room'}).click();
+  await finalHost.locator('#room-recovery-panel').waitFor({state:'visible',timeout:20000});
+  await finalGuest.goto(qaUrl,{waitUntil:'domcontentloaded'});await finalGuest.getByRole('button',{name:'Rejoin previous room'}).click();
+  await finalHost.waitForFunction(()=>Array.from(document.querySelectorAll('#room-recovery-options button')).some(button=>!button.disabled),null,{timeout:25000});
+  await finalHost.getByRole('button',{name:/Resume latest/}).click();
+  for(const page of [finalHost,finalGuest]){
+   await page.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Seed 24681')&&document.querySelectorAll('#board [data-hex-id]').length===29&&document.querySelectorAll('#board [data-port-edge]').length===14,null,{timeout:20000});
+   if(JSON.stringify(await boardContents(page))!==JSON.stringify(mapBefore))throw new Error('29-hex checkpoint did not restore the exact map.');
+  }
+  console.log('E2E passed: room setup, reconnect/recovery, restart, reconfigure and two-player Expanded/Expanded Expanded Classic.');
 } finally {
   await spectatorContext.close();
   await guestContext.close();

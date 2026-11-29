@@ -1,7 +1,7 @@
 import { RoomClient, RoomError, type CheckpointMeta, type StoredCheckpoint } from '../../rooms';
 import { HostSession } from './session';
 import type { projectState, projectSpectatorState } from './authority';
-import { GENERATOR_VERSION, LAKEHEART_VERSION } from '../board/setup';
+import { EXPANDED_EXPANDED_VERSION, GENERATOR_VERSION, LAKEHEART_VERSION } from '../board/setup';
 import { parseSessionRecovery } from './recovery';
 import { isTwoPlayerQa } from './qa';
 import type { GameMode } from '../rules/harbor';
@@ -157,7 +157,7 @@ export function initializeNetwork(callbacks:Callbacks):BrowserGame {
   const mapSeed=el<HTMLInputElement>('room-seed');
   if(Number.isSafeInteger(lobby.mapSeed)&&Number(lobby.mapSeed)>=0&&Number(lobby.mapSeed)<=0xffffffff)mapSeed.value=String(lobby.mapSeed);
   // Older Twin Capes hosts did not advertise a generator version.
-  if(boardRequiresShips(boardLayout))mapSeed.dataset.generatorVersion=typeof lobby.mapVersion==='string'?lobby.mapVersion:boardLayout==='lakeheart'?LAKEHEART_VERSION:GENERATOR_VERSION;
+  if(boardRequiresShips(boardLayout)||boardLayout==='expanded-expanded')mapSeed.dataset.generatorVersion=typeof lobby.mapVersion==='string'?lobby.mapVersion:boardLayout==='lakeheart'?LAKEHEART_VERSION:boardLayout==='expanded-expanded'?EXPANDED_EXPANDED_VERSION:GENERATOR_VERSION;
   else delete mapSeed.dataset.generatorVersion;
   confirmedMap={layout:boardLayout,seed:mapSeed.valueAsNumber};
   const canEditMap=role==='host'&&!lobby.started&&!lobby.recovering;
@@ -195,7 +195,7 @@ export function initializeNetwork(callbacks:Callbacks):BrowserGame {
    el('room-start').hidden=role!=='host';
   }
   const spectatorCount=Number.isSafeInteger(lobby.spectators)?Number(lobby.spectators):0;
-  el('lobby').textContent=[lobby.mode==='harbor-coop'?'Harbor Co-op · two-player team':'Classic',rules.catchUp?'Catch-up ON':'Catch-up OFF',rules.ships?'Harbor ships ON':'Harbor ships OFF',boardLayout==='lakeheart'?'Board: Lakeheart · island in a lake · unlimited ships':boardLayout==='twin-capes'?'Board: Twin Capes · unlimited ships':boardLayout==='expanded-5-6'?'Board: expanded':'Board: standard',seats.map(s=>`${typeof s.name==='string'?s.name:String(s.id)}: ${s.connected?'connected':'disconnected'}, ${s.ready?'ready':'not ready'}`).join(' | '),`Map seed: ${mapSeed.value}`,spectatorCount?`Spectators: ${spectatorCount}`:''].filter(Boolean).join(' | ');
+  el('lobby').textContent=[lobby.mode==='harbor-coop'?'Harbor Co-op · two-player team':'Classic',rules.catchUp?'Catch-up ON':'Catch-up OFF',rules.ships?'Harbor ships ON':'Harbor ships OFF',boardLayout==='lakeheart'?'Board: Lakeheart · island in a lake · unlimited ships':boardLayout==='twin-capes'?'Board: Twin Capes · unlimited ships':boardLayout==='expanded-expanded'?'Board: Expanded Expanded · 29 hexes':boardLayout==='expanded-5-6'?'Board: expanded':'Board: standard',seats.map(s=>`${typeof s.name==='string'?s.name:String(s.id)}: ${s.connected?'connected':'disconnected'}, ${s.ready?'ready':'not ready'}`).join(' | '),`Map seed: ${mapSeed.value}`,spectatorCount?`Spectators: ${spectatorCount}`:''].filter(Boolean).join(' | ');
   if(room)callbacks.lobby?.({mode:lobby.mode==='harbor-coop'?'harbor-coop':'classic',boardLayout,mapSeed:mapSeed.valueAsNumber,rules,started:!!lobby.started,recovering:!!lobby.recovering,spectators:spectatorCount,seats:seats.map(s=>({id:String(s.id??''),name:typeof s.name==='string'?s.name:String(s.id??''),connected:s.connected===true,ready:s.ready===true}))});
   if(role==='guest'&&lobby.recovering===true&&(playerId||spectator)){
    clearSyncTimer();syncAttempts=0;setSynchronizing(true,spectator?'Spectating paused saved game. Waiting for host to resume.':`Seat restored as ${playerId}. Waiting for host to resume saved game.`);

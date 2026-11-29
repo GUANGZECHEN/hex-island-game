@@ -4,20 +4,24 @@ export type Terrain = 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains' | 
 export type Resource = 'lumber' | 'brick' | 'wool' | 'grain' | 'ore' | null;
 export type NumberToken = 2 | 3 | 4 | 5 | 6 | 8 | 9 | 10 | 11 | 12;
 export interface HexSetup { hexId: string; terrain: Terrain; resource: Resource; token: NumberToken | null }
-export interface BoardSetup { seed: number; version: typeof GENERATOR_VERSION | typeof TWIN_CAPES_VERSION | typeof LAKEHEART_VERSION; layout: BoardLayout; robberHexId: string; piratePortEdgeId?: string; hexes: readonly HexSetup[]; ports: readonly Port[] }
+export interface BoardSetup { seed: number; version: typeof GENERATOR_VERSION | typeof TWIN_CAPES_VERSION | typeof LAKEHEART_VERSION | typeof EXPANDED_EXPANDED_VERSION; layout: BoardLayout; robberHexId: string; piratePortEdgeId?: string; hexes: readonly HexSetup[]; ports: readonly Port[] }
 
 export type PortType = Exclude<Resource, null> | 'generic';
 export interface Port { edgeId: string; vertexIds: readonly [string, string]; type: PortType }
 export const GENERATOR_VERSION = LEGACY_BOARD_VERSION;
 export const TWIN_CAPES_VERSION = 'twin-capes-lakes-v1' as const;
 export const LAKEHEART_VERSION = 'lakeheart-v1' as const;
+export const EXPANDED_EXPANDED_VERSION = 'expanded-expanded-v1' as const;
 export const MAX_TOKEN_SHUFFLES = 1000;
 export const RESOURCE_BY_TERRAIN: Readonly<Record<Terrain, Resource>> = Object.freeze({forest:'lumber',hills:'brick',pasture:'wool',fields:'grain',mountains:'ore',desert:null});
 
 const STANDARD_TERRAINS: readonly Terrain[] = ['forest','forest','forest','forest','hills','hills','hills','pasture','pasture','pasture','pasture','fields','fields','fields','fields','mountains','mountains','mountains','desert'];
 const EXPANDED_TERRAINS: readonly Terrain[] = [...STANDARD_TERRAINS,'forest','hills','pasture','mountains','desert'];
+const EXPANDED_EXPANDED_TERRAINS: readonly Terrain[] = [...EXPANDED_TERRAINS,'fields','fields','hills','mountains','desert'];
 const STANDARD_TOKENS: readonly NumberToken[] = [2,3,3,4,4,5,5,6,6,8,8,9,9,10,10,11,11,12];
 const EXPANDED_TOKENS: readonly NumberToken[] = [...STANDARD_TOKENS,4,5,6,9];
+const EXPANDED_EXPANDED_TOKENS: readonly NumberToken[] = [...EXPANDED_TOKENS,3,8,10,11];
+const EXPANDED_EXPANDED_PORTS: readonly PortType[] = ['generic','generic','generic','generic','lumber','lumber','brick','brick','wool','wool','grain','grain','ore','ore'];
 const RANDOM_RANGE = 0x100000000;
 const STANDARD_PORT_TYPES: readonly PortType[] = ['generic','generic','generic','generic','lumber','brick','wool','grain','ore'];
 const EXPANDED_PORT_TYPES: readonly PortType[] = ['generic','generic','generic','generic','generic','generic','lumber','brick','wool','grain','ore'];
@@ -77,6 +81,7 @@ export function coastalPortSlots(layout: BoardLayout = 'standard', version?: str
     }
     const slots=[...spacedBerths(outer,8),...selected];lakeheartPortIds=slots.map(edge=>edge.id);return slots;
   }
+  if (layout === 'expanded-expanded') return spacedBerths(outer,14);
   if (layout === 'twin-capes') {
     if (version === GENERATOR_VERSION) return spacedBerths(outer, 16);
     // Opposing diagonal banks give each boat its own water hex in a two-hex lake.
@@ -227,10 +232,11 @@ export function generateBoardSetup(seed: number,layout:BoardLayout='standard',ve
     if(version!==undefined&&version!==LAKEHEART_VERSION)throw new Error('Invalid Lakeheart board version.');
     return lakeheartSetup(seed,board,random);
   }
+  if (layout === 'expanded-expanded' && version!==undefined && version!==EXPANDED_EXPANDED_VERSION)throw new Error('Invalid Expanded Expanded board version.');
   if (layout === 'twin-capes') return version === GENERATOR_VERSION ? legacyTwinCapesSetup(seed, board, random) : twinCapesSetup(seed, board, random);
-  const terrains=layout==='expanded-5-6'?EXPANDED_TERRAINS:STANDARD_TERRAINS;
-  const tokenPool=layout==='expanded-5-6'?EXPANDED_TOKENS:STANDARD_TOKENS;
-  const portPool=layout==='expanded-5-6'?EXPANDED_PORT_TYPES:STANDARD_PORT_TYPES;
+  const terrains=layout==='expanded-expanded'?EXPANDED_EXPANDED_TERRAINS:layout==='expanded-5-6'?EXPANDED_TERRAINS:STANDARD_TERRAINS;
+  const tokenPool=layout==='expanded-expanded'?EXPANDED_EXPANDED_TOKENS:layout==='expanded-5-6'?EXPANDED_TOKENS:STANDARD_TOKENS;
+  const portPool=layout==='expanded-expanded'?EXPANDED_EXPANDED_PORTS:layout==='expanded-5-6'?EXPANDED_PORT_TYPES:STANDARD_PORT_TYPES;
   const terrain=shuffle(terrains,random);
   const numbered=board.hexes.filter((_,index)=>terrain[index]!=='desert');
   const deserts=board.hexes.filter((_,index)=>terrain[index]==='desert');
@@ -240,7 +246,7 @@ export function generateBoardSetup(seed: number,layout:BoardLayout='standard',ve
     if(numbered.some(hex=>red(tokenById.get(hex.id))&&hex.neighborIds.some(id=>red(tokenById.get(id)))))continue;
     const portTypes = shuffle(portPool, random);
     const ports = coastalPortSlots(layout).map((edge, index) => ({edgeId:edge.id, vertexIds:edge.vertexIds, type:portTypes[index]}));
-    return {seed,version:GENERATOR_VERSION,layout,robberHexId:deserts[0].id,ports,hexes:board.hexes.map((hex,index)=>({hexId:hex.id,terrain:terrain[index],resource:RESOURCE_BY_TERRAIN[terrain[index]],token:tokenById.get(hex.id)??null}))};
+    return {seed,version:layout==='expanded-expanded'?EXPANDED_EXPANDED_VERSION:GENERATOR_VERSION,layout,robberHexId:deserts[0].id,ports,hexes:board.hexes.map((hex,index)=>({hexId:hex.id,terrain:terrain[index],resource:RESOURCE_BY_TERRAIN[terrain[index]],token:tokenById.get(hex.id)??null}))};
   }
   throw new Error(`Unable to generate non-adjacent red tokens within ${MAX_TOKEN_SHUFFLES} shuffles.`);
 }

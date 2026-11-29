@@ -85,6 +85,9 @@ jobs:
       - name: Verify trade camera and board stability
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true'
         run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-trade-camera.mjs
+      - name: Verify Expanded Expanded board and local map selection
+        if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true' && steps.scope.outputs.catchup_fixture != 'true'
+        run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-expanded-expanded.mjs
       - name: Verify local Harbor Co-op rules and seven
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true' && steps.scope.outputs.catchup_fixture != 'true'
         run: node scripts/qa-harbor-coop.mjs
@@ -143,5 +146,6 @@ jobs:
             target-evidence
             twin-capes-evidence
             lakeheart-evidence
+            expanded-expanded-evidence
           if-no-files-found: ignore
           retention-days: 7

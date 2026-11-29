@@ -814,7 +814,7 @@ function refreshLocalMapPreview(){
  const bots=Number(el<HTMLSelectElement>('local-bot-count').value),selected=Number(el<HTMLSelectElement>('seats').value);
  const count=bots>0?bots+1:selected;
  const choice=localBoardChoice();
- const boardLabel=choice==='lakeheart'?'Lakeheart · island in a lake · unlimited ships':choice==='twin-capes'?'Twin Capes · 25 land hexes · two lakes · unlimited ship supply':choice==='expanded-5-6'?'expanded 24-hex board':'standard 19-hex board';
+ const boardLabel=choice==='lakeheart'?'Lakeheart · island in a lake · unlimited ships':choice==='twin-capes'?'Twin Capes · 25 land hexes · two lakes · unlimited ship supply':choice==='expanded-expanded'?'Expanded Expanded · 29 hexes · 14 ports':choice==='expanded-5-6'?'expanded 24-hex board':'standard 19-hex board';
  const status=el('local-board-layout'),start=el<HTMLButtonElement>('start');
  status.textContent=`${count} players · ${boardLabel}`;
  start.disabled=true;

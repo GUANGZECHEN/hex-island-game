@@ -30,7 +30,7 @@ export function createLocalRoomSettings(seed:number,selectedPlayers:number,botCo
  const totalPlayers=botCount>0?botCount+1:selectedPlayers;
  const boardLayout:BoardLayout=boardChoice;
  const {min,max}=boardPlayerRange(boardLayout);
- if(totalPlayers<min||totalPlayers>max)throw new Error(`${boardLayout==='standard'?'Standard board':boardLayout==='twin-capes'?'Twin Capes':boardLayout==='lakeheart'?'Lakeheart':'Expanded board'} supports ${min}–${max} players.`);
+ if(totalPlayers<min||totalPlayers>max)throw new Error(`${boardLayout==='standard'?'Standard board':boardLayout==='twin-capes'?'Twin Capes':boardLayout==='lakeheart'?'Lakeheart':boardLayout==='expanded-expanded'?'Expanded Expanded':'Expanded board'} supports ${min}–${max} players.`);
  const humanId=botCount>0?'Player 1':null;
  const botIds=Array.from({length:botCount},(_,index)=>botCount===1?'Bot':`Bot ${index+1}`);
  const ids=humanId?(mode==='harbor-coop'?[...botIds,humanId]:[humanId,...botIds]):Array.from({length:totalPlayers},(_,index)=>`Player ${index+1}`);

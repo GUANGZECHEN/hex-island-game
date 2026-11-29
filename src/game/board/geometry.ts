@@ -2,6 +2,7 @@
 const PLAYER_RANGES = {
   standard: { min: 2, max: 4 },
   'expanded-5-6': { min: 2, max: 6 },
+  'expanded-expanded': { min: 2, max: 6 },
   'twin-capes': { min: 2, max: 6 },
   lakeheart: { min: 2, max: 6 },
 } as const;
@@ -38,6 +39,10 @@ const EXPANDED_COLUMNS: readonly (readonly [number, number, number])[] = [
   [-2,0,2],[-1,-1,2],[0,-2,2],[1,-2,2],[2,-2,1],[3,-2,0],
 ];
 
+const EXPANDED_EXPANDED_COLUMNS: readonly (readonly [number, number, number])[] = [
+  [-2,0,2],[-1,-1,2],[0,-2,2],[1,-2,2],[2,-2,2],[3,-2,1],[4,-2,0],
+];
+
 // Two mirrored 14-hex capes meet at (0,0). Above and below that hex the coast
 // turns away to form two open bays; no second route crosses between the capes.
 const LEGACY_TWIN_COLUMNS: readonly (readonly [number, number, number])[] = [
@@ -51,7 +56,7 @@ const TWIN_CAPES_COLUMNS: readonly (readonly [number, number, number])[] = [
 export const TWIN_CAPES_LAKES = [[[0,-1],[1,-1]],[[-1,1],[0,1]]] as const;
 const lakeCells = new Set(TWIN_CAPES_LAKES.flat().map(([q,r]) => `h:${q},${r}`));
 const LAKEHEART_COLUMNS = Array.from({length:7},(_,i):readonly [number,number,number]=>{const q=i-3;return [q,Math.max(-3,-3-q),Math.min(3,3-q)];});
-const COLUMNS = { standard: STANDARD_COLUMNS, 'expanded-5-6': EXPANDED_COLUMNS, 'twin-capes': TWIN_CAPES_COLUMNS, lakeheart: LAKEHEART_COLUMNS };
+const COLUMNS = { standard: STANDARD_COLUMNS, 'expanded-5-6': EXPANDED_COLUMNS, 'expanded-expanded': EXPANDED_EXPANDED_COLUMNS, 'twin-capes': TWIN_CAPES_COLUMNS, lakeheart: LAKEHEART_COLUMNS };
 
 /**
  * Standard island columns are 3-4-5-4-3.

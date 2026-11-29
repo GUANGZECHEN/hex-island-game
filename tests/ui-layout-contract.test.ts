@@ -7,7 +7,7 @@ test('Classic instructions select the mainland or mandatory-ship map guidance',(
  const ui=readFileSync('src/game-ui.ts','utf8');
  assert.ok(ui.includes("el('mainland-how-to-play').hidden=boardRequiresShips(s.board.layout)"));
  assert.ok(ui.includes("el('twin-capes-how-to-play').hidden=!boardRequiresShips(s.board.layout)"));
- for(const layout of ['standard','expanded-5-6'] as const)assert.equal(boardRequiresShips(layout),false);
+ for(const layout of ['standard','expanded-5-6','expanded-expanded'] as const)assert.equal(boardRequiresShips(layout),false);
  for(const layout of ['twin-capes','lakeheart'] as const)assert.equal(boardRequiresShips(layout),true);
 });
 
@@ -75,6 +75,7 @@ test('room creation exposes standard and 5-6 player board versions and six-playe
  assert.ok(html.includes('id="local-board-version"'));
  assert.equal((html.match(/<option value="twin-capes">/g)||[]).length,3);
  assert.equal((html.match(/<option value="lakeheart">/g)||[]).length,3);
+ assert.equal((html.match(/<option value="expanded-expanded">/g)||[]).length,3);
  assert.ok(browser.includes('boardPlayerRange(boardLayout)'));
  assert.ok(css.includes('.player-strip[data-player-count="6"]'));
 });

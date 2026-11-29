@@ -1,5 +1,5 @@
 import { createGame } from '../rules/state.ts';
-import { LAKEHEART_VERSION, TWIN_CAPES_VERSION } from '../board/setup.ts';
+import { EXPANDED_EXPANDED_VERSION, LAKEHEART_VERSION, TWIN_CAPES_VERSION } from '../board/setup.ts';
 import type { GameMode } from '../rules/harbor.ts';
 import { boardPlayerRange, boardRequiresShips, isBoardLayout, type BoardLayout } from '../board/geometry.ts';
 import { validateOptionalRules, type OptionalRules } from '../rules/optional-rules.ts';
@@ -82,7 +82,7 @@ export class HostSession {
  }
  private announce(){
   if(!this.authority)this.syncMusicRoutes();
-  const mapVersion=this.boardLayout==='twin-capes'?this.authority?.boardVersion()??TWIN_CAPES_VERSION:this.boardLayout==='lakeheart'?this.authority?.boardVersion()??LAKEHEART_VERSION:undefined;
+  const mapVersion=this.boardLayout==='twin-capes'?this.authority?.boardVersion()??TWIN_CAPES_VERSION:this.boardLayout==='lakeheart'?this.authority?.boardVersion()??LAKEHEART_VERSION:this.boardLayout==='expanded-expanded'?this.authority?.boardVersion()??EXPANDED_EXPANDED_VERSION:undefined;
   const lobby={mapVersion,mode:this.mode,rules:this.effectiveRules(),seats:this.lobby(),qaTwoPlayers:this.qaTwoPlayers,boardLayout:this.boardLayout,mapSeed:this.mapSeed,started:!!this.authority,recovering:this.recovering,spectators:this.spectators.size};
   this.publish({type:'lobby',lobby});
   for(const seat of this.seats)if(seat.peer)this.output(seat.peer,'lobby',lobby);
@@ -270,7 +270,7 @@ export class HostSession {
  start(seed:number){
   const {min,max}=boardPlayerRange(this.boardLayout);
   const countValid=this.mode==='harbor-coop'?this.seats.length===2:this.seats.length>=min&&this.seats.length<=max;
-  if(this.authority||!countValid||this.seats.some(s=>!s.connected||!s.ready))throw new Error(boardRequiresShips(this.boardLayout)?'Two to six connected, ready players are required for this board.':this.boardLayout==='expanded-5-6'?'Two to six connected, ready players are required for the expanded board.':'Two to four connected, ready players are required for the standard board.');
+  if(this.authority||!countValid||this.seats.some(s=>!s.connected||!s.ready))throw new Error(this.boardLayout!=='standard'?'Two to six connected, ready players are required for this board.':'Two to four connected, ready players are required for the standard board.');
   if(!Number.isSafeInteger(seed)||seed<0||seed>0xffffffff)throw new Error('Invalid map seed.');
   this.mapSeed=seed;this.gameId=this.token();const state=createGame(seed,this.seats.map(s=>s.id),this.random,{qaTwoPlayers:this.qaTwoPlayers,boardLayout:this.boardLayout,mode:this.mode,rules:this.effectiveRules()});this.authority=new HostAuthority(this.gameId,state,this.random);this.recovering=false;this.announce();this.emitCheckpoint();this.broadcast();
  }

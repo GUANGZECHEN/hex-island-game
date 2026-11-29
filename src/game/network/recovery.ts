@@ -44,12 +44,12 @@ export function validateSavedBoard(state:GameState, declared?:unknown):BoardLayo
   if(!board||!isBoardLayout(layout)||(board.layout!==undefined&&board.layout!==layout))throw new Error('Saved game board layout is invalid.');
   const {min,max}=boardPlayerRange(layout);
   if(!Array.isArray(state.players)||state.players.length<min||state.players.length>max)throw new Error('Saved game player count is invalid.');
-  if(!boardRequiresShips(layout)){
+  if(!boardRequiresShips(layout)&&layout!=='expanded-expanded'){
     if(state.phase==='pirate'||board.piratePortEdgeId!==undefined)throw new Error('Pirate data is only valid on Twin Capes.');
     return layout;
   }
-  const boardName=layout==='twin-capes'?'Twin Capes':'Lakeheart';
-  if(board.layout!==layout||state.mode==='harbor-coop'||state.rules?.ships!==true||!Array.isArray(state.victims))
+  const boardName=layout==='twin-capes'?'Twin Capes':layout==='lakeheart'?'Lakeheart':'Expanded Expanded';
+  if(board.layout!==layout||state.mode==='harbor-coop'||(boardRequiresShips(layout)&&state.rules?.ships!==true)||!Array.isArray(state.victims))
     throw new Error(`Invalid saved ${boardName} rules.`);
   const expected=generateBoardSetup(board.seed,layout,board.version);
   const sameHexes=Array.isArray(board.hexes)&&board.hexes.length===expected.hexes.length&&expected.hexes.every((hex,index)=>{
