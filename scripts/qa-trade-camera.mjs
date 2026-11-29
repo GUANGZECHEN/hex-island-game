@@ -4,11 +4,13 @@ import { readFile, writeFile, rm } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import {clickBoardTarget} from './qa-board-targets.mjs';
 
 const root=process.env.GAME_SOURCE_ROOT || process.cwd();
 const html=join(root,'__trade-camera-fixture.html');
 const source=join(root,'src/__trade-camera-fixture.ts');
 const fixture=[
+ "import { GENERATOR_VERSION as fixtureLegacyBoardVersion } from './game/board/setup.ts';",
  "(window as any).__tradeCameraFixture = {",
  " load(mode: 'classic'|'harbor-coop'='classic') {",
  "  clearBotTimer(); remote=null; projection=null; networkRevision=0;localBotIds=new Set();",
@@ -31,6 +33,33 @@ const fixture=[
  "  el('pass').hidden=true;el('game').hidden=false;enterGame();render();",
  " },",
  " view(id:string){viewer=id;render();},",
+ " loadBotRejection(){",
+ "  clearBotTimer();remote=null;projection=null;networkRevision=0;localBotIds=new Set();",
+ "  localPaused=false;localPauseAt=0;localActionDeadlines.clear();pendingClockCommand=null;localUndoDeadlines=null;",
+ "  localUndoState=null;localUndoPlayerId='';pendingLocalUndo=null;targetMode=null;",
+ "  const settings=createLocalRoomSettings(24680,2,1,'classic');",
+ "  const next=createGame(24680,[...settings.ids],()=>0,{rules:settings.rules});",
+ "  next.phase='action';next.currentSeat=0;next.turn=7;next.players[0].hand={lumber:5,brick:5,wool:0,grain:0,ore:0};",
+ "  next.players[1].hand={lumber:0,brick:0,wool:0,grain:0,ore:0};",
+ "  next.buildings[createIslandBoard(next.board.layout).vertices[0].id]={playerId:'Player 1',kind:'settlement'};",
+ "  state=next;viewer='Player 1';activeLocalRoom=settings;log=[];lastTurnCue='7:0';pendingActivityAlert='';pendingRollPresentation=null;",
+ "  syncLocalActionClock();el('pass').hidden=true;el('game').hidden=false;enterGame(true);render();",
+ " },",
+ " queueBotRejection(){",
+ "  const cards=(resource:Resource)=>Object.fromEntries(RESOURCES.map(r=>[r,r===resource?1:0])) as Hand;",
+ "  state=localEconomy(state!,{type:'offer',playerId:'Player 1',id:'bot-reject-fixture',targets:['Bot'],give:cards('lumber'),receive:cards('brick')});",
+ "  localBotIds=new Set(['Bot']);botTurnKey='';botActionCount=0;render();",
+ " },",
+ " logs(){return log.map(entry=>typeof entry==='string'?entry:entry.text);},",
+ " prepareRobber(){state!.phase='robber';state!.resumePhase='action';targetMode=null;render();},",
+ " loadLegacyPirate(){",
+ "  clearBotTimer();localBotIds=new Set();targetMode=null;localPaused=false;localActionDeadlines.clear();",
+ "  const settings=createLocalRoomSettings(24680,2,0,'classic',undefined,'twin-capes');",
+ "  const next=createGame(24680,[...settings.ids],()=>0,{boardLayout:'twin-capes',rules:settings.rules});",
+ "  next.board=generateBoardSetup(24680,'twin-capes',fixtureLegacyBoardVersion);next.phase='pirate';next.resumePhase='action';next.currentSeat=0;next.turn=7;",
+ "  state=next;viewer='Player 1';activeLocalRoom=settings;syncLocalActionClock();el('pass').hidden=true;el('game').hidden=false;render();",
+ " },",
+ " boardState(){return structuredClone(state!.board);},",
  " hand(id:string){return {...state!.players.find(p=>p.id===id)!.hand};},",
  " offer(){return state?.offer?.id??null;}",
  "};"
@@ -135,6 +164,91 @@ try{
  assert.ok(await clockSeconds(page)>=59,'completed Harbor gift resets the clock');
  console.log('PASS co-op station gift preserves the 3D view');
  assert.deepEqual(errors,[]);
+ for(const mode of ['2d','3d'])for(const viewport of [{width:1600,height:900},{width:390,height:844}]){
+  const testPage=await browser.newPage({viewport,reducedMotion:'reduce'}),errors=[];
+  try{
+   testPage.on('pageerror',error=>errors.push(String(error)));
+   await testPage.goto(origin+(mode==='2d'?'&renderer=2d':''),{waitUntil:'networkidle'});
+   await testPage.evaluate(()=>window.__tradeCameraFixture.loadBotRejection());
+   if(mode==='3d'){
+    await testPage.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d');
+    if(viewport.width<=1100)await testPage.locator('#board-adjust-view').check();
+    await testPage.locator('#board').scrollIntoViewIfNeeded();await orbit(testPage);
+    const box=await testPage.locator('#board canvas').boundingBox();await testPage.mouse.move(box.x+box.width/2,box.y+box.height/2);await testPage.mouse.wheel(0,-120);
+    if(viewport.width<=1100)await testPage.locator('#board-adjust-view').uncheck();
+   }
+   await testPage.getByRole('button',{name:'Build road',exact:true}).click();
+   await testPage.locator('#trade-actions').scrollIntoViewIfNeeded();
+   await testPage.evaluate(()=>window.__tradeCameraFixture.queueBotRejection());
+   await settle(testPage);
+   const before=await testPage.evaluate(()=>{
+    const board=document.querySelector('#board'),node=board.querySelector('canvas,svg.island-board');window.__tradeBoardNode=node;
+    window.__tradeHexNode=board.querySelector('[data-hex-id]');window.__tradePortNode=board.querySelector('[data-port-edge]');
+    const rect=board.getBoundingClientRect(),scene=window.__hex3D.inspect();
+    return {rect:[rect.width,rect.height],pageScroll:window.scrollY,sideScroll:document.querySelector('.board-command-column').scrollTop,
+     targets:board.querySelectorAll('[data-target-id]').length,scene,offer:window.__tradeCameraFixture.offer()};
+   });
+   assert.equal(before.offer,'bot-reject-fixture');
+   if(mode==='2d')assert.ok(before.targets>0,'road targets are visible before bot response');
+   else{assert.equal(before.scene.targetMode,'road');assert.equal(before.scene.manualView,true,'camera was manually adjusted');assert.ok(before.scene.zoom>1,'camera was zoomed');}
+   await testPage.waitForFunction(()=>window.__tradeCameraFixture.logs().some(line=>line.includes('Bot rejected a trade.')),null,{timeout:10000});
+   await settle(testPage);
+   const after=await testPage.evaluate(()=>{
+    const board=document.querySelector('#board'),rect=board.getBoundingClientRect();
+    return {sameNode:window.__tradeBoardNode===board.querySelector('canvas,svg.island-board'),rect:[rect.width,rect.height],
+     pageScroll:window.scrollY,sideScroll:document.querySelector('.board-command-column').scrollTop,
+     targets:board.querySelectorAll('[data-target-id]').length,scene:window.__hex3D.inspect(),offer:window.__tradeCameraFixture.offer()};
+   });
+   assert.equal(after.offer,null,'the actual bot rejected the offer');assert.equal(after.sameNode,true,'board node survives rejection');
+   assert.ok(dist(before.rect,after.rect)<1e-4,'board dimensions survive rejection');
+   assert.ok(Math.abs(before.pageScroll-after.pageScroll)<1,'page scroll survives rejection');
+   assert.ok(Math.abs(before.sideScroll-after.sideScroll)<1,'control scroll survives rejection');
+   if(mode==='2d'){
+    assert.equal(after.targets,before.targets,'road targets survive rejection');
+    assert.equal(await testPage.evaluate(()=>window.__tradeHexNode===document.querySelector('#board [data-hex-id]')&&window.__tradePortNode===document.querySelector('#board [data-port-edge]')),true,'bot rejection preserves terrain and port nodes');
+   }
+   else{
+    assert.equal(after.scene.targetMode,'road');assert.equal(after.scene.instanceId,before.scene.instanceId);assert.equal(after.scene.mapBuilds,before.scene.mapBuilds);
+    for(const key of ['camera','target','quaternion','frustum','projection'])assert.ok(dist(before.scene[key],after.scene[key])<1e-5,'bot rejection preserves '+key);
+    assert.equal(after.scene.zoom,before.scene.zoom);
+   }
+   assert.deepEqual(errors,[]);console.log('PASS '+mode+' '+viewport.width+' real bot rejection preserves board, targets, camera and scroll');
+   // Ordinary target and piece updates, then a real robber move, must retain
+   // the same map nodes while still changing the visible gameplay markers.
+   await clickBoardTarget(testPage);
+   if(mode==='2d'){
+    assert.ok(await testPage.locator('#board [data-road-id]').count()>0,'selected road is built');
+    assert.equal(await testPage.evaluate(()=>window.__tradeBoardNode===document.querySelector('#board svg.island-board')&&window.__tradeHexNode===document.querySelector('#board [data-hex-id]')&&window.__tradePortNode===document.querySelector('#board [data-port-edge]')),true,'building preserves SVG, terrain and port nodes');
+   }
+   await testPage.evaluate(()=>window.__tradeCameraFixture.prepareRobber());
+   const oldRobber=(await testPage.evaluate(()=>window.__tradeCameraFixture.boardState())).robberHexId;
+   await testPage.getByRole('button',{name:'Move robber',exact:true}).click();
+   const moved=await clickBoardTarget(testPage);assert.notEqual(moved,oldRobber);
+   assert.equal((await testPage.evaluate(()=>window.__tradeCameraFixture.boardState())).robberHexId,moved,'robber really moves');
+   if(mode==='2d'){
+    assert.equal(await testPage.locator('#board [data-robber="true"]').getAttribute('data-hex-id'),moved,'2D robber marker updates');
+    assert.equal(await testPage.locator('#board [data-robber-marker="true"]').count(),1,'exactly one robber marker remains');
+    assert.match(await testPage.locator('#board > ul.sr-only').first().innerText(),/robber/i,'accessible terrain description names the robber');
+    assert.equal(await testPage.evaluate(()=>window.__tradeBoardNode===document.querySelector('#board svg.island-board')&&window.__tradeHexNode===document.querySelector('#board [data-hex-id]')&&window.__tradePortNode===document.querySelector('#board [data-port-edge]')),true,'robber move preserves SVG, terrain and port nodes');
+   }else{
+    const view=await testPage.evaluate(()=>window.__hex3D.inspect());assert.equal(view.robber,moved);assert.equal(view.instanceId,before.scene.instanceId);assert.equal(view.mapBuilds,before.scene.mapBuilds);
+   }
+   console.log('PASS '+mode+' '+viewport.width+' road and robber updates retain static board');
+   if(mode==='2d'){
+    await testPage.evaluate(()=>window.__tradeCameraFixture.loadLegacyPirate());
+    const oldPirate=(await testPage.evaluate(()=>window.__tradeCameraFixture.boardState())).piratePortEdgeId;
+    await testPage.evaluate(()=>{const b=document.querySelector('#board');window.__tradeBoardNode=b.querySelector('svg.island-board');window.__tradeHexNode=b.querySelector('[data-hex-id]');window.__tradePortNode=b.querySelector('[data-port-edge]');});
+    await testPage.getByRole('button',{name:'Move pirate',exact:true}).click();const pirate=await clickBoardTarget(testPage);
+    assert.notEqual(pirate,oldPirate);assert.equal((await testPage.evaluate(()=>window.__tradeCameraFixture.boardState())).piratePortEdgeId,pirate);
+    assert.equal(await testPage.locator('#board [data-port-closed="true"]').getAttribute('data-port-edge'),pirate,'pirate closes its destination');
+    assert.equal(await testPage.locator('#board [data-port-edge]').filter({has:testPage.locator('.pirate-boat')}).count(),1,'exactly one pirate boat remains');
+    assert.match(await testPage.locator('#board > ul.sr-only').nth(1).innerText(),/pirate blockade/i,'accessible port list reports blockade');
+    assert.equal(await testPage.evaluate(()=>window.__tradeBoardNode===document.querySelector('#board svg.island-board')&&window.__tradeHexNode===document.querySelector('#board [data-hex-id]')&&window.__tradePortNode===document.querySelector('#board [data-port-edge]')),true,'pirate move preserves static map and ports');
+    console.log('PASS 2d '+viewport.width+' legacy pirate moves without rebuilding the map');
+   }
+   assert.deepEqual(errors,[]);
+  }finally{await testPage.close();}
+ }
 }finally{
  await browser?.close();server?.kill('SIGTERM');
  await rm(source,{force:true});await rm(html,{force:true});

@@ -72,6 +72,11 @@ Lakeheart (湖心岛) is a selectable Classic map with layout `lakeheart` and ve
 Local games provide an in-game Classic map chooser with a map preview, seed selection and a randomize control. Opening it pauses the current game without mutating its board, hands, camera or remaining timer. Cancel or Escape restores the prior paused state and its exact remaining timer. Apply explicitly validates the chosen map and seed before clearing the old match; invalid input blocks Apply and leaves the prior state intact. A valid Apply starts a new game while preserving the existing players, local Bots, mode and optional preferences. Standard remains 2–4 players; Expanded, Twin Capes and Lakeheart support 2–6, and no player or Bot count auto-switches the selected map. Harbor Co-op remains exactly two players on the standard map but may reroll its seed. Remote Classic map selection also includes Lakeheart through the existing host controls. Leaving a forced-ship map restores the destination map's manual Harbor Ships setting. Existing maps, board versions and saved-game compatibility remain preserved. The chooser adds no online AI, new infrastructure or authority change.
 
 
+## In game board stability
+
+During ordinary local or remote gameplay, a trade sent, accepted, rejected or withdrawn, a discard, Bot action, construction, robber or pirate movement, development-card action, Undo and any other ordinary state update must not regenerate terrain, number tokens or ports or reset the user's camera. Reuse the static board and update only legally changed pieces, markers or selections. An asynchronous Bot response must not clear a human selection that is still legal. Only an explicit map change or new game replaces the board. User-initiated camera or viewport changes follow the existing mechanism. Local map preview and Cancel remain governed by D043. Game rules, host authority and infrastructure remain unchanged.
+
+
 ## Unlimited bank resources 2026 11 27
 
 The Product Owner approved unlimited bank resources for every Classic map and Harbor Co-op. Every eligible settlement or ship receives one card per producing adjacent hex, and a city receives two. Bank availability cannot cancel or reduce production, starting resources, Catch-up, cooperative seven awards, bank or port trades, or resource-granting development cards.

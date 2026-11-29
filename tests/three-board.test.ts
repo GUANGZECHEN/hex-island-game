@@ -7,6 +7,7 @@ import { createIslandBoard } from '../src/game/board/geometry.ts';
 import { worldGeometry, portBoatPlan, duneHeight, staticBoardKey, svgBoardKey, type BoardSceneView } from '../src/game/board/three/model.ts';
 import { createGame } from '../src/game/rules/state.ts';
 import { HostAuthority } from '../src/game/network/authority.ts';
+import { applyEconomyCommand } from '../src/game/rules/economy.ts';
 
 for (const layout of ['standard', 'expanded-5-6'] as const) test(`${layout}: boats retain exactly two distinct bridges from their original coastal vertices`, () => {
   const geometry = worldGeometry(layout), topology = createIslandBoard(layout);
@@ -67,6 +68,16 @@ test('simultaneous discards preserve the public board keys for host and guests t
     assert.deepEqual(ids.map(id => [staticBoardKey(scene(id).board), svgBoardKey(scene(id))]), before);
   }
 });
+test('rejecting a bot trade does not change either static or interactive board identity',()=>{
+ const s=createGame(12,['a','bot'],undefined,{rules:{ships:true,catchUp:false}});s.phase='action';s.currentSeat=0;
+ s.offer={id:'offer',proposer:'a',targets:['bot'],give:{lumber:1,brick:0,wool:0,grain:0,ore:0},receive:{lumber:0,brick:1,wool:0,grain:0,ore:0}};
+ const scene=(state:typeof s):BoardSceneView=>({board:state.board,roads:state.roads,buildings:state.buildings,players:state.players.map(p=>({id:p.id,name:p.id,color:'test',seat:p.seat})),placementPlayerId:'a',targetMode:'road',legalTargets:['edge']});
+ const next=applyEconomyCommand(s,{type:'reject-offer',playerId:'bot',id:'offer'});
+ assert.equal(next.offer,null);
+ assert.equal(staticBoardKey(scene(s).board),staticBoardKey(scene(next).board));
+ assert.equal(svgBoardKey(scene(s)),svgBoardKey(scene(next)));
+});
+
 test('SVG key changes for visible board, target, owner and setup changes', () => {
   const board = generateBoardSetup(24680);
   const scene: BoardSceneView = { board, roads: {}, buildings: {}, players: [], targetMode: null, legalTargets: [] };
@@ -89,7 +100,7 @@ test('3D receives only public geometry and targets, while camera remains outside
   assert.ok(render.includes('MIDDLE: THREE.MOUSE.ROTATE'));
   assert.ok(render.includes("document.body.classList.contains('network-resyncing')"));
   assert.ok(render.includes('this.renderer.dispose()'));
-  assert.ok(controller.includes('this.drawSVG(view.legalTargets)'));
+  assert.ok(controller.includes('this.drawSVG(view.legalTargets,existing&&staticKey===this.svgStaticKey?existing:undefined)'));
   assert.ok(controller.includes('qa3d'));
 });
 

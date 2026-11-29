@@ -20,7 +20,8 @@ export class BoardRendererController {
   private preview = new TargetFeedback();
   private svgPiece?: (id: string, kind: PlacementKind) => SVGElement | null;
   private svgKey: string | null = null;
-  constructor(private host: HTMLElement, private drawSVG: (legalTargets: readonly string[]) => ((id: string, kind: PlacementKind) => SVGElement | null) | void, private choose: (id: string) => void, previousCamera: BoardCameraView | null = null) {
+  private svgStaticKey: string | null = null;
+  constructor(private host: HTMLElement, private drawSVG: (legalTargets: readonly string[], existingSvg?:SVGSVGElement) => ((id: string, kind: PlacementKind) => SVGElement | null) | void, private choose: (id: string) => void, previousCamera: BoardCameraView | null = null) {
     this.rememberedCamera = previousCamera;
     const toggle = document.getElementById('board-render-toggle') as HTMLButtonElement;
     const reset = document.getElementById('board-view-reset') as HTMLButtonElement;
@@ -118,6 +119,8 @@ export class BoardRendererController {
     if (previous && previous.dataset.previewTarget === id && previous.dataset.placementPreview === kind) return;
     previous?.remove();
     for (const hex of Array.from(this.host.querySelectorAll('.placement-neighbor'))) hex.classList.remove('placement-neighbor');
+    for (const stalk of Array.from(this.host.querySelectorAll('.wheat-preview'))) stalk.classList.remove('wheat-preview');
+    for (const field of Array.from(this.host.querySelectorAll('.wheat-preview-local'))) field.classList.remove('wheat-preview-local');
     if (id && isPlacement(kind)) this.svgPiece?.(id, kind);
   }
   update(view: BoardSceneView): void {
@@ -145,15 +148,17 @@ export class BoardRendererController {
       const key = svgBoardKey(view);
       // Discard acknowledgements and snapshots change controls and hands, not
       // the board. Keep the existing SVG (and its focus/animation state).
-      if (key !== this.svgKey || !this.host.querySelector('svg.island-board')) {
-        this.svgPiece = this.drawSVG(view.legalTargets) || undefined;
-        this.svgKey = key;
+      const existing=this.host.querySelector<SVGSVGElement>('svg.island-board');
+      const staticKey=staticBoardKey(view.board);
+      if (key !== this.svgKey || !existing) {
+        this.svgPiece = this.drawSVG(view.legalTargets,existing&&staticKey===this.svgStaticKey?existing:undefined) || undefined;
+        this.svgKey = key; this.svgStaticKey=staticKey;
       }
       this.paintSVG();
       this.rollOverlay?.update(view);
       if(resumeAfterFallback)this.resumeRoll();
     }
-    else this.svgKey = null;
+    else {this.svgKey = null;this.svgStaticKey=null;}
     const active = !!this.instance;
     (document.getElementById('board-render-toggle') as HTMLButtonElement).textContent = active ? '2D view' : '3D view';
     (document.getElementById('board-view-reset') as HTMLButtonElement).disabled = !active;

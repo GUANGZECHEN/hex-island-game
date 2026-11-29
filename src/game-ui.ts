@@ -29,7 +29,7 @@ import { boardRequiresShips, createIslandBoard, isBoardLayout, type BoardLayout 
 import { generateBoardSetup } from './game/board/setup';
 import { createLocalRoomSettings, type LocalRoomSettings } from './game/ui/local-room';
 import { createBoardView } from './game/board/presentation';
-import { paintGrainPreview, renderIslandBoard } from './game/board/render';
+import { paintGrainPreview, renderIslandBoard, syncIslandBoard } from './game/board/render';
 import { createGame, usesHarborPirate, publicVictoryPoints, RESOURCES, type GameState, type Hand, type Resource, type Development } from './game/rules/state';
 import { applySetupCommand as localSetup } from './game/rules/state';
 import { applyTurnCommand as localTurn } from './game/rules/turn';
@@ -175,7 +175,7 @@ el('pass').addEventListener('click',event=>{
 },{capture:true});
 function handoff(id:string){viewer=id;el('game').hidden=true;el('pass').hidden=false;el('pass-message').textContent=`Pass the device to ${id}.`;} 
 function centralActivity(message:string){return /built a ship|built a road|built a settlement|upgraded a settlement|bought a development card|moved the robber|moved the pirate|stole 1 card|played |traded /i.test(message);}
-function commit(next:GameState | null, description:string){if(!next)return;if(!remote){localUndoState=pendingLocalUndo?.state??null;localUndoPlayerId=pendingLocalUndo?.playerId??'';localUndoDeadlines=pendingLocalUndo?.deadlines??null;pendingLocalUndo=null;}const old=state!,beforeActivity=activityState(old);state=next;if(!remote){syncLocalActionClock(pendingClockCommand?effectiveActionResetActors(old,pendingClockCommand):[]);pendingClockCommand=null;}const afterActivity=activityState(next),message=(next.harbor&&next.harbor.event!==old.harbor?.event?next.harbor.event:null)??derivePublicActivity(beforeActivity,afterActivity)??description;if(message){log.unshift(message);publicActivity=message;if(centralActivity(message))pendingActivityAlert=message;}if(next.lastRollPayout?.turn!==old.lastRollPayout?.turn)logRollPayout(log,next.lastRollPayout,next.players,playerName);if(isNewRoll(old,next)&&next.dice){clearSupplement();pendingRollPresentation=describeRoll(old,next.dice,next);logSupplement(`local:${next.turn}`,next.catchUpReward,playerName);}targetMode=null;if(old.currentSeat!==next.currentSeat&&localBotIds.size===0&&next.phase!=='finished')handoff(next.players[next.currentSeat].id);if(isHarbor(next)&&!localBotIds.size&&next.phase!=='finished'){const nextViewer=next.phase==='discard'?Object.keys(next.discards)[0]:old.phase==='discard'?next.players[next.currentSeat].id:null;if(nextViewer&&nextViewer!==viewer)handoff(nextViewer);}render();}
+function commit(next:GameState | null, description:string){if(!next)return;const commandActor=pendingClockCommand?.playerId;if(!remote){localUndoState=pendingLocalUndo?.state??null;localUndoPlayerId=pendingLocalUndo?.playerId??'';localUndoDeadlines=pendingLocalUndo?.deadlines??null;pendingLocalUndo=null;}const old=state!,beforeActivity=activityState(old);state=next;if(!remote){syncLocalActionClock(pendingClockCommand?effectiveActionResetActors(old,pendingClockCommand):[]);pendingClockCommand=null;}const afterActivity=activityState(next),message=(next.harbor&&next.harbor.event!==old.harbor?.event?next.harbor.event:null)??derivePublicActivity(beforeActivity,afterActivity)??description;if(message){log.unshift(message);publicActivity=message;if(centralActivity(message))pendingActivityAlert=message;}if(next.lastRollPayout?.turn!==old.lastRollPayout?.turn)logRollPayout(log,next.lastRollPayout,next.players,playerName);if(isNewRoll(old,next)&&next.dice){clearSupplement();pendingRollPresentation=describeRoll(old,next.dice,next);logSupplement(`local:${next.turn}`,next.catchUpReward,playerName);}if(!commandActor||commandActor===viewer)targetMode=null;if(old.currentSeat!==next.currentSeat&&localBotIds.size===0&&next.phase!=='finished')handoff(next.players[next.currentSeat].id);if(isHarbor(next)&&!localBotIds.size&&next.phase!=='finished'){const nextViewer=next.phase==='discard'?Object.keys(next.discards)[0]:old.phase==='discard'?next.players[next.currentSeat].id:null;if(nextViewer&&nextViewer!==viewer)handoff(nextViewer);}render();}
 function attempt(f:()=>void){try{f();el('game-error').textContent='';}catch(error){el('game-error').textContent=error instanceof Error?error.message:'Action failed.';}}
 function clearBotTimer(){if(botTimer!==null){window.clearTimeout(botTimer);botTimer=null;}}
 function botDescription(command:ReturnType<typeof chooseBotCommand>,before:GameState){if(!command)return 'Bot acted.';if(command.type==='accept-offer'&&before.offer)return domesticTradeMessage(before.offer,command.playerId);if(command.type==='reject-offer')return `${playerName(command.playerId)} rejected a trade.`;return `${playerName(command.playerId)} acted.`;}
@@ -197,7 +197,14 @@ function runLocalBotStep(){
   if(state.players[state.currentSeat]?.id===botId&&state.phase==='action')command={type:'end-turn',playerId:botId};
   else{log.unshift(`${playerName(botId)} action limit reached; automation paused.`);publicActivity=`${playerName(botId)} automation paused.`;render();return;}
  }
- botActionCount++;const before=state,description=botDescription(command,before);pendingLocalUndo=null;const next=applyBotCommand(before,command);pendingClockCommand=command;commit(next,description);
+ botActionCount++;const before=state,description=botDescription(command,before);
+ // Background bot actions can replace controls while the human is reading.
+ // Keep the existing viewport and side-tray positions across the redraw.
+ const scroll={x:window.scrollX,y:window.scrollY,
+  columns:Array.from(document.querySelectorAll<HTMLElement>('.board-player-column,.board-command-column'),node=>({node,top:node.scrollTop,left:node.scrollLeft}))};
+ pendingLocalUndo=null;const next=applyBotCommand(before,command);pendingClockCommand=command;commit(next,description);
+ for(const {node,top,left} of scroll.columns){node.scrollTop=top;node.scrollLeft=left;}
+ if(window.scrollX!==scroll.x||window.scrollY!==scroll.y)window.scrollTo(scroll.x,scroll.y);
 }
 function scheduleLocalBot(){
  if(remote||localPaused||localBotIds.size===0||!state||state.phase==='finished'||botTimer!==null||botPresentationBlocked())return;
@@ -538,8 +545,20 @@ function drawBoard(legalTargets:readonly string[]){
   players:state.players.map(p=>({id:p.id,name:playerName(p.id),seat:p.seat,color:PLAYER_PIECE_PALETTE[p.seat]?.body??'#68767b'})),
   stations:state.harbor?.stations,harborPorts:isHarbor(state),setupCity:state.phase==='setup-city',placementPlayerId:viewer,targetMode,legalTargets});
 }
-function drawSvgBoard(legalTargets:readonly string[]){
- const s=state,container=el('board');if(!s){if(lobbyPreviewBoard)renderIslandBoard(container,lobbyPreviewBoard);return;}renderIslandBoard(container,s.board);const svg=container.querySelector('svg')!;const topology=createIslandBoard(s.board.layout,s.board.version),view=createBoardView(topology);const NS='http://www.w3.org/2000/svg';
+function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement){
+ const s=state,container=el('board');if(!s){if(lobbyPreviewBoard)syncIslandBoard(container,lobbyPreviewBoard,existingSvg);return;}
+ const svg=syncIslandBoard(container,s.board,existingSvg),topology=createIslandBoard(s.board.layout,s.board.version),view=createBoardView(topology);const NS='http://www.w3.org/2000/svg';
+ // Targets and pieces are a dynamic overlay; the island and its ports remain
+ // mounted across ordinary gameplay, including trade responses and robber moves.
+ svg.querySelector('.game-dynamic-layer')?.remove();
+ svg.querySelector('[data-placement-preview]')?.remove();
+ for(const node of Array.from(svg.querySelectorAll<SVGGElement>('[data-hex-id],[data-port-edge]'))){
+  node.classList.remove('robber-target','pirate-target','target-active','placement-neighbor');
+  for(const attr of ['data-legal-target','data-target-id','data-target-active','tabindex','role','aria-label'])node.removeAttribute(attr);
+  node.onclick=null;node.onkeydown=null;
+ }
+ for(const label of Array.from(svg.querySelectorAll('.harbor-port-label')))label.remove();
+ const layer=document.createElementNS(NS,'g');layer.classList.add('game-dynamic-layer');svg.append(layer);
  const legal=new Set(legalTargets);
  const roadPiece=(edge:typeof view.edges[number],owner:string,fresh=false)=>{
    const seat=byId(owner).seat+1,piece=document.createElementNS(NS,'g');
@@ -593,32 +612,32 @@ function drawSvgBoard(legalTargets:readonly string[]){
  for(const edge of view.edges){
   const owner=s.roads[edge.id];
   if(owner){
-   svg.append(roadPiece(edge,owner,renderedRoadOwners.get(edge.id)!==owner));continue;
+   layer.append(roadPiece(edge,owner,renderedRoadOwners.get(edge.id)!==owner));continue;
   }
   if(targetMode!=='road'||!legal.has(edge.id))continue;
   const line=document.createElementNS(NS,'line');for(const [k,v] of Object.entries({x1:edge.start.x,y1:edge.start.y,x2:edge.end.x,y2:edge.end.y}))line.setAttribute(k,String(v));
   line.setAttribute('class','game-target game-target-road');line.setAttribute('data-legal-target','road');line.setAttribute('data-target-id',edge.id);line.setAttribute('tabindex','0');line.setAttribute('role','button');line.setAttribute('aria-label',`Legal road target ${edge.id}`);
-  line.onclick=()=>attempt(()=>moveTarget(edge.id));line.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(edge.id));}};svg.append(line);
+  line.onclick=()=>attempt(()=>moveTarget(edge.id));line.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(edge.id));}};layer.append(line);
  }
  for(const vertex of view.vertices){
   const owner=s.buildings[vertex.id],cityTarget=targetMode==='city'&&legal.has(vertex.id);
   if(owner){
    const piece=buildingPiece(vertex,owner,renderedBuildings.get(vertex.id)!==`${owner.playerId}:${owner.kind}`,cityTarget);
    if(cityTarget){piece.setAttribute('data-legal-target','city');piece.setAttribute('data-target-id',vertex.id);piece.setAttribute('tabindex','0');piece.setAttribute('role','button');piece.setAttribute('aria-label',`Legal city upgrade ${vertex.id}`);piece.onclick=()=>attempt(()=>moveTarget(vertex.id));piece.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};}
-   svg.append(piece);continue;
+   layer.append(piece);continue;
   }
   if((targetMode!=='settlement'&&targetMode!=='ship'&&!(targetMode==='city'&&s.phase==='setup-city'))||!legal.has(vertex.id))continue;
   const node=document.createElementNS(NS,'circle');node.setAttribute('cx',String(vertex.point.x));node.setAttribute('cy',String(vertex.point.y));node.setAttribute('r','.14');node.setAttribute('class','game-target game-target-vertex');node.setAttribute('data-legal-target',targetMode!);node.setAttribute('data-target-id',vertex.id);node.setAttribute('tabindex','0');node.setAttribute('role','button');node.setAttribute('aria-label',`Legal ${targetMode} target ${vertex.id}`);
-  node.onclick=()=>attempt(()=>moveTarget(vertex.id));node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};svg.append(node);
+  node.onclick=()=>attempt(()=>moveTarget(vertex.id));node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};layer.append(node);
  }
  for(const station of Object.values(s.harbor?.stations??{})){
   const vertex=view.vertices.find(v=>v.id===station.vertexId);if(!vertex)continue;
-  svg.append(stationPiece(vertex));
+  layer.append(stationPiece(vertex));
  }
  if(targetMode==='station')for(const vertex of view.vertices){
   if(!legal.has(vertex.id))continue;const node=document.createElementNS(NS,'circle');
   node.setAttribute('cx',String(vertex.point.x));node.setAttribute('cy',String(vertex.point.y));node.setAttribute('r','.19');node.setAttribute('class','game-target game-target-vertex');node.setAttribute('data-legal-target','station');node.setAttribute('data-target-id',vertex.id);node.setAttribute('tabindex','0');node.setAttribute('role','button');node.setAttribute('aria-label',`Trade station junction ${vertex.id}`);
-  node.onclick=()=>attempt(()=>moveTarget(vertex.id));node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};svg.append(node);
+  node.onclick=()=>attempt(()=>moveTarget(vertex.id));node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};layer.append(node);
  }
  const robberMarker=svg.querySelector<SVGGElement>('.robber-marker');if(robberMarker&&renderedRobberHex!==s.board.robberHexId)robberMarker.classList.add('robber-marker-enter');
  if(targetMode==='pirate'||targetMode==='robber')for(const group of Array.from(svg.querySelectorAll<SVGGElement>(targetMode==='pirate'?'[data-port-edge]':'[data-hex-id]'))){

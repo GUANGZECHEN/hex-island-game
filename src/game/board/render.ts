@@ -265,3 +265,43 @@ export function renderIslandBoard(container: HTMLElement, setup: BoardSetup): vo
   }
   container.replaceChildren(svg, details, ports);
 }
+
+/** Keep the live island, terrain and harbor elements while updating mutable blockers.
+ * A different static board must be supplied without existingSvg by the controller. */
+export function syncIslandBoard(container:HTMLElement, setup:BoardSetup, existingSvg?:SVGSVGElement):SVGSVGElement {
+  if(!existingSvg){renderIslandBoard(container,setup);return container.querySelector<SVGSVGElement>('svg.island-board')!;}
+  const currentRobber=existingSvg.querySelector<SVGGElement>('[data-hex-id][data-robber="true"]')?.dataset.hexId??'';
+  const currentPirate=existingSvg.querySelector<SVGGElement>('[data-port-edge][data-port-closed="true"]')?.dataset.portEdge;
+  if(currentRobber===setup.robberHexId&&currentPirate===setup.piratePortEdgeId)return existingSvg;
+  const board=createIslandBoard(setup.layout,setup.version),view=createSetupView(board,setup);
+  const hexData=new Map(view.hexes.map(hex=>[hex.id,hex]));
+  for(const hex of Array.from(existingSvg.querySelectorAll<SVGGElement>('[data-hex-id]'))){
+    const entry=hexData.get(hex.dataset.hexId!);if(!entry)continue;
+    const blocked=entry.id===setup.robberHexId,wasBlocked=hex.dataset.robber==='true';
+    if(blocked===wasBlocked)continue;
+    hex.dataset.robber=String(blocked);hex.classList.toggle('robber-occupied',blocked);
+    const description=`${names[entry.terrain]}, ${entry.resource ?? 'no resource'}, ${entry.token === null ? 'no number' : `number ${entry.token}${entry.token === 6 || entry.token === 8 ? ', high probability' : ''}`}${blocked ? ', robber' : ''}, ${entry.id}`;
+    const title=hex.querySelector('title');if(title)title.textContent=description;
+    hex.querySelector('.robber-marker')?.remove();if(blocked)appendRobber(hex,entry.center.x,entry.center.y);
+  }
+  for(const port of Array.from(existingSvg.querySelectorAll<SVGGElement>('[data-port-edge]'))){
+    const entry=setup.ports.find(item=>item.edgeId===port.dataset.portEdge);if(!entry)continue;
+    const closed=!!setup.piratePortEdgeId&&entry.edgeId===setup.piratePortEdgeId;
+    const wasClosed=port.dataset.portClosed==='true';if(closed===wasClosed)continue;
+    port.setAttribute('data-port-closed',String(closed));
+    const title=port.querySelector('title');if(title)title.textContent=portDescription(entry.type,closed);
+    const face=port.querySelector<SVGGElement>('.port-face');if(face){
+      face.replaceChildren();
+      if(setup.piratePortEdgeId)face.append(node('rect',{x:'-.63',y:'-.70',width:'1.26',height:'1.36',rx:'.23',class:'pirate-target-ring'}));
+      if(closed)appendPirateBoat(face);else appendTradingBoat(face,entry.type);
+    }
+  }
+  const lists=container.querySelectorAll(':scope > ul.sr-only');
+  const hexList=lists[0];if(hexList)Array.from(hexList.children).forEach((li,index)=>{
+    const entry=view.hexes[index];if(entry)li.textContent=`${names[entry.terrain]}, ${entry.resource ?? 'no resource'}, ${entry.token === null ? 'no number' : `number ${entry.token}${entry.token === 6 || entry.token === 8 ? ', high probability' : ''}`}${entry.robber ? ', robber' : ''}, ${entry.id}`;
+  });
+  const portList=lists[1];if(portList)Array.from(portList.children).forEach((li,index)=>{
+    const entry=setup.ports[index];if(entry)li.textContent=`${portDescription(entry.type,entry.edgeId===setup.piratePortEdgeId)} at ${entry.vertexIds.join(' and ')}`;
+  });
+  return existingSvg;
+}
