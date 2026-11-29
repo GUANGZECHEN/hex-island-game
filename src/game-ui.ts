@@ -164,6 +164,15 @@ const playerName=(id:string)=>projection?.public.players.find(p=>p.id===id)?.nam
 function activityState(s:GameState):PublicActivityState {
  return {players:s.players.map(player=>{const publicPlayer=projection?.public.players.find(p=>p.id===player.id);return {id:player.id,name:playerName(player.id),resources:publicPlayer?.resources ?? RESOURCES.reduce((sum,resource)=>sum+player.hand[resource],0),developmentCards:publicPlayer?.developmentCards ?? player.cards.length};}),currentSeat:s.currentSeat,turn:s.turn,phase:s.phase,dice:s.dice,victims:s.victims,board:s.board,roads:s.roads,buildings:s.buildings,playedCards:s.playedCards,bank:s.bank,deckCount:projection?.public.deckCount ?? s.deck.length};
 }
+// A board tap can complete a turn during pointerup. Its later compatibility
+// click must not activate a button that just appeared beneath the touch.
+// Fresh pointer gestures on the handoff screen and keyboard clicks still work.
+let passPointerStartedInside=false;
+document.addEventListener('pointerdown',event=>{passPointerStartedInside=el('pass').contains(event.target as Node);},{capture:true});
+el('pass').addEventListener('click',event=>{
+ if(event.detail!==0&&!passPointerStartedInside){event.preventDefault();event.stopImmediatePropagation();}
+ passPointerStartedInside=false;
+},{capture:true});
 function handoff(id:string){viewer=id;el('game').hidden=true;el('pass').hidden=false;el('pass-message').textContent=`Pass the device to ${id}.`;} 
 function centralActivity(message:string){return /built a ship|built a road|built a settlement|upgraded a settlement|bought a development card|moved the robber|moved the pirate|stole 1 card|played |traded /i.test(message);}
 function commit(next:GameState | null, description:string){if(!next)return;if(!remote){localUndoState=pendingLocalUndo?.state??null;localUndoPlayerId=pendingLocalUndo?.playerId??'';localUndoDeadlines=pendingLocalUndo?.deadlines??null;pendingLocalUndo=null;}const old=state!,beforeActivity=activityState(old);state=next;if(!remote){syncLocalActionClock(pendingClockCommand?effectiveActionResetActors(old,pendingClockCommand):[]);pendingClockCommand=null;}const afterActivity=activityState(next),message=(next.harbor&&next.harbor.event!==old.harbor?.event?next.harbor.event:null)??derivePublicActivity(beforeActivity,afterActivity)??description;if(message){log.unshift(message);publicActivity=message;if(centralActivity(message))pendingActivityAlert=message;}if(next.lastRollPayout?.turn!==old.lastRollPayout?.turn)logRollPayout(log,next.lastRollPayout,next.players,playerName);if(isNewRoll(old,next)&&next.dice){clearSupplement();pendingRollPresentation=describeRoll(old,next.dice,next);logSupplement(`local:${next.turn}`,next.catchUpReward,playerName);}targetMode=null;if(old.currentSeat!==next.currentSeat&&localBotIds.size===0&&next.phase!=='finished')handoff(next.players[next.currentSeat].id);if(isHarbor(next)&&!localBotIds.size&&next.phase!=='finished'){const nextViewer=next.phase==='discard'?Object.keys(next.discards)[0]:old.phase==='discard'?next.players[next.currentSeat].id:null;if(nextViewer&&nextViewer!==viewer)handoff(nextViewer);}render();}

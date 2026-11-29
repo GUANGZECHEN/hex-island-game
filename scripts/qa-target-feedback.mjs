@@ -489,6 +489,21 @@ async function verifyTouchPlacement(browser,renderer){
   await buildRoad.tap();
   const [edge]=await boardTargetIds(phone);assert.ok(edge);
   await tapTarget(edge);
+  assert.equal(await phone.locator('#pass').isVisible(),true,'placing the road opens the handoff screen');
+  assert.equal(await phone.locator('#local-map-dialog').isVisible(),false,'the board touch cannot open a newly exposed handoff control');
+  // Reproduce retargeting deterministically too: the pointer starts outside
+  // handoff, but the compatibility click arrives on the newly visible button.
+  await phone.evaluate(()=>{
+   document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch',isPrimary:true}));
+   document.querySelector('#pass-local-change-map').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1}));
+  });
+  assert.equal(await phone.locator('#local-map-dialog').isVisible(),false,'a retargeted compatibility click is rejected');
+  await phone.locator('#pass-local-change-map').focus();await phone.keyboard.press('Enter');
+  assert.equal(await phone.locator('#local-map-dialog').isVisible(),true,'keyboard can intentionally open the chooser');
+  await phone.locator('#local-map-cancel').tap();
+  await phone.locator('#pass-local-change-map').tap();
+  assert.equal(await phone.locator('#local-map-dialog').isVisible(),true,'a new touch can intentionally open the chooser');
+  await phone.locator('#local-map-cancel').tap();
   await reveal();
   assert.deepEqual((await pieces()).roads,[edge],'one tap places the pointed road');
   await undo(owner);

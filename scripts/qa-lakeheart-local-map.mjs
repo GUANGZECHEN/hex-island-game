@@ -78,6 +78,11 @@ try{
   assert.ok(Object.values(after.remaining).every(ms=>ms>58000&&ms<=60000),'new action clock starts with a fresh window');
   if(mode==='3d'){const view=await page.evaluate(()=>window.__hex3D.inspect());assert.equal(view.hexCount,25);assert.equal(view.portCount,16);assert.equal(view.zoom,1,'applying a different layout reframes the new map');}
   else assert.equal(await page.locator('#board [data-hex-id]').count(),25);
+  // The chooser screenshots below intentionally show the modal; also retain
+  // a separate unobstructed actual board image for 2D and WebGL review.
+  await page.locator('#board').scrollIntoViewIfNeeded();
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await page.locator('#board').screenshot({path:`${evidence}/${mode}-lakeheart-board.png`,animations:'disabled'});
   for(const width of [1280,375,320]){await page.setViewportSize({width,height:812});await page.locator('#local-change-map').click();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'no page overflow');
    const bounds=await page.locator('#local-map-dialog').boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=width+1,'dialog fits viewport');
