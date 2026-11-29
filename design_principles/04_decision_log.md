@@ -186,3 +186,9 @@ A player must still own a port and choose a vacant legal port vertex satisfying 
 New matches and old saved matches apply the unlimited supply to future ship actions without migrating hands, the board, checkpoints or serializing Infinity. Existing hands, board versions, checkpoints and other recorded state remain unchanged.
 
 This supersedes D023's two-ship cap and only the ship-cap terms in D025, D026 and D034. D036 and D037's Twin Capes unlimited-ship decisions remain confirmed. All other game, network, privacy, host-authority, spectator and recovery constraints remain unchanged.
+
+## 2026 11 29 Local bot ship strategy
+
+D041: The Product Owner approved upgrading local Classic deterministic Bots to actively consider legal ship-building as ordinary strategy on ship-enabled maps. A Bot may plan and reserve 2 lumber + 2 brick + 2 ore for a valid ship without waiting for settlement supply exhaustion, protect those reserved materials from competing discretionary purchases or trades, and exchange surplus to fill a shortfall. It keeps that reservation while temporarily unaffordable, off turn or paused, re-evaluates its target after board or ownership changes, and drops the plan when its prerequisites fail or no legal target remains. Ship count remains unlimited under D040. This applies to standard and expanded maps with Harbor Ships enabled and current or archived Twin Capes.
+
+Bots remain local-only and deterministic, use the normal game-rule reducer, and do not inspect opponents' hidden resource identities. They use no external AI, model or online service. D041 adds no persistence or protocol changes and changes no game rules or ship costs. Harbor Co-op retains its existing Bot policy. Detailed priorities are implementation heuristics documented in docs/game/GAME_MVP.md.

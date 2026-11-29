@@ -13,6 +13,7 @@ const url='http://127.0.0.1:4185/hex-island-game/'+html+'?qa3d=1';
 const fixture=`
 import {drawIndex as fixtureDraw} from './game/rules/state.ts';
 import {calculateDiceProduction as fixtureProduction} from './game/rules/turn.ts';
+import {legalTargetIds as fixtureTargets} from './game/rules/legal.ts';
 const fixtureEvents:any[]=[];
 let fixtureFailureArmed=false;
 const fixtureCommit=commit;
@@ -71,6 +72,27 @@ fixtureObserver.observe(el('board'),{childList:true});
   return {scores:next.players.map(p=>publicVictoryPoints(next,p.id)),ids:settings.ids};
  },
  delayMs:BOT_DELAY_MS,
+ shipLoad(layout:'standard'|'twin-capes',scenario:'save'|'trade'|'third'){
+  clearBotTimer();clearSupplement();boardRenderer?.clearRoll();remote=null;projection=null;networkRevision=0;
+  localPaused=false;localPauseAt=0;localActionDeadlines.clear();pendingClockCommand=null;
+  localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;targetMode=null;
+  const settings=createLocalRoomSettings(24680,2,1,'classic',{catchUp:false,ships:true},layout);
+  let next=createGame(24680,[...settings.ids],()=>0,{boardLayout:layout,rules:settings.rules});
+  next.currentSeat=1;next.phase='action';next.turn=5;next.roads={};next.buildings={};
+  const id=settings.botIds[0];next.buildings[next.board.ports[0].vertexIds[0]]={playerId:id,kind:'settlement'};
+  const player=next.players[1];player.hand=scenario==='save'?{lumber:2,brick:2,ore:1,wool:1,grain:1}:
+   scenario==='trade'?{lumber:2,brick:2,ore:1,wool:4,grain:0}:{lumber:6,brick:6,ore:6,wool:0,grain:0};
+  if(scenario==='third')for(let n=0;n<2;n++){
+   const vertexId=fixtureTargets(next,id,'ship')[0];if(!vertexId)throw new Error('Need two valid ship sites');
+   next=localBuild(next,{type:'build-ship',playerId:id,vertexId});
+  }
+  const road=fixtureTargets(next,id,'road').length;
+  state=next;viewer=settings.humanId!;activeLocalRoom=settings;localBotIds=new Set(settings.botIds);botTurnKey='';botActionCount=0;
+  syncLocalActionClock();log=[];publicActivity='Bot ship fixture';lastTurnCue='5:1';pendingActivityAlert='';pendingRollPresentation=null;
+  el('pass').hidden=true;el('game').hidden=false;enterGame();fixtureObserver.takeRecords();fixtureEvents.length=0;fixtureFailureArmed=false;
+  const started=performance.now();render();return {started,id,hand:structuredClone(next.players[1].hand),road,settlements:next.players[1].settlements};
+ },
+ snapshot(){return structuredClone(state);},
  events(){return structuredClone(fixtureEvents);},
  logs(){return log.map(entry=>typeof entry==='string'?entry:entry.text);},
  hideBoard(){el('board').style.transform='translateY(-10000px)';window.dispatchEvent(new Event('resize'));},
@@ -150,6 +172,34 @@ try{
    assert.deepEqual((await page.evaluate(()=>window.__botCatchUp.logs())).filter(x=>x.includes(' gained supplement: ')),logsBefore.filter(x=>x.includes(' gained supplement: ')),'redraw must not duplicate award logs');
    for(const player of players)assert.equal(events.filter(e=>e.kind==='notice'&&e.title===player+' gained supplement').length,1,'render must not replay');
    console.log('PASS '+mode+' '+shape+' exact bank/hand award and single correctly labeled notice');
+  }
+  for(const layout of ['standard','twin-capes'])for(const scenario of ['save','trade','third']){
+   const initial=await page.evaluate(([layout,scenario])=>window.__botCatchUp.shipLoad(layout,scenario),[layout,scenario]);
+   if(scenario==='save')assert.ok(initial.road>0,'saving scenario has an affordable legal road');
+   if(scenario==='third')assert.ok(initial.settlements>0,'third-ship scenario retains settlement supply');
+   const count=scenario==='trade'?2:1;
+   await page.waitForFunction(count=>window.__botCatchUp.events().filter(e=>e.kind==='bot-action').length>=count,count,{timeout:16000});
+   const actions=(await page.evaluate(()=>window.__botCatchUp.events())).filter(e=>e.kind==='bot-action');
+   assert.ok(actions[0].at-initial.started>=1950,'first bot action runs on the actual two-second scheduler');
+   if(count===2)assert.ok(actions[1].at-actions[0].at>=1950,'trade and build are separate scheduled bot actions');
+   const state=await page.evaluate(()=>window.__botCatchUp.snapshot()),bot=state.players.find(p=>p.id===initial.id);
+   if(scenario==='save'){
+    assert.equal(actions[0].command.type,'end-turn','bot saves five of six ship resources instead of building a road');
+    assert.deepEqual(bot.hand,initial.hand,'saving preserves the ship materials');
+   }else{
+    if(scenario==='trade'){
+     assert.equal(actions[0].command.type,'bank-trade');assert.equal(actions[0].command.give,'wool');assert.equal(actions[0].command.receive,'ore');
+    }
+    const build=actions[count-1].command;assert.equal(build.type,'build-ship');
+    assert.equal(state.buildings[build.vertexId]?.kind,'ship');assert.equal(state.buildings[build.vertexId]?.playerId,initial.id);
+    assert.equal(Object.values(state.buildings).filter(b=>b.playerId===initial.id&&b.kind==='ship').length,scenario==='third'?3:1);
+    assert.ok((await page.evaluate(()=>window.__botCatchUp.logs())).some(line=>/built a ship/i.test(line)),'public log records bot ship');
+    const botCard=page.locator('#player-strip .player-summary').filter({hasText:initial.id});
+    assert.match(await botCard.locator('.player-ship-count').innerText(),/∞/,'public ship supply remains unlimited');
+    if(mode==='2d')assert.equal(await page.locator('#board [data-vertex-id="'+build.vertexId+'"][data-building-kind="ship"]').count(),1,'SVG displays the ship');
+    else assert.ok((await page.evaluate(()=>window.__hex3D.inspect())).buildings.some(([vertex,piece])=>vertex===build.vertexId&&piece.kind==='ship'),'3D board displays the ship');
+   }
+   console.log('PASS '+mode+' '+layout+' bot ship '+scenario);
   }
   if(mode==='2d'){
    // Pausing while the notice is visible must suppress bot commands even after it expires.

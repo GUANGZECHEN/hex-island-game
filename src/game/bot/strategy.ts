@@ -1,5 +1,5 @@
 import { createIslandBoard } from '../board/geometry.ts';
-import { longestRoute } from '../rules/build.ts';
+import { longestRoute, SHIP_COST, usesHarborShips } from '../rules/build.ts';
 import { bankTradeRate, legalTargetIds } from '../rules/legal.ts';
 import { usesHarborPirate, publicVictoryPoints, RESOURCES, type GameState, type Hand, type Resource } from '../rules/state.ts';
 import type { EconomyCommand } from '../rules/economy.ts';
@@ -179,6 +179,14 @@ export function bestSettlement(state:GameState,playerId:string,setup=false):stri
  const ids=setup?legalTargetIds(state,playerId,'settlement'):buildableSettlementVertices(state,playerId);
  return ids.sort((a,b)=>settlementScore(state,playerId,b)-settlementScore(state,playerId,a)||a.localeCompare(b))[0]??null;
 }
+/** Port candidates are geometric, independent of hand and current phase, so a
+ * plan can survive across turns. The reducer still validates the final command. */
+export function bestShip(state:GameState,playerId:string):string|null {
+ if(!usesHarborShips(state)||!state.board.ports.some(port=>port.vertexIds.some(id=>state.buildings[id]?.playerId===playerId)))return null;
+ const vertices=[...new Set(state.board.ports.flatMap(port=>port.vertexIds))];
+ return vertices.filter(id=>distanceLegalSettlement(state,id))
+  .sort((a,b)=>settlementScore(state,playerId,b)-settlementScore(state,playerId,a)||a.localeCompare(b))[0]??null;
+}
 export function bestCity(state:GameState,playerId:string):string|null {
  return upgradableCityVertices(state,playerId).sort((a,b)=>cityScore(state,playerId,b)-cityScore(state,playerId,a)||a.localeCompare(b))[0]??null;
 }
@@ -250,22 +258,24 @@ function preferredGoal(state:GameState,playerId:string){
  const hand=state.players.find(p=>p.id===playerId)!.hand;
  return strategicGoalCosts(state,playerId).sort((a,b)=>(b.score/(1+missingCount(hand,b.cost)))-(a.score/(1+missingCount(hand,a.cost)))||b.score-a.score)[0]??null;
 }
-export interface SavingGoal {kind:'settlement'|'city';cost:Hand;missing:number;targetId:string}
-/**
- * Resource reservation begins only after a settlement target is actually
- * connected and legal to build. Before that point, roads advance the ranked
- * expansion plan. A ready city can still be taken immediately.
- */
+export interface SavingGoal {kind:'settlement'|'city'|'ship';cost:Hand;missing:number;targetId:string}
+/** Ready settlements/cities come first. A ship becomes the saving goal when
+ * at least four of its six cards are held, or no house/city goal exists. */
 export function savingGoal(state:GameState,playerId:string):SavingGoal|null {
  const player=state.players.find(p=>p.id===playerId);if(!player)return null;
- const settlement=bestSettlement(state,playerId);
- if(settlement&&player.settlements>0)return {kind:'settlement',cost:{...COSTS.settlement},missing:missingCount(player.hand,COSTS.settlement),targetId:settlement};
- const city=bestCity(state,playerId);
- if(city&&player.cities>0)return {kind:'city',cost:{...COSTS.city},missing:missingCount(player.hand,COSTS.city),targetId:city};
- return null;
+ const settlement=bestSettlement(state,playerId),city=bestCity(state,playerId);
+ const house=settlement&&player.settlements>0?{kind:'settlement' as const,cost:{...COSTS.settlement},missing:missingCount(player.hand,COSTS.settlement),targetId:settlement}:null;
+ const upgrade=city&&player.cities>0?{kind:'city' as const,cost:{...COSTS.city},missing:missingCount(player.hand,COSTS.city),targetId:city}:null;
+ if(house?.missing===0)return house;
+ if(upgrade?.missing===0)return upgrade;
+ const target=bestShip(state,playerId),missing=missingCount(player.hand,SHIP_COST);
+ if(target&&(missing<=2||(!house&&!upgrade)))return {kind:'ship',cost:{...SHIP_COST},missing,targetId:target};
+ return house??upgrade;
 }
 function cardValue(state:GameState,playerId:string,resource:Resource){
- const player=state.players.find(p=>p.id===playerId)!,profile=productionProfile(state,playerId),goal=preferredGoal(state,playerId);
+ const player=state.players.find(p=>p.id===playerId)!,profile=productionProfile(state,playerId);
+ const reserved=usesHarborShips(state)?savingGoal(state,playerId):null;
+ const goal=reserved?.kind==='ship'?reserved:preferredGoal(state,playerId);
  let value=BASE_WEIGHT[resource]*scarcityMultiplier(state,resource);
  if(goal&&player.hand[resource]<goal.cost[resource])value+=1.7;
  if(profile[resource]===0)value+=.35;
@@ -275,8 +285,10 @@ function cardValue(state:GameState,playerId:string,resource:Resource){
 }
 export function chooseDiscard(state:GameState,playerId:string,required:number):Hand {
  const player=state.players.find(p=>p.id===playerId)!;const result=blank(),left={...player.hand};let remaining=required;
+ const selected=usesHarborShips(state)?savingGoal(state,playerId):null;
+ const reserve=selected?.kind==='ship'?selected:null;
  while(remaining>0){
-  const resource=[...RESOURCES].filter(r=>left[r]>0).sort((a,b)=>cardValue(state,playerId,a)-cardValue(state,playerId,b)||left[b]-left[a]||a.localeCompare(b))[0];
+  const resource=[...RESOURCES].filter(r=>left[r]>0).sort((a,b)=>Number(!!reserve&&left[a]<=reserve.cost[a])-Number(!!reserve&&left[b]<=reserve.cost[b])||cardValue(state,playerId,a)-cardValue(state,playerId,b)||left[b]-left[a]||a.localeCompare(b))[0];
   if(!resource)break;result[resource]++;left[resource]--;remaining--;
  }
  return result;
@@ -295,7 +307,8 @@ export function chooseBankTrade(state:GameState,playerId:string,reservedCost?:Ha
 }
 export function chooseInventionResources(state:GameState,playerId:string):Resource[]|null {
  const player=state.players.find(p=>p.id===playerId)!;
- const goals=strategicGoalCosts(state,playerId).filter(g=>{const missing=missingCount(player.hand,g.cost);return missing>0&&missing<=2;}).sort((a,b)=>b.score-a.score);
+ const reserve=savingGoal(state,playerId);
+ const goals=reserve?.kind==='ship'&&reserve.missing>0&&reserve.missing<=2?[{cost:reserve.cost,score:Infinity,kind:'ship'}]:strategicGoalCosts(state,playerId).filter(g=>{const missing=missingCount(player.hand,g.cost);return missing>0&&missing<=2;}).sort((a,b)=>b.score-a.score);
  for(const goal of goals){
   const result:Resource[]=[];for(const r of RESOURCES)for(let i=0;i<Math.max(0,goal.cost[r]-player.hand[r]);i++)result.push(r);
   if(result.length===missingCount(player.hand,goal.cost)){
@@ -330,6 +343,8 @@ export function shouldPlayRoadBuilding(state:GameState,playerId:string){
 export function tradeOfferWorthAccepting(state:GameState,playerId:string){
  const offer=state.offer,player=state.players.find(p=>p.id===playerId);if(!offer||!player)return false;
  if(!RESOURCES.every(r=>player.hand[r]>=offer.receive[r]))return false;
+ const reserve=savingGoal(state,playerId);
+ if(reserve?.kind==='ship'&&RESOURCES.some(r=>player.hand[r]-offer.receive[r]+offer.give[r]<Math.min(player.hand[r],reserve.cost[r])))return false;
  const received=RESOURCES.reduce((sum,r)=>sum+offer.give[r]*cardValue(state,playerId,r),0),given=RESOURCES.reduce((sum,r)=>sum+offer.receive[r]*cardValue(state,playerId,r),0);
  const proposerVp=publicVictoryPoints(state,offer.proposer),ownVp=publicVictoryPoints(state,playerId),threshold=proposerVp>=8||proposerVp>=ownVp+2?1.25:.92;
  return received>=given*threshold;
