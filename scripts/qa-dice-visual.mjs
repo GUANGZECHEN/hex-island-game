@@ -332,18 +332,44 @@ try{
  let resumed=await lifecycle.evaluate(()=>window.__hex3D.inspect());
  assert.equal(resumed.rollEffect.trayVisible,false);assert.deepEqual(resumed.rollEffect.dice,originalDice);
  assert.equal(resumed.rollEffect.gainLabels.length,2);sameCamera(originalCamera,await camera(lifecycle));
- // A late 3D-to-2D handoff preserves both phase and already-elapsed fade-in.
- await lifecycle.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.elapsed>=2600,null,{timeout:3000});
- await lifecycle.locator('#board-render-toggle').click();
- const switched=await lifecycle.evaluate(async()=>{
-  await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
-  const view=window.__hex3D.inspect();
-  return {view,opacity:[...document.querySelectorAll('.board-roll-gain')].map(node=>Number(getComputedStyle(node).opacity)),dice:document.querySelectorAll('.board-rolled-die').length};
+ // Use a fresh deterministic roll for the late handoff so the independent
+ // offscreen/camera checks cannot consume this roll's remaining time.
+ await lifecycle.evaluate(()=>window.__diceFixture.load());
+ await lifecycle.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d');
+ await lifecycle.evaluate(()=>{
+  const button=document.querySelector('#board-render-toggle');
+  window.__diceHandoff={pre:null,post:null};
+  button.addEventListener('click',()=>{
+   window.__diceHandoff.pre={at:performance.now(),view:window.__hex3D.inspect()};
+  },{capture:true,once:true});
+  // The controller's existing target listener was installed earlier; this
+  // listener observes its synchronous result without waiting for another frame.
+  button.addEventListener('click',()=>{
+   window.__diceHandoff.post={at:performance.now(),view:window.__hex3D.inspect(),
+    gains:[...document.querySelectorAll('.board-roll-gain')].map(node=>({text:node.textContent.trim(),opacity:Number(getComputedStyle(node).opacity)})),
+    dice:document.querySelectorAll('.board-rolled-die').length};
+  },{once:true});
  });
- assert.equal(switched.view.mode,'2d');assert.equal(switched.view.rollEffect.phase,'gains');
- assert.equal(switched.view.rollEffect.trayVisible,false);assert.deepEqual(switched.view.rollEffect.dice,originalDice);
- assert.equal(switched.dice,0);assert.equal(switched.opacity.length,2);
- assert.ok(switched.opacity.every(opacity=>opacity>.25),'late 2D handoff must retain the visible payout animation age');
+ await lifecycle.getByRole('button',{name:'Roll dice',exact:true}).click();
+ const handoffDice=await lifecycle.evaluate(()=>window.__diceFixture.getDice());
+ await lifecycle.waitForFunction(()=>{const e=window.__hex3D.inspect().rollEffect;return e?.phase==='gains'&&e.elapsed>=2600;},null,{timeout:8000});
+ await lifecycle.locator('#board-render-toggle').click();
+ const handoff=await lifecycle.evaluate(()=>window.__diceHandoff);
+ const handoffDiagnostic=JSON.stringify(handoff);
+ assert.ok(handoff?.pre?.view?.rollEffect,'handoff click occurred after the roll expired: '+handoffDiagnostic);
+ assert.equal(handoff.pre.view.mode,'3d',handoffDiagnostic);
+ assert.equal(handoff.pre.view.rollEffect.phase,'gains',handoffDiagnostic);
+ assert.ok(handoff.pre.view.rollEffect.elapsed>=2600&&handoff.pre.view.rollEffect.elapsed<3600,'handoff must begin during late payout: '+handoffDiagnostic);
+ assert.deepEqual(handoff.pre.view.rollEffect.dice,handoffDice);
+ assert.ok(handoff?.post?.view?.rollEffect,'handoff handler finished after the roll expired: '+handoffDiagnostic);
+ assert.equal(handoff.post.view.mode,'2d',handoffDiagnostic);
+ assert.equal(handoff.post.view.rollEffect.phase,'gains',handoffDiagnostic);
+ assert.equal(handoff.post.view.rollEffect.trayVisible,false);
+ assert.deepEqual(handoff.post.view.rollEffect.dice,handoffDice);
+ assert.ok(handoff.post.view.rollEffect.elapsed>=handoff.pre.view.rollEffect.elapsed,'handoff must retain elapsed payout time: '+handoffDiagnostic);
+ assert.equal(handoff.post.dice,0);assert.equal(handoff.post.gains.length,2);
+ assert.deepEqual(handoff.post.gains.map(gain=>gain.text).sort(),['+1','+2']);
+ assert.ok(handoff.post.gains.every(gain=>gain.opacity>.25),'late 2D handoff must retain the visible payout animation age: '+handoffDiagnostic);
  await lifecycle.close();
  const preference=await browser.newPage({viewport:{width:1600,height:900}});active=preference;
  preference.on('pageerror',e=>pageErrors.push(String(e)));
@@ -386,7 +412,7 @@ try{
  console.error(error?.stack||error);
  process.exitCode=1;
  try{
-  const diagnostics=await active?.evaluate(()=>({hidden:document.hidden,view:window.__hex3D?.inspect(),trace:window.__diceTrace??null}));
+  const diagnostics=await active?.evaluate(()=>({hidden:document.hidden,view:window.__hex3D?.inspect(),trace:window.__diceTrace??null,handoff:window.__diceHandoff??null}));
   if(diagnostics)diagnostics.capture=lastCaptureDiagnostics??null;
   await writeFile(`${evidence}/dice-diagnostics.json`,JSON.stringify(diagnostics,null,2));
   console.error('Dice diagnostics:',JSON.stringify({hidden:diagnostics?.hidden,view:diagnostics?.view,trace:diagnostics?.trace?{sawRoll:diagnostics.trace.sawRoll,maxGapMs:diagnostics.trace.maxGapMs,samples:diagnostics.trace.samples.length,last:diagnostics.trace.samples.at(-1)}:null}));
