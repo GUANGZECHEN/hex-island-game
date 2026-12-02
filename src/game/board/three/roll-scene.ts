@@ -169,7 +169,11 @@ export class BoardDiceScene {
     // No underlying depth (including tall pieces) may occlude the dice. Clear
     // it only after board layers have rendered, then let the dice build their
     // own depth buffer for correct front/back face and pip occlusion.
-    base.onBeforeRender=renderer=>renderer.clearDepth();
+    base.onBeforeRender=renderer=>{
+      // A prior label can disable depth writes; WebGL clear respects that mask.
+      renderer.state.buffers.depth.setMask(true);
+      renderer.clearDepth();
+    };
     const inset=new THREE.Mesh(this.trayInsetGeometry,this.trayInsetMaterial);
     inset.name='dice-tray-surface';inset.position.y=.897;inset.renderOrder=15;
     this.tray.add(base,inset);this.root.add(this.tray);

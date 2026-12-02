@@ -87,8 +87,10 @@ test('round opaque tray covers board overlays and preserves dice self-occlusion'
   assert.equal(material.depthTest,false);
   assert.ok(mesh.renderOrder>12,'tray covers labels and placement previews');
  }
- let cleared=0;rim.onBeforeRender({clearDepth(){cleared++;}} as THREE.WebGLRenderer,{} as THREE.Scene,{} as THREE.Camera,rim.geometry,rim.material as THREE.Material,{} as THREE.Group);
- assert.equal(cleared,1,'board depth cannot hide a die above the overlay');
+ const calls:string[]=[];
+ const renderer={state:{buffers:{depth:{setMask(value:boolean){calls.push('mask:'+value);}}}},clearDepth(){calls.push('clear');}};
+ rim.onBeforeRender(renderer as unknown as THREE.WebGLRenderer,{} as THREE.Scene,{} as THREE.Camera,rim.geometry,rim.material as THREE.Material,{} as THREE.Group);
+ assert.deepEqual(calls,['mask:true','clear'],'depth writes must be enabled before clearing board depth');
  const die=fx.root.getObjectByName('roll-die')!;
  die.traverse(object=>{
   if(!(object instanceof THREE.Mesh))return;
