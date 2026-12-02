@@ -84,6 +84,8 @@ document.addEventListener('click',event=>{
  },
  expected(){return (window as any).__diceExpected;},
  getDice(){return state?.dice;},
+ rollStarted(){return (boardRenderer as any)?.activeRoll?.started??null;},
+ gameSnapshot(){return structuredClone({dice:state?.dice,hands:state?.players.map(player=>player.hand),bank:state?.bank,randomState:state?.randomState,lastRollPayout:state?.lastRollPayout,log});},
  redraw(){render();},
 };
 `;
@@ -332,45 +334,91 @@ try{
  let resumed=await lifecycle.evaluate(()=>window.__hex3D.inspect());
  assert.equal(resumed.rollEffect.trayVisible,false);assert.deepEqual(resumed.rollEffect.dice,originalDice);
  assert.equal(resumed.rollEffect.gainLabels.length,2);sameCamera(originalCamera,await camera(lifecycle));
- // Use a fresh deterministic roll for the late handoff so the independent
- // offscreen/camera checks cannot consume this roll's remaining time.
+ // A separate normal-motion roll tests an active handoff with the board
+ // outside the viewport. The controller clock, not the static scene's last
+ // rendered elapsed value, determines when the true payout age reaches 2100ms.
  await lifecycle.evaluate(()=>window.__diceFixture.load());
  await lifecycle.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d');
+ await lifecycle.evaluate(()=>{document.querySelector('#board').style.transform='translateY(3000px)';});
+ await lifecycle.waitForFunction(()=>!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&window.__hex3D.inspect().ambientMotion.enabled===false,null,{timeout:8000});
+ const handoffExpected=await lifecycle.evaluate(()=>window.__diceFixture.expected());
  await lifecycle.evaluate(()=>{
   const button=document.querySelector('#board-render-toggle');
-  window.__diceHandoff={pre:null,post:null};
+  window.__diceHandoff={pre:null,post:null,error:null};
   button.addEventListener('click',()=>{
-   window.__diceHandoff.pre={at:performance.now(),view:window.__hex3D.inspect()};
+   const started=window.__diceFixture.rollStarted(),now=performance.now();
+   window.__diceHandoff.pre={at:now,started,age:started===null?null:now-started,hidden:document.hidden,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,view:window.__hex3D.inspect(),dice:window.__diceFixture.getDice()};
   },{capture:true,once:true});
-  // The controller's existing target listener was installed earlier; this
-  // listener observes its synchronous result without waiting for another frame.
   button.addEventListener('click',()=>{
-   window.__diceHandoff.post={at:performance.now(),view:window.__hex3D.inspect(),
-    gains:[...document.querySelectorAll('.board-roll-gain')].map(node=>({text:node.textContent.trim(),opacity:Number(getComputedStyle(node).opacity)})),
-    dice:document.querySelectorAll('.board-rolled-die').length};
+   const started=window.__diceFixture.rollStarted(),view=window.__hex3D.inspect();
+   const gains=[...document.querySelectorAll('.board-roll-gain')].map(node=>({vertex:node.dataset.rollBuilding,
+    items:[...node.querySelectorAll('.board-roll-gain-resource')].map(item=>({resource:item.dataset.resource,text:item.textContent.trim()})),
+    opacity:Number(getComputedStyle(node).opacity),delay:node.style.animationDelay}));
+   const now=performance.now();
+   window.__diceHandoff.post={at:now,started,age:started===null?null:now-started,view,gains,
+    dice:document.querySelectorAll('.board-rolled-die').length,
+    producing:[...document.querySelectorAll('.roll-producing-hex')].map(node=>node.dataset.hexId)};
   },{once:true});
+  document.querySelector('#actions [data-action="dice"]').click();
+  const observed=window.__diceFixture.rollStarted(),began=performance.now();
+  const timer=setInterval(()=>{
+   const started=window.__diceFixture.rollStarted(),e=window.__hex3D.inspect().rollEffect;
+   if(started===null||started!==observed){window.__diceHandoff.error={reason:'roll expired before handoff',observed,started,e};clearInterval(timer);return;}
+   const age=performance.now()-started;
+   if(e?.phase==='gains'&&age>=2100&&age<3600){clearInterval(timer);button.click();return;}
+   if(age>=3600){window.__diceHandoff.error={reason:'payout expired before active handoff',observed,started,age,e};clearInterval(timer);return;}
+   if(performance.now()-began>6500){window.__diceHandoff.error={reason:'handoff did not reach gains',observed,started,e};clearInterval(timer);}
+  },20);
  });
- await lifecycle.getByRole('button',{name:'Roll dice',exact:true}).click();
- const handoffDice=await lifecycle.evaluate(()=>window.__diceFixture.getDice());
- await lifecycle.waitForFunction(()=>{const e=window.__hex3D.inspect().rollEffect;return e?.phase==='gains'&&e.elapsed>=2600;},null,{timeout:8000});
- await lifecycle.locator('#board-render-toggle').click();
- const handoff=await lifecycle.evaluate(()=>window.__diceHandoff);
+ const handoff=await (await lifecycle.waitForFunction(()=>{const h=window.__diceHandoff;return h?.post||h?.error?h:null;},null,{timeout:8000})).jsonValue();
  const handoffDiagnostic=JSON.stringify(handoff);
- assert.ok(handoff?.pre?.view?.rollEffect,'handoff click occurred after the roll expired: '+handoffDiagnostic);
- assert.equal(handoff.pre.view.mode,'3d',handoffDiagnostic);
- assert.equal(handoff.pre.view.rollEffect.phase,'gains',handoffDiagnostic);
- assert.ok(handoff.pre.view.rollEffect.elapsed>=2600&&handoff.pre.view.rollEffect.elapsed<3600,'handoff must begin during late payout: '+handoffDiagnostic);
- assert.deepEqual(handoff.pre.view.rollEffect.dice,handoffDice);
- assert.ok(handoff?.post?.view?.rollEffect,'handoff handler finished after the roll expired: '+handoffDiagnostic);
- assert.equal(handoff.post.view.mode,'2d',handoffDiagnostic);
- assert.equal(handoff.post.view.rollEffect.phase,'gains',handoffDiagnostic);
+ assert.equal(handoff.error,null,'active handoff failed: '+handoffDiagnostic);
+ assert.ok(handoff.pre?.view?.rollEffect,'handoff requires an active 3D roll: '+handoffDiagnostic);
+ assert.equal(handoff.pre.hidden,false);assert.equal(handoff.pre.reduced,false);assert.equal(handoff.pre.view.ambientMotion.enabled,false);
+ assert.equal(handoff.pre.view.mode,'3d');assert.equal(handoff.pre.view.rollEffect.phase,'gains');
+ assert.ok(handoff.pre.age>=2100&&handoff.pre.age<3600,'handoff must begin during payout: '+handoffDiagnostic);
+ assert.deepEqual(handoff.pre.view.rollEffect.dice,handoff.pre.dice);
+ assert.ok(handoff.post?.view?.rollEffect,'handoff expired before 2D rendering: '+handoffDiagnostic);
+ assert.equal(handoff.post.view.mode,'2d');assert.equal(handoff.post.view.rollEffect.phase,'gains');
+ assert.ok(handoff.post.age<3600,'handoff must finish before payout expires: '+handoffDiagnostic);
+ assert.equal(handoff.post.started,handoff.pre.started,'handoff must preserve original start time');
+ assert.ok(Math.abs(handoff.post.view.rollEffect.elapsed-handoff.post.age)<100,'2D uses the original presentation clock: '+handoffDiagnostic);
  assert.equal(handoff.post.view.rollEffect.trayVisible,false);
- assert.deepEqual(handoff.post.view.rollEffect.dice,handoffDice);
- assert.ok(handoff.post.view.rollEffect.elapsed>=handoff.pre.view.rollEffect.elapsed,'handoff must retain elapsed payout time: '+handoffDiagnostic);
+ assert.deepEqual(handoff.post.view.rollEffect.dice,handoff.pre.dice);
  assert.equal(handoff.post.dice,0);assert.equal(handoff.post.gains.length,2);
- assert.deepEqual(handoff.post.gains.map(gain=>gain.text).sort(),['+1','+2']);
- assert.ok(handoff.post.gains.every(gain=>gain.opacity>.25),'late 2D handoff must retain the visible payout animation age: '+handoffDiagnostic);
+ const handoffCity=handoff.post.gains.find(gain=>gain.vertex===handoffExpected.city);
+ const handoffSettlement=handoff.post.gains.find(gain=>gain.vertex===handoffExpected.settlement);
+ assert.deepEqual(handoffCity?.items,[{resource:handoffExpected.resource,text:'+2'}]);
+ assert.deepEqual(handoffSettlement?.items,[{resource:handoffExpected.resource,text:'+1'}]);
+ assert.ok(handoff.post.producing.includes(handoffExpected.hexId),'the producing tile must be highlighted');
+ for(const gain of handoff.post.gains){
+  assert.ok(gain.opacity>.25,'handoff payout must remain visible: '+handoffDiagnostic);
+  const delayMs=parseFloat(gain.delay)*(gain.delay.endsWith('ms')?1:1000);
+  assert.ok(delayMs<0&&Math.abs(-delayMs-(handoff.post.age-1800))<150,'payout animation must preserve its age: '+handoffDiagnostic);
+ }
  await lifecycle.close();
+ // An independent completed roll must not replay or award resources again
+ // when the rendering mode changes and ordinary redraws occur later.
+ const expired=await browser.newPage({viewport:{width:1600,height:900}});active=expired;
+ expired.on('pageerror',e=>pageErrors.push(String(e)));
+ await expired.goto(url,{waitUntil:'networkidle'});
+ await expired.evaluate(()=>window.__diceFixture.load());
+ await expired.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d');
+ await expired.getByRole('button',{name:'Roll dice',exact:true}).click();
+ const awarded=await expired.evaluate(()=>window.__diceFixture.gameSnapshot());
+ assert.ok(awarded.dice&&awarded.lastRollPayout,'completed-roll baseline includes the actual award');
+ await expired.waitForFunction(()=>window.__diceTrace?.beforeDispose?.elapsed>=3600&&window.__hex3D.inspect().rollEffect===null,null,{timeout:8000});
+ assert.equal(await expired.locator('.board-roll-overlay,.board-rolled-die,.board-roll-gain,.roll-producing-hex').count(),0);
+ await expired.locator('#board-render-toggle').click();
+ const afterExpiry=await expired.evaluate(()=>{
+  window.__diceFixture.redraw();window.__diceFixture.redraw();
+  return {view:window.__hex3D.inspect(),visible:document.querySelectorAll('.board-roll-overlay,.board-roll-dice-row,.board-rolled-die,.board-roll-gain,.roll-producing-hex').length,
+   game:window.__diceFixture.gameSnapshot()};
+ });
+ assert.equal(afterExpiry.view.mode,'2d');assert.equal(afterExpiry.view.rollEffect,null);
+ assert.equal(afterExpiry.visible,0,'expired presentation must not return');
+ assert.deepEqual(afterExpiry.game,awarded,'switching or redrawing must not re-award or change game state');
+ await expired.close();
  const preference=await browser.newPage({viewport:{width:1600,height:900}});active=preference;
  preference.on('pageerror',e=>pageErrors.push(String(e)));
  await preference.goto(url,{waitUntil:'networkidle'});
