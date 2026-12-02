@@ -85,6 +85,21 @@ document.addEventListener('click',event=>{
  expected(){return (window as any).__diceExpected;},
  getDice(){return state?.dice;},
  rollStarted(){return (boardRenderer as any)?.activeRoll?.started??null;},
+ armMotionChange(){
+  const controller=boardRenderer as any,instance=controller?.instance,media=instance?.reducedMotion;
+  if(!instance||!media)throw new Error('A 3D renderer and its motion media query are required.');
+  const snapshot=()=>({at:performance.now(),matches:media.matches,started:controller.activeRoll?.started??null,
+   authoritativeDice:state?.dice?[...state.dice]:null,inspect:(window as any).__hex3D.inspect()});
+  const trace:any={armed:snapshot(),event:null,error:null};
+  (window as any).__diceMotionChange=trace;
+  // The renderer registered its listener when it was created. Listen on that
+  // exact MediaQueryList, so this captures the immediately subsequent state.
+  media.addEventListener('change',(event:MediaQueryListEvent)=>{
+   try{trace.event={eventMatches:event.matches,...snapshot()};}
+   catch(error){trace.error=String(error);}
+  },{once:true});
+  return trace.armed;
+ },
  gameSnapshot(){return structuredClone({dice:state?.dice,hands:state?.players.map(player=>player.hand),bank:state?.bank,randomState:state?.randomState,lastRollPayout:state?.lastRollPayout,log});},
  redraw(){render();},
 };
@@ -447,11 +462,40 @@ try{
  await preference.evaluate(()=>window.__diceFixture.load());
  await preference.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d');
  await preference.getByRole('button',{name:'Roll dice',exact:true}).click();
+ const armed=await preference.evaluate(()=>window.__diceFixture.armMotionChange());
+ const armedDetail='motion observer armed: '+JSON.stringify(armed);
+ assert.equal(armed.matches,false,armedDetail);
+ assert.equal(armed.inspect.mode,'3d',armedDetail);
+ assert.notEqual(armed.started,null,armedDetail);
+ assert.equal(armed.inspect.rollEffect?.phase,'dice',armedDetail);
+ assert.equal(armed.inspect.rollEffect?.landed,false,'observer must arm during the actual tumble: '+armedDetail);
+ assert.ok(armed.at-armed.started<800,'observer must arm before natural landing: '+armedDetail);
  await preference.emulateMedia({reducedMotion:'reduce'});
- const duringPreferenceChange=await preference.evaluate(()=>window.__hex3D.inspect());
- assert.equal(duringPreferenceChange.rollEffect.phase,'dice');assert.equal(duringPreferenceChange.rollEffect.trayVisible,true);
- assert.equal(duringPreferenceChange.rollEffect.gainLabels.length,0);assert.deepEqual(duringPreferenceChange.productionHexes,[]);
- assert.deepEqual(duringPreferenceChange.rollEffect.top,duringPreferenceChange.rollEffect.dice,'static reduced-motion dice show the authoritative faces');
+ let motionTrace;
+ try{
+  await preference.waitForFunction(()=>window.__diceMotionChange?.event||window.__diceMotionChange?.error,null,{timeout:8000});
+ }catch(error){
+  const diagnostic=await preference.evaluate(()=>({trace:window.__diceMotionChange,view:window.__hex3D.inspect(),matches:matchMedia('(prefers-reduced-motion: reduce)').matches}));
+  throw new Error('Motion change event was not observed: '+JSON.stringify(diagnostic),{cause:error});
+ }
+ motionTrace=await preference.evaluate(()=>window.__diceMotionChange);
+ const detail='motion change: '+JSON.stringify(motionTrace);
+ assert.equal(motionTrace.error,null,detail);
+ assert.equal(motionTrace.event.eventMatches,true,detail);
+ assert.equal(motionTrace.event.matches,true,detail);
+ assert.equal(motionTrace.event.started,armed.started,detail);
+ assert.ok(motionTrace.event.at-armed.started<800,'motion change must be observed before natural landing: '+detail);
+ const duringPreferenceChange=motionTrace.event.inspect;
+ assert.equal(duringPreferenceChange.mode,'3d',detail);
+ assert.equal(duringPreferenceChange.instanceId,armed.inspect.instanceId,detail);
+ assert.deepEqual(duringPreferenceChange.rollEffect?.dice,armed.inspect.rollEffect.dice,detail);
+ assert.deepEqual(duringPreferenceChange.rollEffect?.dice,armed.authoritativeDice,detail);
+ assert.equal(duringPreferenceChange.rollEffect?.phase,'dice',detail);
+ assert.equal(duringPreferenceChange.rollEffect.trayVisible,true,detail);
+ assert.equal(duringPreferenceChange.rollEffect.gainLabels.length,0,detail);
+ assert.deepEqual(duringPreferenceChange.productionHexes,[],detail);
+ assert.equal(duringPreferenceChange.rollEffect.landed,true,detail);
+ assert.deepEqual(duringPreferenceChange.rollEffect.top,duringPreferenceChange.rollEffect.dice,'static reduced-motion dice show the authoritative faces: '+detail);
  const preferencePayout=await (await preference.waitForFunction(()=>{const view=window.__hex3D.inspect();return view.rollEffect?.phase==='gains'?view:null;},null,{timeout:8000})).jsonValue();
  assert.ok(preferencePayout.rollEffect.elapsed>=1800,'changing motion preference must not start payout early');
  assert.equal(preferencePayout.rollEffect.trayVisible,false);assert.equal(preferencePayout.rollEffect.gainLabels.length,2);
