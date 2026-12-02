@@ -87,7 +87,7 @@ try{
   await active.waitForFunction(mode=>!document.hidden&&window.__hex3D?.inspect().mode===mode,mode,{timeout:12000});
   if(mode==='3d')await active.waitForFunction(()=>window.__hex3D.renderedFrames()>0,null,{timeout:12000});
   // Observe before clicking: a slow awaited click can outlive the transient
-  // landing and labels, even though the roll and payout already succeeded.
+  // payout and labels, even though the roll and payout already succeeded.
   await active.evaluate(({mode,city,settlement,resource})=>{
    window.__unlimitedLanding=null;
    window.__unlimitedObservation={samples:0,maxGapMs:0,sawRoll:false,lastEffect:null};
@@ -96,8 +96,8 @@ try{
     const now=performance.now(), observation=window.__unlimitedObservation;
     observation.samples++;observation.maxGapMs=Math.max(observation.maxGapMs,now-last);last=now;
     const effect=window.__hex3D?.inspect().rollEffect;
-    if(effect){observation.sawRoll=true;observation.lastEffect={landed:effect.landed};}
-    if(!effect?.landed)return;
+    if(effect){observation.sawRoll=true;observation.lastEffect={landed:effect.landed,phase:effect.phase};}
+    if(effect?.phase!=='gains')return;
     window.__unlimitedLanding=mode==='3d'
      ?effect.gainLabels.map(label=>({vertexId:label.vertexId,gains:label.gains}))
      :[city,settlement].map(vertexId=>({vertexId,text:document.querySelector(`[data-roll-building="${vertexId}"] [data-resource="${resource}"]`)?.textContent}));
