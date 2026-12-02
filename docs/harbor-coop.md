@@ -2,6 +2,8 @@
 
 Product Owner approval: 2026-11-21, building on the approved 2026-11-16 campaign. Task classification: complex, directly approved gameplay implementation. Supported: two humans online, local hotseat/solo control of both seats, or one human plus a local teammate Bot. Classic is unchanged. New games use harbor version 3. Existing version-1 and version-2 saves retain their recorded campaign rules ([v1](harbor-coop-v1.md), [v2](harbor-coop-v2.md)) until restarted. The 2026-11-27 unlimited-bank amendment applies to every version for subsequent actions in the updated client.
 
+Local Harbor Co-op follows the shared local RNG rule: each new game, restart and explicit map change receives an independent per-game gameplay seed, while the selected map seed continues to control board layout only. The persisted local stream is not reseeded by a roll, render, trade, discard, reconnect or Undo; online host entropy remains host-authoritative.
+
 ## Explicit user rules
 
 - Development cards are removed: there is no deck, purchase, card play or development-card UI in new Co-op games.

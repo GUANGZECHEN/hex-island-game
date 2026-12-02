@@ -28,6 +28,7 @@ import type { projectState, projectSpectatorState } from './game/network/authori
 import { boardRequiresShips, createIslandBoard, isBoardLayout, type BoardLayout } from './game/board/geometry';
 import { generateBoardSetup } from './game/board/setup';
 import { createLocalRoomSettings, type LocalRoomSettings } from './game/ui/local-room';
+import { freshLocalRandomSeed } from './game/ui/local-random';
 import { createBoardView } from './game/board/presentation';
 import { paintGrainPreview, renderIslandBoard, syncIslandBoard } from './game/board/render';
 import { createGame, usesHarborPirate, publicVictoryPoints, RESOURCES, type GameState, type Hand, type Resource, type Development } from './game/rules/state';
@@ -829,13 +830,14 @@ function refreshLocalMapPreview(){
 
 }
 function startLocalRound(settings:LocalRoomSettings){
+ const randomSeed=freshLocalRandomSeed();
  localMusicRound++;
  clearBotTimer();remote=null;projection=null;networkRevision=0;localPaused=false;localPauseAt=0;localActionDeadlines.clear();pendingClockCommand=null;
  localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;targetMode=null;discardSubmitted=false;
  renderedRoadOwners=new Map();renderedBuildings=new Map();renderedRobberHex='';
  localBotIds=new Set(settings.botIds);
  botTurnKey='';botActionCount=0;viewer='';
- state=createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout,mode:settings.mode,rules:settings.rules});
+ state=createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout,mode:settings.mode,rules:settings.rules,randomSeed});
  remoteActionClock=null;syncLocalActionClock();
  clearSupplement();loggedSupplements.clear();log=[];publicActivity='New local game started.';lastTurnCue='';pendingActivityAlert='';pendingRollPresentation=null;boardRenderer?.clearRoll();lastWinnerAlert='';
  for(const timer of [turnAlertTimer,activityAlertTimer,victoryAlertTimer])if(timer!==null)window.clearTimeout(timer);

@@ -160,7 +160,8 @@ test('local test bot selector supports one through five bots and retains the sel
  assert.ok(ui.includes("localBotIds=new Set(settings.botIds)"));
  assert.ok(ui.includes("if(settings.humanId){viewer=settings.humanId;"));
  assert.ok(readFileSync('src/style.css','utf8').includes('.development-row[hidden]{display:none}'));
- assert.ok(ui.includes('state=createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout,mode:settings.mode,rules:settings.rules})'));
+ assert.ok(ui.includes('const randomSeed=freshLocalRandomSeed()'));
+ assert.ok(ui.includes('state=createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout,mode:settings.mode,rules:settings.rules,randomSeed})'));
  assert.ok(html.includes('id="local-room-create"'));
  assert.ok(html.includes('id="local-room-lobby"'));
  assert.ok(html.includes('id="local-map-preview"'));

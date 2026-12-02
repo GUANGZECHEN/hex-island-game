@@ -64,7 +64,7 @@ export function secureIndex(random: () => number, bound: number): { state?: unde
   for (let i=0; i<128; i++) { const value=random(); if (!Number.isInteger(value) || value<0 || value>0xffffffff) throw new Error('Invalid entropy.'); if (value<limit) return {index:value%bound}; }
   throw new Error('Random index generation exhausted.');
 }
-export function createGame(seed: number, ids: readonly string[], secureRandom?: () => number, options?: { qaTwoPlayers?: boolean; boardLayout?: BoardLayout; mode?:GameMode; rules?:OptionalRules }): GameState {
+export function createGame(seed: number, ids: readonly string[], secureRandom?: () => number, options?: { qaTwoPlayers?: boolean; boardLayout?: BoardLayout; mode?:GameMode; rules?:OptionalRules; randomSeed?:number }): GameState {
   const mode=options?.mode??'classic';
   if(mode!=='classic'&&mode!=='harbor-coop')throw new Error('Invalid game mode.');
   const rules=validateOptionalRules(options?.rules);
@@ -85,7 +85,9 @@ export function createGame(seed: number, ids: readonly string[], secureRandom?: 
   }
   const board = generateBoardSetup(seed,boardLayout);
   if(boardRequiresShips(boardLayout))rules.ships=true;
-  let randomState = seed;
+  const initialRandomSeed=options?.randomSeed??seed;
+  if(!Number.isInteger(initialRandomSeed)||initialRandomSeed<0||initialRandomSeed>0xffffffff)throw new RangeError('Invalid random seed.');
+  let randomState = initialRandomSeed;
   const deck: Development[] = mode==='harbor-coop'?[]:[...Array<Development>(14).fill('knight'), ...Array<Development>(2).fill('monopoly'), ...Array<Development>(2).fill('road-building'), ...Array<Development>(2).fill('invention'), ...Array<Development>(5).fill('victory-point')];
   for (let i = deck.length - 1; i > 0; i--) {
     const draw = secureRandom ? secureIndex(secureRandom, i + 1) : drawIndex(randomState, i + 1); randomState = draw.state ?? randomState;
