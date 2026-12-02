@@ -317,34 +317,63 @@ try{
   await capturePhase(fallback,{path:`${evidence}/2d-${label}-payout.png`,phase:'gains'});
   await fallback.close();
  }
- // Exercise the real renderer lifecycle without changing the roll event.
+ // Dedicated controlled-clock page tests lifecycle boundary semantics. The
+ // earlier real-time rolls, screenshots and independent completion check remain
+ // wall-clock tests; this does not measure real GPU teardown speed.
  const lifecycle=await browser.newPage({viewport:{width:1600,height:900}});active=lifecycle;
  lifecycle.on('pageerror',e=>pageErrors.push(String(e)));
+ const lifecycleEpoch=Date.parse('2024-02-02T08:00:00Z');
+ await lifecycle.clock.install({time:new Date(lifecycleEpoch)});
  await lifecycle.goto(url,{waitUntil:'networkidle'});
+ await lifecycle.clock.pauseAt(new Date(lifecycleEpoch+60000));
+ // IntersectionObserver is native, whereas page timers/RAF are paused. Poll
+ // from Node with real time and bound each probe as well as the overall wait.
+ const waitLifecycle=async(predicate,label)=>{
+  const deadline=Date.now()+8000;
+  while(Date.now()<deadline){
+   const result=await bounded(lifecycle.evaluate(predicate),1500,label+' probe');
+   if(result)return result;
+   await delay(50);
+  }
+  throw new Error(label+' did not occur within 8000ms');
+ };
  await lifecycle.evaluate(()=>window.__diceFixture.load());
- await lifecycle.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d');
+ await waitLifecycle(()=>window.__hex3D?.inspect().mode==='3d','lifecycle 3D renderer');
  const originalCamera=await camera(lifecycle);
- await lifecycle.getByRole('button',{name:'Roll dice',exact:true}).click();
- await lifecycle.waitForFunction(()=>{const e=window.__hex3D.inspect().rollEffect;return e?.phase==='gains'&&e.elapsed>=2050;},null,{timeout:8000});
- const originalDice=await lifecycle.evaluate(()=>window.__hex3D.inspect().rollEffect.dice);
+ await lifecycle.evaluate(()=>document.querySelector('#actions [data-action="dice"]').click());
+ await lifecycle.clock.fastForward(2050);
+ await lifecycle.clock.runFor(32);
+ const initial=await lifecycle.evaluate(()=>window.__hex3D.inspect());
+ assert.equal(initial.rollEffect.phase,'gains');assert.equal(initial.rollEffect.gainLabels.length,2);
+ const originalDice=initial.rollEffect.dice;
+ const originalStarted=await lifecycle.evaluate(()=>window.__diceFixture.rollStarted());
+ assert.notEqual(originalStarted,null,'offscreen test requires an active presentation');
  await lifecycle.evaluate(()=>{document.querySelector('#board').style.transform='translateY(3000px)';});
- await lifecycle.waitForTimeout(250); // allow IntersectionObserver to suspend rendering
+ await waitLifecycle(()=>!document.hidden&&window.__hex3D.inspect().ambientMotion.enabled===false,'board leaving viewport');
+ await lifecycle.clock.runFor(250);
+ const offscreen=await lifecycle.evaluate(()=>({view:window.__hex3D.inspect(),started:window.__diceFixture.rollStarted()}));
+ assert.equal(offscreen.started,originalStarted,'offscreen presentation retains its original start time');
+ assert.equal(offscreen.view.rollEffect.phase,'gains');assert.equal(offscreen.view.rollEffect.trayVisible,false);
+ assert.equal(offscreen.view.rollEffect.gainLabels.length,2);
+ assert.ok(offscreen.view.rollEffect.gainOpacities.every(opacity=>opacity>.25),'offscreen board retains visible payout');
  await lifecycle.evaluate(()=>{document.querySelector('#board').style.transform='';});
- await lifecycle.waitForFunction(()=>{const e=window.__hex3D.inspect().rollEffect;return e?.phase==='gains'&&e.gainOpacities?.every(opacity=>opacity>.25);},null,{timeout:1500});
- let resumed=await lifecycle.evaluate(()=>window.__hex3D.inspect());
- assert.equal(resumed.rollEffect.trayVisible,false);assert.deepEqual(resumed.rollEffect.dice,originalDice);
- assert.equal(resumed.rollEffect.gainLabels.length,2);sameCamera(originalCamera,await camera(lifecycle));
- // A separate normal-motion roll tests an active handoff with the board
- // outside the viewport. The controller clock, not the static scene's last
- // rendered elapsed value, determines when the true payout age reaches 2100ms.
+ await waitLifecycle(()=>!document.hidden&&window.__hex3D.inspect().ambientMotion.enabled===true,'board returning to viewport');
+ await lifecycle.clock.runFor(32);
+ const resumed=await lifecycle.evaluate(()=>window.__hex3D.inspect());
+ assert.equal(await lifecycle.evaluate(()=>window.__diceFixture.rollStarted()),originalStarted,'returned presentation retains its original start time');
+ assert.equal(resumed.rollEffect.phase,'gains');assert.equal(resumed.rollEffect.trayVisible,false);
+ assert.deepEqual(resumed.rollEffect.dice,originalDice);assert.equal(resumed.rollEffect.gainLabels.length,2);
+ assert.ok(resumed.rollEffect.gainOpacities.every(opacity=>opacity>.25),'returned board retains visible payout');
+ sameCamera(originalCamera,await camera(lifecycle));
+ // Use another fresh normal-motion roll for the active 3D-to-2D handoff.
+ // The paused clock keeps the actual age stable through synchronous teardown;
+ // the actual controller handler, scene state, DOM and opacity are observed.
  await lifecycle.evaluate(()=>window.__diceFixture.load());
- await lifecycle.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d');
- await lifecycle.evaluate(()=>{document.querySelector('#board').style.transform='translateY(3000px)';});
- await lifecycle.waitForFunction(()=>!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&window.__hex3D.inspect().ambientMotion.enabled===false,null,{timeout:8000});
+ await waitLifecycle(()=>window.__hex3D?.inspect().mode==='3d'&&!document.hidden&&window.__hex3D.inspect().ambientMotion.enabled,'visible handoff renderer');
  const handoffExpected=await lifecycle.evaluate(()=>window.__diceFixture.expected());
  await lifecycle.evaluate(()=>{
   const button=document.querySelector('#board-render-toggle');
-  window.__diceHandoff={pre:null,post:null,error:null};
+  window.__diceHandoff={pre:null,post:null};
   button.addEventListener('click',()=>{
    const started=window.__diceFixture.rollStarted(),now=performance.now();
    window.__diceHandoff.pre={at:now,started,age:started===null?null:now-started,hidden:document.hidden,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,view:window.__hex3D.inspect(),dice:window.__diceFixture.getDice()};
@@ -360,23 +389,16 @@ try{
     producing:[...document.querySelectorAll('.roll-producing-hex')].map(node=>node.dataset.hexId)};
   },{once:true});
   document.querySelector('#actions [data-action="dice"]').click();
-  const observed=window.__diceFixture.rollStarted(),began=performance.now();
-  const timer=setInterval(()=>{
-   const started=window.__diceFixture.rollStarted(),e=window.__hex3D.inspect().rollEffect;
-   if(started===null||started!==observed){window.__diceHandoff.error={reason:'roll expired before handoff',observed,started,e};clearInterval(timer);return;}
-   const age=performance.now()-started;
-   if(e?.phase==='gains'&&age>=2100&&age<3600){clearInterval(timer);button.click();return;}
-   if(age>=3600){window.__diceHandoff.error={reason:'payout expired before active handoff',observed,started,age,e};clearInterval(timer);return;}
-   if(performance.now()-began>6500){window.__diceHandoff.error={reason:'handoff did not reach gains',observed,started,e};clearInterval(timer);}
-  },20);
  });
- const handoff=await (await lifecycle.waitForFunction(()=>{const h=window.__diceHandoff;return h?.post||h?.error?h:null;},null,{timeout:8000})).jsonValue();
+ await lifecycle.clock.fastForward(2600);
+ await lifecycle.clock.runFor(32);
+ await lifecycle.evaluate(()=>document.querySelector('#board-render-toggle').click());
+ const handoff=await lifecycle.evaluate(()=>window.__diceHandoff);
  const handoffDiagnostic=JSON.stringify(handoff);
- assert.equal(handoff.error,null,'active handoff failed: '+handoffDiagnostic);
  assert.ok(handoff.pre?.view?.rollEffect,'handoff requires an active 3D roll: '+handoffDiagnostic);
- assert.equal(handoff.pre.hidden,false);assert.equal(handoff.pre.reduced,false);assert.equal(handoff.pre.view.ambientMotion.enabled,false);
+ assert.equal(handoff.pre.hidden,false);assert.equal(handoff.pre.reduced,false);assert.equal(handoff.pre.view.ambientMotion.enabled,true);
  assert.equal(handoff.pre.view.mode,'3d');assert.equal(handoff.pre.view.rollEffect.phase,'gains');
- assert.ok(handoff.pre.age>=2100&&handoff.pre.age<3600,'handoff must begin during payout: '+handoffDiagnostic);
+ assert.ok(handoff.pre.age>=2600&&handoff.pre.age<3600,'handoff must begin during late payout: '+handoffDiagnostic);
  assert.deepEqual(handoff.pre.view.rollEffect.dice,handoff.pre.dice);
  assert.ok(handoff.post?.view?.rollEffect,'handoff expired before 2D rendering: '+handoffDiagnostic);
  assert.equal(handoff.post.view.mode,'2d');assert.equal(handoff.post.view.rollEffect.phase,'gains');
