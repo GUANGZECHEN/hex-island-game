@@ -6,8 +6,9 @@ import type { RollPresentation } from './roll-presentation.ts';
 
 export const DICE_LANDING_MS = 800;
 export const DICE_END_MS = 1800;
-export const DICE_GAIN_END_MS = 2600;
-export const DICE_REDUCED_END_MS = 1000;
+export const DICE_GAIN_END_MS = 3600;
+export const DICE_REDUCED_DICE_END_MS = 800;
+export const DICE_REDUCED_END_MS = 1800;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const SIDE = new THREE.Vector3(1, 0, 0);
@@ -130,7 +131,14 @@ export class BoardDiceScene {
   private faceContourMaterial=new THREE.LineBasicMaterial({color:'#e2cdb2',transparent:true,opacity:.42});
   private redPips=new THREE.MeshStandardMaterial({color:'#d73541',roughness:.59,side:THREE.DoubleSide});
   private bluePips=new THREE.MeshStandardMaterial({color:'#2879c8',roughness:.59,side:THREE.DoubleSide});
+  private tray=new THREE.Group();
+  private trayBaseGeometry=new RoundedBoxGeometry(2.85,.19,1.65,5,.10);
+  private trayInsetGeometry=new RoundedBoxGeometry(2.60,.055,1.40,5,.07);
+  private trayBaseMaterial=new THREE.MeshStandardMaterial({color:'#805231',roughness:.67});
+  private trayInsetMaterial=new THREE.MeshStandardMaterial({color:'#214d43',roughness:.9});
   private labels:TextureSprite[]=[];
+  private payoutStarted=false;
+  private reduced=false;
   private landed=false;
   private lastElapsed=0;
   private viewDirection=DEFAULT_DICE_VIEW.clone();
@@ -152,6 +160,12 @@ export class BoardDiceScene {
     const fill=new THREE.PointLight('#d5e8ff',.6,3.5,2);
     fill.name='dice-cool-edge-fill';fill.position.set(1.1,2.35,-.65);
     this.root.add(key,fill);
+    this.tray.name='raised-dice-tray';
+    const base=new THREE.Mesh(this.trayBaseGeometry,this.trayBaseMaterial);
+    base.name='dice-tray-rim';base.position.y=.79;
+    const inset=new THREE.Mesh(this.trayInsetGeometry,this.trayInsetMaterial);
+    inset.name='dice-tray-surface';inset.position.y=.897;
+    this.tray.add(base,inset);this.root.add(this.tray);
     this.dice=[this.makeDie(event.dice[0]),this.makeDie(event.dice[1])];
     this.dice.forEach((die,i)=>this.root.add(die));
     this.advance(0,false);
@@ -241,41 +255,46 @@ export class BoardDiceScene {
   /** The dice presentation tracks orbiting without rotating the game camera. */
   setViewDirection(view:THREE.Vector3):void {this.viewDirection.copy(view).normalize();}
 
-  /** Returns true exactly once when the dice have landed. */
-  advance(elapsedMs:number,reducedMotion=false):boolean {
-    const previous=this.landed;this.lastElapsed=elapsedMs;
-    const diceElapsed=reducedMotion?DICE_LANDING_MS:elapsedMs;
+  /** Returns true exactly once at the transition to resource production. */
+  advance(elapsedMs:number,reducedMotion=false,staticPresentation=false):boolean {
+    this.reduced=reducedMotion;this.lastElapsed=elapsedMs;
+    const diceEnd=reducedMotion?DICE_REDUCED_DICE_END_MS:DICE_END_MS;
+    const gainEnd=reducedMotion?DICE_REDUCED_END_MS:DICE_GAIN_END_MS;
+    const diceElapsed=reducedMotion||staticPresentation?DICE_LANDING_MS:elapsedMs;
+    this.landed=reducedMotion||staticPresentation||elapsedMs>=DICE_LANDING_MS;
+    this.tray.visible=elapsedMs<diceEnd;
     this.dice.forEach((die,index)=>{
       const pose=diceFlight(diceElapsed,index,this.event.dice[index],this.viewDirection);
       die.position.set(pose.x,pose.y,pose.z);
       die.quaternion.copy(pose.rotation);
-      const dieFade=clamp((DICE_END_MS-elapsedMs)/340);
-      die.visible=dieFade>0;
-      die.scale.setScalar(reducedMotion?1: .99 + .01*dieFade);
+      die.visible=elapsedMs<diceEnd;
     });
-    if(!this.landed&&(reducedMotion||elapsedMs>=DICE_LANDING_MS)){
-      this.landed=true;this.createGainLabels();
-    }
+    const startPayout=!this.payoutStarted&&elapsedMs>=diceEnd;
+    if(startPayout){this.payoutStarted=true;this.createGainLabels();}
     for(const {sprite,material,baseY} of this.labels){
-      const age=reducedMotion?450:Math.max(0,elapsedMs-DICE_LANDING_MS);
-      material.opacity=reducedMotion?1:Math.min(1,age/200,Math.max(0,(DICE_GAIN_END_MS-elapsedMs)/450));
-      sprite.position.y=baseY+(reducedMotion?0:Math.min(age/1100,.32));
+      const age=Math.max(0,elapsedMs-diceEnd);
+      material.opacity=reducedMotion||staticPresentation?1:Math.min(1,age/200,Math.max(0,(gainEnd-elapsedMs)/450));
+      sprite.position.y=baseY+(reducedMotion||staticPresentation?0:Math.min(age/1100,.32));
     }
-    return !previous&&this.landed;
+    return startPayout;
   }
 
-  get complete():boolean {return this.lastElapsed>=DICE_GAIN_END_MS;}
+  get complete():boolean {return this.lastElapsed>=(this.reduced?DICE_REDUCED_END_MS:DICE_GAIN_END_MS);}
   inspect(){
     return {dice:this.event.dice,top:this.dice.map(d=>visibleTopFace(d.quaternion)),
       visibleFaces:this.dice.map(d=>visibleDieFaces(d.quaternion,this.viewDirection)),
       cameraDirection:this.viewDirection.toArray(),
-      landed:this.landed,gainLabels:this.labels.map(({sprite})=>({...sprite.userData,heightWorld:sprite.scale.y})),
+      landed:this.landed,phase:this.payoutStarted?'gains':'dice',trayVisible:this.tray.visible,
+      gainLabels:this.labels.map(({sprite})=>({...sprite.userData,heightWorld:sprite.scale.y})),
+      gainOpacities:this.labels.map(({material})=>material.opacity),
       shown:this.dice.map(d=>d.visible),elapsed:this.lastElapsed};
   }
   dispose():void {
     this.root.removeFromParent();
     for(const {material,texture} of this.labels){material.dispose();texture.dispose();}
     this.labels=[];this.root.clear();
+    this.trayBaseGeometry.dispose();this.trayInsetGeometry.dispose();
+    this.trayBaseMaterial.dispose();this.trayInsetMaterial.dispose();
     this.cubeGeometry.dispose();this.pipGeometry.dispose();this.insetGeometry.dispose();
     this.wellGlintGeometry.dispose();this.faceContourGeometry.dispose();
     this.panelGeometries.forEach(geometry=>geometry.dispose());this.panelGeometries.clear();

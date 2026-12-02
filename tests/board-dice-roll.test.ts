@@ -6,7 +6,7 @@ import { createIslandBoard } from '../src/game/board/geometry.ts';
 import { createGame, RESOURCES, type GameState } from '../src/game/rules/state.ts';
 import { applyTurnCommand, calculateDiceProduction } from '../src/game/rules/turn.ts';
 import { describeRoll, isNewRoll } from '../src/game/board/three/roll-presentation.ts';
-import { BoardDiceScene, DICE_END_MS, DICE_LANDING_MS, diceFlight, dieRestQuaternion, visibleTopFace, isometricDieQuaternion, visibleDieFaces, diceRestHeight, DICE_GAIN_END_MS, DICE_REDUCED_END_MS } from '../src/game/board/three/roll-scene.ts';
+import { BoardDiceScene, DICE_END_MS, DICE_LANDING_MS, diceFlight, dieRestQuaternion, visibleTopFace, isometricDieQuaternion, visibleDieFaces, diceRestHeight, DICE_GAIN_END_MS, DICE_REDUCED_DICE_END_MS, DICE_REDUCED_END_MS } from '../src/game/board/three/roll-scene.ts';
 import { DICE_CLATTER_CUES } from '../src/game/ui/dice-sound.ts';
 
 function setup():{s:GameState;total:number;hexId:string;vertexIds:readonly string[];resource:Exclude<typeof RESOURCES[number],never>} {
@@ -26,8 +26,9 @@ function pair(total:number):[number,number] {
 test('dice roll settles quickly with exactly three short, correctly timed clacks',()=>{
   assert.equal(DICE_LANDING_MS,800);
   assert.equal(DICE_END_MS,1800);
-  assert.equal(DICE_GAIN_END_MS,2600,'resource badges should outlast the dice');
-  assert.equal(DICE_REDUCED_END_MS,1000);
+  assert.equal(DICE_GAIN_END_MS,3600,'resource badges have a full 1800ms after the dice');
+  assert.equal(DICE_REDUCED_DICE_END_MS,800);
+  assert.equal(DICE_REDUCED_END_MS,1800);
   assert.equal(DICE_CLATTER_CUES.length,3);
   assert.deepEqual(DICE_CLATTER_CUES.map(([time])=>time),[.07,.30,.63]);
   assert.ok(DICE_CLATTER_CUES.every(([time])=>time*1000<DICE_LANDING_MS),'three impacts must finish before dice land');
@@ -44,13 +45,14 @@ test('all six real 3D pip faces settle with the exact authoritative upward value
   const initial=fx.inspect();
   assert.deepEqual(initial.dice,pair);
   assert.equal(fx.root.getObjectByName('roll-die')?.children.length,7,'rounded cube with six recessed face panels');
-  assert.equal(fx.root.children.filter(child=>child instanceof THREE.Mesh).length,0,'no board-obscuring tray, rim, disk, or platform meshes beneath the dice');
-  assert.equal(fx.root.getObjectByName('raised-dice-tray'),undefined);
-  assert.equal(fx.root.getObjectByName('dice-tray-rim'),undefined);
+  assert.ok(fx.root.getObjectByName('raised-dice-tray'));
+  assert.ok(fx.root.getObjectByName('dice-tray-rim'));
+  assert.equal(initial.trayVisible,true);
+  assert.equal(initial.phase,'dice');
   const pips=(fx.root.getObjectByName('roll-die')?.children.flatMap(group=>group.children.filter(mesh=>mesh.name.startsWith('recessed-pip-')))??[]);
   assert.equal(pips.length,21,'all dice pips are actual recessed wells');
   assert.equal(fx.advance(DICE_LANDING_MS-1),false);
-  assert.equal(fx.advance(DICE_LANDING_MS),true);
+  assert.equal(fx.advance(DICE_LANDING_MS),false);
   assert.equal(fx.advance(DICE_LANDING_MS+40),false);
   assert.deepEqual(fx.inspect().top,pair);
   assert.equal(fx.inspect().top.reduce((a,b)=>a+b,0),first+second);
@@ -58,16 +60,72 @@ test('all six real 3D pip faces settle with the exact authoritative upward value
    const orientation=dieRestQuaternion(value,value*.15);
    assert.equal(visibleTopFace(orientation),value);
    const pos=diceFlight(DICE_LANDING_MS,index,value);
-   assert.ok(Math.abs(pos.y-diceRestHeight(pos.rotation))<1e-8,'tilted die hovers above the board with no supporting mesh');
+   assert.ok(Math.abs(pos.y-diceRestHeight(pos.rotation))<1e-8,'tilted die rests above the tray');
    const p=new THREE.Vector3(0,1,0);
    assert.ok(Math.abs(p.clone().applyQuaternion(pos.rotation).length()-1)<1e-8);
   }
+  assert.equal(fx.advance(DICE_END_MS),true);
+  assert.equal(fx.inspect().trayVisible,false);
+  assert.equal(fx.inspect().phase,'gains');
   assert.equal(fx.advance(DICE_END_MS+1),false);
   assert.deepEqual(fx.inspect().shown,[false,false],'dice disappear promptly without hiding rewards');
   assert.equal(fx.complete,false,'reward labels must have additional reading time');
   assert.equal(fx.advance(DICE_GAIN_END_MS+1),false);
   assert.equal(fx.complete,true);fx.dispose();
  }
+});
+test('production badges are created only after the tray and dice disappear',()=>{
+ const global=globalThis as unknown as Record<string,unknown>;
+ const previousDocument=global.document,previousPath=global.Path2D;
+ const context={beginPath(){},roundRect(){},rect(){},fill(){},stroke(){},save(){},translate(){},scale(){},restore(){},fillText(){}};
+ global.document={createElement:()=>({width:0,height:0,getContext:()=>context})};
+ global.Path2D=class {constructor(_path:string){}};
+ try {
+  const fx=new BoardDiceScene({dice:[2,3],hexIds:['h'],gains:[{vertexId:'v',playerId:'p',kind:'settlement',resource:'brick',count:1}]},()=>({x:0,z:0}),()=> '#2965a6');
+  assert.equal(fx.advance(100,false,true),false);
+  assert.equal(fx.inspect().landed,true);
+  assert.deepEqual(fx.inspect().top,[2,3],'static dice show the authoritative faces immediately');
+  assert.equal(fx.inspect().phase,'dice');
+  assert.equal(fx.advance(DICE_END_MS-1),false);
+  assert.equal(fx.inspect().gainLabels.length,0);
+  assert.equal(fx.inspect().trayVisible,true);
+  assert.equal(fx.advance(DICE_END_MS),true);
+  assert.equal(fx.inspect().trayVisible,false);
+  assert.deepEqual(fx.inspect().shown,[false,false]);
+  assert.equal(fx.inspect().gainLabels.length,1);
+  assert.equal(fx.inspect().gainOpacities[0],0);
+  assert.equal(fx.advance(DICE_END_MS,false,true),false);
+  assert.equal(fx.inspect().gainOpacities[0],1,'a frozen normal presentation must show gains immediately');
+  assert.equal(fx.advance(DICE_END_MS+1000,false,false),false);
+  assert.equal(fx.inspect().gainOpacities[0],1,'resumed animation retains the original age');
+  assert.equal(fx.advance(DICE_END_MS+1700,false,false),false);
+  assert.ok(fx.inspect().gainOpacities[0]>0&&fx.inspect().gainOpacities[0]<1,'resumed animation continues its original fade');
+  fx.dispose();
+ } finally {global.document=previousDocument;global.Path2D=previousPath;}
+});
+test('reduced motion presents the tray before gains, and disposal removes its resources',()=>{
+ const fx=new BoardDiceScene({dice:[3,4],hexIds:[],gains:[]},()=>undefined,()=> '#2965a6');
+ const parent=new THREE.Group();parent.add(fx.root);
+ const tray=fx.root.getObjectByName('dice-tray-rim') as THREE.Mesh;
+ let geometryDisposed=false,materialDisposed=false;
+ tray.geometry.addEventListener('dispose',()=>{geometryDisposed=true;});
+ (tray.material as THREE.Material).addEventListener('dispose',()=>{materialDisposed=true;});
+ assert.equal(fx.advance(0,true),false);
+ assert.deepEqual(fx.inspect().top,[3,4]);
+ assert.equal(fx.inspect().trayVisible,true);
+ assert.equal(fx.advance(DICE_REDUCED_DICE_END_MS-1,true),false);
+ assert.equal(fx.inspect().phase,'dice');
+ assert.equal(fx.advance(DICE_REDUCED_DICE_END_MS,true),true);
+ assert.equal(fx.inspect().trayVisible,false);
+ assert.deepEqual(fx.inspect().shown,[false,false]);
+ assert.equal(fx.inspect().phase,'gains');
+ assert.equal(fx.advance(DICE_REDUCED_END_MS-1,true),false);
+ assert.equal(fx.complete,false);
+ fx.advance(DICE_REDUCED_END_MS,true);
+ assert.equal(fx.complete,true);
+ fx.dispose();
+ assert.equal(parent.children.length,0);
+ assert.ok(geometryDisposed&&materialDisposed);
 });
 test('a valid roll shows only matching unblocked hexes and actual settled/city awards',()=>{
  const {s,total,hexId,resource,vertexIds}=setup();

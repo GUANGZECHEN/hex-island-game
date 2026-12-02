@@ -215,7 +215,7 @@ try{
    const expectedLabels=Object.values(seven.harbor.sevenReward.gains).flatMap(hand=>Object.entries(hand).filter(([,n])=>n===1).map(([resource])=>resource+': 1')).sort();
    let labels;
    if(renderer==='3d'){
-    await page.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.landed===true,null,{timeout:7000});
+    await page.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.gainLabels.length===2,null,{timeout:7000});
     const effect=await page.evaluate(()=>window.__hex3D.inspect().rollEffect);
     assert.equal(effect.dice[0]+effect.dice[1],7);
     labels=effect.gainLabels.flatMap(label=>label.gains.map(g=>g.resource+': '+g.count)).sort();

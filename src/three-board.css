@@ -21,7 +21,7 @@
    genuine rounded cube meshes; SVG mode keeps dice and gains inside the board. */
 #board{position:relative}
 #board .board-roll-overlay{position:absolute;inset:0;pointer-events:none;z-index:22;overflow:hidden;border-radius:inherit}
-#board .board-roll-dice-row{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:1.05rem;filter:drop-shadow(0 .35rem .27rem #273c3766)}
+#board .board-roll-dice-row{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:1.05rem;padding:.75rem 1rem;background:#214d43;border:.3rem solid #805231;border-radius:1rem;box-shadow:inset 0 0 0 .12rem #c9a774,0 .18rem 0 #56371f;filter:drop-shadow(0 .35rem .27rem #273c3766)}
 #board .board-rolled-die{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:3.1rem;height:3.1rem;gap:.12rem;padding:.40rem;box-sizing:border-box;background:#fff8e6;border:.12rem solid #d4c7aa;border-radius:.64rem;box-shadow:inset .12rem .12rem .2rem #ffffffaa,inset -.11rem -.13rem .22rem #aa9d8580;animation:roll-board-die-drop .76s cubic-bezier(.23,.7,.22,1) both}
 #board .board-rolled-die:nth-child(2){animation-delay:.04s}
 #board .board-roll-pip{width:.37rem;height:.37rem;border-radius:50%;background:#2879c8;align-self:center;justify-self:center;box-shadow:inset .09rem .09rem .07rem #12385cbb,0 0 0 .055rem #9fa7a5aa}
@@ -57,3 +57,5 @@
 .optional-rules-disabled{opacity:.55}
 .sound-toggle{border:1px solid #becbbd;background:#f5f8f0;color:#335244;border-radius:.42rem;cursor:pointer;padding:.30rem .65rem;font-size:.78rem;min-height:30px;white-space:nowrap}
 .sound-toggle[aria-pressed="true"]{background:#ecece7;color:#59665f}
+
+#board .board-roll-reduced .board-rolled-die,#board .board-roll-reduced .board-roll-gain,#board .roll-producing-static .terrain-art{animation:none!important}

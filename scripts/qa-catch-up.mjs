@@ -77,6 +77,9 @@ try{
   await active.getByRole('button',{name:'Roll dice',exact:true}).click();
   assert.equal(await active.locator('.supplement-alert').count(),0,'supplement must wait for dice');
   await active.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.landed===true,null,{timeout:8000});
+  assert.equal(await active.locator('.supplement-alert').count(),0,'supplement must wait for production animation');
+  if(mode==='3d')await active.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.gainLabels.length>0,null,{timeout:8000});
+  else await active.waitForFunction(()=>document.querySelectorAll('.board-roll-gain').length>0,null,{timeout:8000});
   const effect=await active.evaluate(()=>window.__hex3D.inspect().rollEffect),expected=await active.evaluate(()=>window.__supplementFixture.result());
   assert.equal(await active.locator('.supplement-alert').count(),0,'supplement must wait for production animation');
   const fixtureExpected=await active.evaluate(()=>window.__supplementExpected);

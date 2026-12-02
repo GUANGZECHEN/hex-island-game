@@ -1,6 +1,7 @@
 import { ThreeBoardRenderer, type BoardCameraView } from './renderer.ts';
 import { staticBoardKey, svgBoardKey, type BoardSceneView } from './model.ts';
 import { BoardRollOverlay } from './roll-overlay.ts';
+import { DICE_GAIN_END_MS, DICE_REDUCED_END_MS } from './roll-scene.ts';
 import type { RollPresentation } from './roll-presentation.ts';
 import { TargetFeedback, TAP_MAX_DISTANCE, isPlacement, type PlacementKind } from '../target-feedback.ts';
 import '../../../three-board.css';
@@ -10,7 +11,7 @@ import '../../../target-feedback.css';
 export class BoardRendererController {
   private instance: ThreeBoardRenderer | null = null;
   private rollOverlay: BoardRollOverlay | null = null;
-  private activeRoll: {event:RollPresentation; complete:()=>void} | null = null;
+  private activeRoll: {event:RollPresentation; complete:()=>void; started:number; reduced:boolean} | null = null;
   private rememberedCamera: BoardCameraView | null;
   private fallback = false;
   private explicit2D = new URLSearchParams(location.search).get('renderer') === '2d';
@@ -33,6 +34,11 @@ export class BoardRendererController {
     touch.addEventListener('change', () => this.instance?.setTouchAdjustment(touch.checked), { signal: this.abort.signal });
     this.bindSvgTargets();
     window.addEventListener('pagehide', () => this.dispose(), { once: true, signal: this.abort.signal });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden || !this.activeRoll) return;
+      const complete=this.activeRoll.complete;
+      this.clearRoll();complete();
+    }, { signal: this.abort.signal });
     if (new URLSearchParams(location.search).has('qa3d')) {
       (window as unknown as Record<string, unknown>).__hex3D = {
         renderedFrames: () => this.instance?.renderedFrames ?? 0,
@@ -171,18 +177,19 @@ export class BoardRendererController {
   /** Gameplay state is already committed before this local display event arrives. */
   playRoll(event: RollPresentation, onComplete:()=>void):void {
     this.clearRoll();
-    this.activeRoll={event,complete:onComplete};
+    this.activeRoll={event,complete:onComplete,started:performance.now(),reduced:window.matchMedia('(prefers-reduced-motion: reduce)').matches};
     this.resumeRoll();
   }
   private resumeRoll():void {
     const active=this.activeRoll;
     if(!active||this.rollOverlay)return;
-    const complete=()=>{if(this.activeRoll!==active)return;this.activeRoll=null;active.complete();};
-    if(this.instance)this.instance.playRoll(active.event,complete);
-    else if(this.last)this.rollOverlay=new BoardRollOverlay(this.host,active.event,this.last,complete);
+    const complete=()=>{if(this.activeRoll!==active)return;this.activeRoll=null;this.rollOverlay=null;active.complete();};
+    if(document.hidden || performance.now()-active.started >= (active.reduced?DICE_REDUCED_END_MS:DICE_GAIN_END_MS)){complete();return;}
+    if(this.instance)this.instance.playRoll(active.event,complete,active.started,active.reduced);
+    else if(this.last)this.rollOverlay=new BoardRollOverlay(this.host,active.event,this.last,complete,active.started,active.reduced);
   }
   clearRoll():void {this.activeRoll=null;this.rollOverlay?.dispose();this.rollOverlay=null;this.instance?.stopRoll();}
   resetCamera(): void { this.instance?.resetView(); }
   cameraView(): BoardCameraView | null { return this.instance?.captureView() ?? this.rememberedCamera; }
-  dispose(): void { this.svgPiece = undefined; this.rememberedCamera = this.cameraView(); this.rollOverlay?.dispose();this.rollOverlay=null;this.instance?.dispose(); this.instance = null; this.abort.abort(); }
+  dispose(): void { this.svgPiece = undefined; this.activeRoll=null; this.rememberedCamera = this.cameraView(); this.rollOverlay?.dispose();this.rollOverlay=null;this.instance?.dispose(); this.instance = null; this.abort.abort(); }
 }

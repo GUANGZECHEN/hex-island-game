@@ -4,7 +4,7 @@ import { resourceIcon } from '../../ui/icons.ts';
 import type { Resource } from '../../rules/state.ts';
 import type { RollPresentation } from './roll-presentation.ts';
 import type { BoardSceneView } from './model.ts';
-import { DICE_LANDING_MS, DICE_END_MS, DICE_GAIN_END_MS, DICE_REDUCED_END_MS } from './roll-scene.ts';
+import { DICE_LANDING_MS, DICE_END_MS, DICE_GAIN_END_MS, DICE_REDUCED_DICE_END_MS, DICE_REDUCED_END_MS } from './roll-scene.ts';
 
 /** 2D/WebGL-fallback rendering uses the very same public dice and production event. */
 export class BoardRollOverlay {
@@ -14,10 +14,14 @@ export class BoardRollOverlay {
   private landed=false;
   private ended=false;
   private host:HTMLElement;
+  private started:number;
+  private reduced:boolean;
+  private diceEnd:number;
   private event:RollPresentation;
   private view:BoardSceneView;
 
-  constructor(host:HTMLElement,event:RollPresentation,view:BoardSceneView,onComplete:()=>void){
+  constructor(host:HTMLElement,event:RollPresentation,view:BoardSceneView,onComplete:()=>void,started=performance.now(),reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    this.started=started;this.reduced=reduced;this.diceEnd=reduced?DICE_REDUCED_DICE_END_MS:DICE_END_MS;
     this.host=host;this.event=event;this.view=view;
     const root=document.createElement('div');root.className='board-roll-overlay';
     root.setAttribute('role','status');root.setAttribute('aria-live','polite');
@@ -37,12 +41,14 @@ export class BoardRollOverlay {
       dice.append(die);
     }
     root.append(dice);host.append(root);
-    // Dice end quickly, while production badges remain long enough to read.
-    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(reduced){root.classList.add('board-roll-reduced');this.land();}
-    else this.timers.push(window.setTimeout(()=>this.land(),DICE_LANDING_MS));
-    if(!reduced)this.timers.push(window.setTimeout(()=>dice.remove(),DICE_END_MS));
-    this.timers.push(window.setTimeout(()=>{this.dispose();onComplete();},reduced?DICE_REDUCED_END_MS:DICE_GAIN_END_MS));
+    const elapsed=Math.max(0,performance.now()-started);
+    for(const die of Array.from(dice.children) as HTMLElement[])die.style.animationDelay=`-${elapsed}ms`;
+    if(reduced)root.classList.add('board-roll-reduced');
+    const beginPayout=()=>{dice.remove();this.land();};
+    if(elapsed>=this.diceEnd)beginPayout();
+    else this.timers.push(window.setTimeout(beginPayout,this.diceEnd-elapsed));
+    const end=reduced?DICE_REDUCED_END_MS:DICE_GAIN_END_MS;
+    this.timers.push(window.setTimeout(()=>{this.dispose();onComplete();},Math.max(0,end-elapsed)));
   }
   update(view:BoardSceneView):void {
     if(this.ended)return;
@@ -52,7 +58,10 @@ export class BoardRollOverlay {
   }
   private highlightProduction():void {
     for(const tile of Array.from(this.host.querySelectorAll<SVGGElement>('[data-hex-id]'))){
-      if(this.event.hexIds.includes(tile.dataset.hexId!))tile.classList.add('roll-producing-hex');
+      if(this.event.hexIds.includes(tile.dataset.hexId!)){
+        tile.classList.add('roll-producing-hex');
+        tile.classList.toggle('roll-producing-static',this.reduced);
+      }
     }
   }
   private land():void {
@@ -66,6 +75,7 @@ export class BoardRollOverlay {
       const tag=document.createElement('div');tag.className='board-roll-gain';
       tag.dataset.rollBuilding=vertexId;
       tag.style.setProperty('--roll-player-color',player?.color??'#4b6e66');
+      tag.style.animationDelay=`-${Math.max(0,performance.now()-this.started-this.diceEnd)}ms`;
       tag.setAttribute('aria-label',`${player?.name??gains[0].playerId} receives ${gains.map(g=>`${g.count} ${g.resource}`).join(', ')}`);
       for(const gain of gains){
         const item=document.createElement('span');item.className='board-roll-gain-resource';
@@ -92,11 +102,11 @@ export class BoardRollOverlay {
       tag.style.top=`${Math.max(tag.offsetHeight+8,Math.min(rect.height-2,screen.y-rect.top-18))}px`;
     }
   }
-  inspect(){return {dice:this.event.dice,landed:this.landed,gainLabels:this.gains.length,hexIds:this.event.hexIds};}
+  inspect(){const elapsed=Math.max(0,performance.now()-this.started);return {dice:this.event.dice,landed:this.reduced||elapsed>=DICE_LANDING_MS,phase:this.landed?'gains':'dice',trayVisible:!this.landed,elapsed,gainLabels:this.gains.length,hexIds:this.event.hexIds};}
   dispose():void {
     if(this.ended)return;this.ended=true;
     this.timers.forEach(timer=>window.clearTimeout(timer));this.timers=[];
     this.root.remove();this.gains=[];
-    for(const tile of Array.from(this.host.querySelectorAll('.roll-producing-hex')))tile.classList.remove('roll-producing-hex');
+    for(const tile of Array.from(this.host.querySelectorAll('.roll-producing-hex')))tile.classList.remove('roll-producing-hex','roll-producing-static');
   }
 }

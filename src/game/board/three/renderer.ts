@@ -11,7 +11,7 @@ import { ArtAssets, makeBoatPort, makeBuilding, makePirateBoat, makeTerrain, POR
 import { portBoatPlan, staticBoardKey, worldGeometry, type BoardSceneView } from './model.ts';
 import { ART_REVISION, refineTerrain, makeOcean, inspectTerrainArt, disposeArtInstances } from './refinement.ts';
 import { AMBIENT_FRAME_MS, OceanMotion, boatPose, decorationReaction, type DecorationKind } from './motion.ts';
-import { BoardDiceScene, DICE_LANDING_MS, DICE_REDUCED_END_MS } from './roll-scene.ts';
+import { BoardDiceScene, DICE_END_MS, DICE_GAIN_END_MS, DICE_REDUCED_DICE_END_MS, DICE_REDUCED_END_MS } from './roll-scene.ts';
 import type { RollPresentation } from './roll-presentation.ts';
 
 /** Local rendering preference; never sent to the host or put into game snapshots. */
@@ -72,6 +72,7 @@ export class ThreeBoardRenderer {
   private lastReactionKind: DecorationKind | null = null;
   private rollScene: BoardDiceScene | null = null;
   private rollStarted = 0;
+  private rollReduced = false;
   private rollComplete: (()=>void) | null = null;
   private rollTimeout: number | null = null;
   private lastDice: readonly [number,number] | null = null;
@@ -413,7 +414,7 @@ export class ThreeBoardRenderer {
     this.scheduleMotion();
   }
   /** Accepts only the public, already-resolved outcome. Never rolls RNG. */
-  playRoll(event: RollPresentation, onComplete:()=>void): void {
+  playRoll(event: RollPresentation, onComplete:()=>void, started=performance.now(), reduced=this.reducedMotion.matches): void {
     if (this.disposed) return;
     this.cancelRoll();
     this.rollComplete=onComplete;
@@ -427,17 +428,30 @@ export class ThreeBoardRenderer {
       id=>this.view.players.find(p=>p.id===id)?.color??'#537668',gainHeight);
     this.rollScene.setViewDirection(this.camera.position.clone().sub(this.controls.target));
     this.scene.add(this.rollScene.root);
-    this.rollStarted=performance.now();
-    if (this.reducedMotion.matches || document.hidden || !this.withinViewport) {
-      const landed=this.rollScene.advance(DICE_LANDING_MS,true);
-      if(landed)this.productionHexes=[...event.hexIds];
-      this.rollTimeout=window.setTimeout(()=>this.finishRoll(),DICE_REDUCED_END_MS);
-      this.invalidate();
-    } else {
+    this.rollStarted=started;
+    this.rollReduced=reduced;
+    if(document.hidden || performance.now()-started >= (reduced?DICE_REDUCED_END_MS:DICE_GAIN_END_MS)){this.finishRoll();return;}
+    if (reduced || !this.motionEnabled()) this.scheduleStaticRoll();
+    else {
+      const startedPayout=this.rollScene.advance(Math.max(0,performance.now()-started),false);
+      if(startedPayout)this.producePulse(event.hexIds);
+      if(this.rollScene.complete){this.finishRoll();return;}
       this.scheduleMotion();
-      this.invalidate();
     }
+    this.invalidate();
   }
+  private scheduleStaticRoll():void {
+    const roll=this.rollScene;if(!roll||this.rollTimeout!==null)return;
+    const elapsed=Math.max(0,performance.now()-this.rollStarted);
+    const diceEnd=this.rollReduced?DICE_REDUCED_DICE_END_MS:DICE_END_MS;
+    const end=this.rollReduced?DICE_REDUCED_END_MS:DICE_GAIN_END_MS;
+    if(elapsed>=end){this.finishRoll();this.scheduleMotion();return;}
+    const startedPayout=roll.advance(elapsed,this.rollReduced,true);
+    if(startedPayout)this.productionHexes=[...roll.event.hexIds];
+    this.invalidate();
+    this.rollTimeout=window.setTimeout(()=>{this.rollTimeout=null;this.scheduleStaticRoll();},Math.max(1,(elapsed<diceEnd?diceEnd:end)-elapsed));
+  }
+
   private producePulse(hexIds:readonly string[]):void {
     this.productionHexes=[...hexIds];
     for(const hexId of hexIds){
@@ -473,13 +487,11 @@ export class ThreeBoardRenderer {
     if (!this.motionEnabled()) {
       if (this.motionFrame !== null) cancelAnimationFrame(this.motionFrame);
       this.motionFrame = null;
-      // Finish a roll that becomes hidden or reduced-motion while in flight.
-      // Its completion remains tied to the reduced presentation's lifetime.
-      if(this.rollScene && this.rollTimeout===null){
-        const landed=this.rollScene.advance(DICE_LANDING_MS,true);
-        if(landed)this.productionHexes=[...this.rollScene.event.hexIds];
-        this.rollTimeout=window.setTimeout(()=>this.finishRoll(),DICE_REDUCED_END_MS);
-        this.invalidate();
+      // Hidden tabs cancel the presentation; a later snapshot must not replay it.
+      // Reduced-motion and offscreen views keep the same phase boundaries.
+      if(this.rollScene){
+        if(document.hidden)this.finishRoll();
+        else this.scheduleStaticRoll();
       }
       // Full-page screenshots, tab switches and scrolling can move the board
       // offscreen during a reaction. Never leave pieces frozen mid-hop; restore
@@ -490,6 +502,7 @@ export class ThreeBoardRenderer {
       }
       return;
     }
+    if(this.rollTimeout!==null){window.clearTimeout(this.rollTimeout);this.rollTimeout=null;}
     if (this.motionFrame === null) this.motionFrame = requestAnimationFrame(this.motionTick);
   };
   private motionTick = (now: number): void => {
@@ -500,9 +513,12 @@ export class ThreeBoardRenderer {
       // Only the dice adjust their display orientation to reveal three faces;
       // the board camera and all gameplay geometry remain untouched.
       roll.setViewDirection(this.camera.position.clone().sub(this.controls.target));
-      const landed=roll.advance(now-this.rollStarted);
-      if(landed)this.producePulse(roll.event.hexIds);
+      if(now-this.rollStarted >= (this.rollReduced?DICE_REDUCED_END_MS:DICE_GAIN_END_MS)){this.finishRoll();this.invalidate();}
+      else {
+      const startedPayout=roll.advance(now-this.rollStarted,this.rollReduced);
+      if(startedPayout)this.producePulse(roll.event.hexIds);
       if(roll.complete)this.finishRoll();
+      }
       this.invalidate(); // Smooth dice rotation; ambient waves stay capped at 20 FPS.
     }
     if (now - this.motionLastTick >= AMBIENT_FRAME_MS) {
