@@ -79,6 +79,9 @@ document.addEventListener('click',event=>{
 `;
 let browser,server,active;
 const pageErrors=[];
+const bounded=(promise,ms,label)=>{let timer;return Promise.race([
+ promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timed out after '+ms+'ms')),ms);})
+]).finally(()=>clearTimeout(timer));};
 try{
  const ui=await readFile(join(root,'src/game-ui.ts'),'utf8');
  const index=await readFile(join(root,'index.html'),'utf8');
@@ -98,6 +101,10 @@ try{
  // Screenshots use fresh deterministic rolls. Their capture time cannot consume
  // the payout or late-phase windows of the assertions on the main roll.
  const capturePhase=async(page,{path,phase,variant='normal'})=>{
+  const is2d=new URL(page.url()).searchParams.get('renderer')==='2d';
+  let session;
+  try{
+  if(is2d)session=await bounded(page.context().newCDPSession(page),3000,'2D CDP session');
   await page.evaluate(variant=>window.__diceFixture.load(variant),variant);
   // The action button is below the board on phones. Position the board first;
   // a normal Playwright click would scroll it away before the screenshot.
@@ -114,7 +121,11 @@ try{
    const badges=[...document.querySelectorAll('.board-roll-gain')];
    return badges.length===2&&badges.every(node=>Number(getComputedStyle(node).opacity)>.5);
   },phase,{timeout:8000});
-  await page.screenshot({path});
+  if(is2d){
+   const shot=await bounded(session.send('Page.captureScreenshot',{format:'png',fromSurface:false,captureBeyondViewport:false}),8000,'2D screenshot');
+   await writeFile(path,Buffer.from(shot.data,'base64'));
+  }else await page.screenshot({path});
+  }finally{if(session)void session.detach().catch(()=>{});}
  };
  active=await browser.newPage({viewport:{width:1600,height:900}});active.on('pageerror',e=>pageErrors.push(String(e)));
  await active.goto(url,{waitUntil:'networkidle'});
