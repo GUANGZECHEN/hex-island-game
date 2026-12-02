@@ -13,6 +13,27 @@ const evidence=process.env.DICE_EVIDENCE||'dice-evidence';
 await mkdir(evidence,{recursive:true});
 const fixture=`
 import {drawIndex as fixtureDraw} from './game/rules/state.ts';
+// Start sampling in the click capture phase, before the application handles the roll.
+// Keep only one bounded trace and record actual renderer state, including after disposal.
+let diceTraceTimer:number|undefined;
+document.addEventListener('click',event=>{
+ const target=event.target as Element|null;
+ if(!target?.closest('#actions [data-action="dice"]'))return;
+ if(diceTraceTimer!==undefined)clearInterval(diceTraceTimer);
+ const trace:any={started:performance.now(),samples:[],maxGapMs:0,sawRoll:false};
+ (window as any).__diceTrace=trace;
+ let previous=trace.started;
+ diceTraceTimer=window.setInterval(()=>{
+  const now=performance.now(),view=(window as any).__hex3D?.inspect(),effect=view?.rollEffect??null;
+  trace.maxGapMs=Math.max(trace.maxGapMs,now-previous);previous=now;
+  if(effect)trace.sawRoll=true;
+  if(trace.samples.length<250)trace.samples.push({at:now-trace.started,hidden:document.hidden,effect,
+   phase:effect?.phase??null,elapsed:effect?.elapsed??null,landed:effect?.landed??null,
+   trayVisible:effect?.trayVisible??null,labels:effect?.gainLabels??null,
+   productionHexes:view?.productionHexes??[],domGains:[...document.querySelectorAll('.board-roll-gain')].map(node=>({text:node.textContent,opacity:Number(getComputedStyle(node).opacity)}))});
+  if((trace.sawRoll&&!effect)||now-trace.started>6500){clearInterval(diceTraceTimer);diceTraceTimer=undefined;}
+ },20);
+},{capture:true});
 (window as any).__diceFixture={
  load(variant:'normal'|'blocked'|'seven'|'multiple'='normal'){
   clearBotTimer();boardRenderer?.clearRoll();remote=null;projection=null;networkRevision=0;localBotIds=new Set();
@@ -74,6 +95,17 @@ try{
   for(const k of ['position','target','quaternion'])assert.ok(before[k].every((v,i)=>Math.abs(v-after[k][i])<1e-6),'Camera changed: '+k);
   assert.equal(before.zoom,after.zoom);assert.equal(before.instanceId,after.instanceId);assert.equal(before.mapBuilds,after.mapBuilds);
  };
+ // Screenshots use fresh deterministic rolls. Their capture time cannot consume
+ // the payout or late-phase windows of the assertions on the main roll.
+ const capturePhase=async(page,{path,phase,variant='normal'})=>{
+  await page.evaluate(variant=>window.__diceFixture.load(variant),variant);
+  await page.getByRole('button',{name:'Roll dice',exact:true}).click();
+  await page.waitForFunction(phase=>{
+   const e=window.__hex3D.inspect().rollEffect;
+   return phase==='dice'?e?.phase==='dice'&&e.landed:e?.phase==='gains'&&e.elapsed>=2200;
+  },phase,{timeout:8000});
+  await page.screenshot({path});
+ };
  active=await browser.newPage({viewport:{width:1600,height:900}});active.on('pageerror',e=>pageErrors.push(String(e)));
  await active.goto(url,{waitUntil:'networkidle'});
  await active.evaluate(()=>window.__diceFixture.load());
@@ -98,9 +130,9 @@ try{
  sameCamera(before,await camera(active));
  const redrawn=await active.evaluate(()=>window.__hex3D.inspect());
  assert.equal(redrawn.rollEffect.phase,'dice');assert.equal(redrawn.rollEffect.trayVisible,true);
- await active.screenshot({path:`${evidence}/3d-dice-tray-settled.png`});
- await active.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.phase==='gains',null,{timeout:8000});
- const payout=await active.evaluate(()=>window.__hex3D.inspect());
+ const payoutSample=await (await active.waitForFunction(()=>window.__diceTrace?.samples.find(sample=>sample.phase==='gains')??null,null,{timeout:8000})).jsonValue();
+ assert.ok(payoutSample.elapsed>=1800,'payout must follow the full dice phase');
+ const payout={rollEffect:payoutSample.effect,productionHexes:payoutSample.productionHexes};
  assert.equal(payout.rollEffect.trayVisible,false);assert.ok(payout.rollEffect.shown.every(x=>!x));
  assert.ok(payout.productionHexes.includes(expected.hexId));
  assert.equal(payout.rollEffect.gainLabels.length,2);
@@ -112,10 +144,10 @@ try{
  assert.notEqual(city.color,settlement.color);
  assert.equal(await active.locator('.activity-alert.activity-dice').count(),0);
  sameCamera(before,await camera(active));
- await active.waitForFunction(()=>{const e=window.__hex3D.inspect().rollEffect;return e?.phase==='gains'&&e.elapsed>=2200;},null,{timeout:8000});
- await active.screenshot({path:`${evidence}/3d-city-payout-after-tray.png`});
- const latePayout=await (await active.waitForFunction(()=>{const e=window.__hex3D.inspect().rollEffect;return e?.phase==='gains'&&e.elapsed>=3300?e:null;},null,{timeout:8000})).jsonValue();
+ const latePayout=await (await active.waitForFunction(()=>window.__diceTrace?.samples.find(sample=>sample.phase==='gains'&&sample.elapsed>=3300)?.effect??null,null,{timeout:8000})).jsonValue();
  assert.equal(latePayout.trayVisible,false);assert.equal(latePayout.gainLabels.length,2);
+ await capturePhase(active,{path:`${evidence}/3d-dice-tray-settled.png`,phase:'dice'});
+ await capturePhase(active,{path:`${evidence}/3d-city-payout-after-tray.png`,phase:'gains'});
  console.log('PASS 3D two real dice finish with authoritative faces, live props react, and +2/+1 float over color-matched buildings');
 
  await active.evaluate(()=>window.__diceFixture.load('multiple'));
@@ -128,7 +160,6 @@ try{
  assert.ok(multi.rollEffect.visibleFaces.every((faces,index)=>
    faces.length===3&&faces.includes(multi.rollEffect.top[index])),'even when the user selects Top view, dice must still show upper plus two side faces');
  sameCamera(cameraBeforeTopRoll,await camera(active));
- await active.screenshot({path:`${evidence}/3d-dice-isometric-from-top-view.png`});
  await active.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.phase==='gains',null,{timeout:8000});
  const multiPayout=await active.evaluate(()=>window.__hex3D.inspect());
  const cityMulti=multiPayout.rollEffect.gainLabels.find(x=>x.vertexId===multiExpected.city);
@@ -137,6 +168,7 @@ try{
  assert.deepEqual(cityMulti.gains.map(x=>[x.resource,x.count]).sort(),
   [[multiExpected.resource,2],[multiExpected.secondResource,2]].sort());
  assert.equal(cityMulti.gains.reduce((sum,x)=>sum+x.count,0),4);
+ await capturePhase(active,{path:`${evidence}/3d-dice-isometric-from-top-view.png`,phase:'dice',variant:'multiple'});
  console.log('PASS neighboring equal dice tokens award distinct per-resource icons +2/+2 to the same city');
 
  await active.evaluate(()=>window.__diceFixture.load('blocked'));
@@ -172,14 +204,13 @@ try{
  const [,,top,bottom]=mobile.frustum,cssPxPerUnit=mobile.canvasSize[1]*mobile.zoom/(top-bottom);
  assert.ok(mobile.canvasSize[0]<600);
  assert.equal(mobile.rollEffect.trayVisible,true);assert.equal(mobile.rollEffect.gainLabels.length,0);assert.deepEqual(mobile.productionHexes,[]);
- await phone.screenshot({path:`${evidence}/3d-mobile-tray.png`});
  await phone.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.phase==='gains',null,{timeout:8000});
  const mobilePayout=await phone.evaluate(()=>window.__hex3D.inspect());
  assert.equal(mobilePayout.rollEffect.trayVisible,false);
  assert.ok(mobilePayout.rollEffect.gainLabels.every(badge=>badge.heightWorld*cssPxPerUnit>=33.9),'phone payout badges have space for a legible quantity');
  assert.equal(mobilePayout.rollEffect.gainLabels.length,2);
- await phone.waitForFunction(()=>{const e=window.__hex3D.inspect().rollEffect;return e?.phase==='gains'&&e.elapsed>=2200;},null,{timeout:8000});
- await phone.screenshot({path:`${evidence}/3d-mobile-payout.png`});
+ await capturePhase(phone,{path:`${evidence}/3d-mobile-tray.png`,phase:'dice'});
+ await capturePhase(phone,{path:`${evidence}/3d-mobile-payout.png`,phase:'gains'});
  await phone.close();
  for(const [label,viewport] of [['desktop',{width:1600,height:900}],['mobile',{width:390,height:844}]]){
   const fallback=await browser.newPage({viewport,hasTouch:label==='mobile',isMobile:label==='mobile'});active=fallback;
@@ -203,7 +234,6 @@ try{
   roll=await fallback.evaluate(()=>window.__hex3D.inspect().rollEffect);
   assert.equal(roll.phase,'dice');assert.equal(roll.trayVisible,true);
   assert.equal(await fallback.locator('.board-roll-gain, .roll-producing-hex').count(),0);
-  await fallback.screenshot({path:`${evidence}/2d-${label}-tray.png`});
   await fallback.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.phase==='gains',null,{timeout:8000});
   roll=await fallback.evaluate(()=>window.__hex3D.inspect().rollEffect);
   assert.equal(roll.trayVisible,false);
@@ -217,13 +247,13 @@ try{
     inside:badges.every(badge=>{const r=badge.getBoundingClientRect();return r.left>=root.left-1&&r.right<=root.right+1&&r.top>=root.top-1&&r.bottom<=root.bottom+1;})};
   });
   assert.equal(restored.badges,2);assert.ok(restored.tiles>=1);assert.ok(restored.inside,'SVG gains remain on the board after a redraw');
-  await fallback.waitForFunction(()=>{const e=window.__hex3D.inspect().rollEffect;return e?.phase==='gains'&&e.elapsed>=2200;},null,{timeout:8000});
-  await fallback.screenshot({path:`${evidence}/2d-${label}-payout.png`});
   if(label==='desktop'){
-   const late=await (await fallback.waitForFunction(()=>{const e=window.__hex3D.inspect().rollEffect;const badges=[...document.querySelectorAll('.board-roll-gain')];return e?.phase==='gains'&&e.elapsed>=3000?{elapsed:e.elapsed,opacities:badges.map(node=>Number(getComputedStyle(node).opacity))}:null;},null,{timeout:8000})).jsonValue();
-   assert.equal(late.opacities.length,2);
-   assert.ok(late.opacities.every(opacity=>opacity>.25),'payout is still visible late in its 1.8-second presentation');
+   const late=await (await fallback.waitForFunction(()=>window.__diceTrace?.samples.find(sample=>sample.phase==='gains'&&sample.elapsed>=3000)??null,null,{timeout:8000})).jsonValue();
+   assert.equal(late.domGains.length,2);
+   assert.ok(late.domGains.every(gain=>gain.opacity>.25),'payout is still visible late in its 1.8-second presentation');
   }
+  await capturePhase(fallback,{path:`${evidence}/2d-${label}-tray.png`,phase:'dice'});
+  await capturePhase(fallback,{path:`${evidence}/2d-${label}-payout.png`,phase:'gains'});
   await fallback.close();
  }
  // Exercise the real renderer lifecycle without changing the roll event.
@@ -294,6 +324,11 @@ try{
 }catch(error){
  console.error(error?.stack||error);
  process.exitCode=1;
+ try{
+  const diagnostics=await active?.evaluate(()=>({hidden:document.hidden,view:window.__hex3D?.inspect(),trace:window.__diceTrace??null}));
+  await writeFile(`${evidence}/dice-diagnostics.json`,JSON.stringify(diagnostics,null,2));
+  console.error('Dice diagnostics:',JSON.stringify({hidden:diagnostics?.hidden,view:diagnostics?.view,trace:diagnostics?.trace?{sawRoll:diagnostics.trace.sawRoll,maxGapMs:diagnostics.trace.maxGapMs,samples:diagnostics.trace.samples.length,last:diagnostics.trace.samples.at(-1)}:null}));
+ }catch(diagnosticError){console.error('Dice diagnostics unavailable:',String(diagnosticError));}
  try{await active?.screenshot({path:`${evidence}/failure.png`});}catch{}
 }finally{
  await browser?.close();server?.kill('SIGTERM');
