@@ -17,10 +17,34 @@ import {ThreeBoardRenderer as fixtureRenderer} from './game/board/three/renderer
 // Record the actual scene immediately before the renderer disposes it. The
 // original method still controls completion and is called with its receiver.
 const diceRendererPrototype=fixtureRenderer.prototype as any;
+// Only the isolated preference pages instrument RAF provenance. The underlying
+// scheduler, IDs, timestamps and cancellation remain untouched.
+if(new URLSearchParams(location.search).has('motionqa')){
+ const nativeRaf=window.requestAnimationFrame.bind(window);
+ window.requestAnimationFrame=(callback:FrameRequestCallback)=>nativeRaf(timestamp=>{
+  const instance=(boardRenderer as any)?.instance;
+  const isMotion=!!instance&&callback===instance.motionTick;
+  if(isMotion)(window as any).__diceInsideMotionRaf=true;
+  try{callback.call(window,timestamp);}finally{if(isMotion)(window as any).__diceInsideMotionRaf=false;}
+ });
+}
+const originalStaticRoll=diceRendererPrototype.scheduleStaticRoll;
+diceRendererPrototype.scheduleStaticRoll=function(...args:any[]){
+ const result=originalStaticRoll.apply(this,args),trace=(window as any).__diceMotionChange;
+ if(trace){
+  const controller=boardRenderer as any;
+  trace.applies.push({at:performance.now(),started:controller?.activeRoll?.started??null,
+   insideMotionRaf:!!(window as any).__diceInsideMotionRaf,matches:this.reducedMotion.matches,
+   inspect:(window as any).__hex3D.inspect(),authoritativeDice:state?.dice?[...state.dice]:null});
+ }
+ return result;
+};
 const originalFinishRoll=diceRendererPrototype.finishRoll;
 diceRendererPrototype.finishRoll=function(...args:any[]){
  const trace=(window as any).__diceTrace;
  if(trace&&this.rollScene)trace.beforeDispose={elapsed:performance.now()-this.rollStarted,effect:this.rollScene.inspect()};
+ const motion=(window as any).__diceMotionChange;
+ if(motion&&this.rollScene)motion.finishes.push({at:performance.now(),started:this.rollStarted});
  return originalFinishRoll.apply(this,args);
 };
 // Start sampling in the click capture phase, before the application handles the roll.
@@ -90,7 +114,10 @@ document.addEventListener('click',event=>{
   if(!instance||!media)throw new Error('A 3D renderer and its motion media query are required.');
   const snapshot=()=>({at:performance.now(),matches:media.matches,started:controller.activeRoll?.started??null,
    authoritativeDice:state?.dice?[...state.dice]:null,inspect:(window as any).__hex3D.inspect()});
-  const trace:any={armed:snapshot(),event:null,error:null};
+  const trace:any={armed:{...snapshot(),hidden:document.hidden,pendingFrame:instance.motionFrame,staticTimer:instance.rollTimeout},event:null,error:null,applies:[],finishes:[],completionCalls:0};
+  const complete=instance.rollComplete;
+  if(typeof complete!=='function')throw new Error('An active completion callback is required.');
+  instance.rollComplete=function(this:any,...args:any[]){trace.completionCalls++;return complete.apply(this,args);};
   (window as any).__diceMotionChange=trace;
   // The renderer registered its listener when it was created. Listen on that
   // exact MediaQueryList, so this captures the immediately subsequent state.
@@ -99,6 +126,11 @@ document.addEventListener('click',event=>{
    catch(error){trace.error=String(error);}
   },{once:true});
   return trace.armed;
+ },
+ removeMotionListener(){
+  const instance=(boardRenderer as any)?.instance;
+  if(!instance)throw new Error('A 3D renderer is required.');
+  instance.reducedMotion.removeEventListener('change',instance.onMotionPreferenceChange);
  },
  gameSnapshot(){return structuredClone({dice:state?.dice,hands:state?.players.map(player=>player.hand),bank:state?.bank,randomState:state?.randomState,lastRollPayout:state?.lastRollPayout,log});},
  redraw(){render();},
@@ -456,51 +488,84 @@ try{
  assert.equal(afterExpiry.visible,0,'expired presentation must not return');
  assert.deepEqual(afterExpiry.game,awarded,'switching or redrawing must not re-award or change game state');
  await expired.close();
- const preference=await browser.newPage({viewport:{width:1600,height:900}});active=preference;
- preference.on('pageerror',e=>pageErrors.push(String(e)));
- await preference.goto(url,{waitUntil:'networkidle'});
- await preference.evaluate(()=>window.__diceFixture.load());
- await preference.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d');
- await preference.getByRole('button',{name:'Roll dice',exact:true}).click();
- const armed=await preference.evaluate(()=>window.__diceFixture.armMotionChange());
- const armedDetail='motion observer armed: '+JSON.stringify(armed);
- assert.equal(armed.matches,false,armedDetail);
- assert.equal(armed.inspect.mode,'3d',armedDetail);
- assert.notEqual(armed.started,null,armedDetail);
- assert.equal(armed.inspect.rollEffect?.phase,'dice',armedDetail);
- assert.equal(armed.inspect.rollEffect?.landed,false,'observer must arm during the actual tumble: '+armedDetail);
- assert.ok(armed.at-armed.started<800,'observer must arm before natural landing: '+armedDetail);
- await preference.emulateMedia({reducedMotion:'reduce'});
- let motionTrace;
- try{
-  await preference.waitForFunction(()=>window.__diceMotionChange?.event||window.__diceMotionChange?.error,null,{timeout:8000});
- }catch(error){
-  const diagnostic=await preference.evaluate(()=>({trace:window.__diceMotionChange,view:window.__hex3D.inspect(),matches:matchMedia('(prefers-reduced-motion: reduce)').matches}));
-  throw new Error('Motion change event was not observed: '+JSON.stringify(diagnostic),{cause:error});
+ // Isolated clock: exercise the real queued RAF and native media emulation,
+ // independent of wall-clock GPU teardown; all earlier visual cases remain real-time.
+ for(const fallback of [false,true]){
+  const preference=await browser.newPage({viewport:{width:1600,height:900}});active=preference;
+  preference.on('pageerror',e=>pageErrors.push(String(e)));
+  const epoch=Date.parse('2024-02-03T08:00:00Z');
+  await preference.clock.install({time:new Date(epoch)});
+  await preference.goto(url+'&motionqa=1',{waitUntil:'networkidle'});
+  const pauseTime=await preference.evaluate(()=>Date.now()+1000);
+  await preference.clock.pauseAt(new Date(pauseTime));
+  await preference.evaluate(()=>window.__diceFixture.load());
+  const expected=await preference.evaluate(()=>window.__diceFixture.expected());
+  const readyDeadline=Date.now()+8000;
+  while(Date.now()<readyDeadline&&!await preference.evaluate(()=>window.__hex3D?.inspect().mode==='3d'&&window.__hex3D.inspect().ambientMotion.enabled))await delay(50);
+  await preference.evaluate(()=>document.querySelector('#actions [data-action="dice"]').click());
+  const awarded=await preference.evaluate(()=>window.__diceFixture.gameSnapshot());
+  await preference.clock.fastForward(300);
+  const armed=await preference.evaluate(()=>window.__diceFixture.armMotionChange());
+  const armedDetail='motion observer armed: '+JSON.stringify(armed);
+  assert.equal(armed.matches,false,armedDetail);assert.equal(armed.hidden,false,armedDetail);
+  assert.equal(armed.inspect.mode,'3d',armedDetail);assert.equal(armed.inspect.ambientMotion.enabled,true,armedDetail);
+  assert.notEqual(armed.started,null,armedDetail);assert.notEqual(armed.pendingFrame,null,armedDetail);
+  assert.equal(armed.staticTimer,null,armedDetail);assert.equal(armed.inspect.rollEffect?.phase,'dice',armedDetail);
+  assert.equal(armed.inspect.rollEffect?.landed,false,armedDetail);
+  assert.ok(armed.at-armed.started<800,'observer must arm before natural landing: '+armedDetail);
+  if(fallback)await preference.evaluate(()=>window.__diceFixture.removeMotionListener());
+  await preference.emulateMedia({reducedMotion:'reduce'});
+  await preference.clock.runFor(32);
+  const motionTrace=await preference.evaluate(()=>window.__diceMotionChange);
+  const detail='motion change fallback='+fallback+': '+JSON.stringify(motionTrace);
+  assert.equal(motionTrace.error,null,detail);
+  assert.ok(motionTrace.applies.length>0,'static path must actually run: '+detail);
+  const applied=motionTrace.applies[0],view=applied.inspect;
+  if(fallback)assert.equal(applied.insideMotionRaf,true,'fallback must originate in the queued motion RAF: '+detail);
+  assert.equal(applied.matches,true,detail);assert.equal(applied.started,armed.started,detail);
+  assert.equal(view.mode,'3d',detail);assert.equal(view.instanceId,armed.inspect.instanceId,detail);
+  assert.deepEqual(view.rollEffect?.dice,armed.inspect.rollEffect.dice,detail);
+  assert.deepEqual(view.rollEffect?.dice,armed.authoritativeDice,detail);
+  assert.deepEqual(view.rollEffect?.dice,applied.authoritativeDice,detail);
+  assert.equal(view.rollEffect?.phase,'dice',detail);assert.equal(view.rollEffect.trayVisible,true,detail);
+  assert.equal(view.rollEffect.gainLabels.length,0,detail);assert.deepEqual(view.productionHexes,[],detail);
+  assert.equal(view.rollEffect.landed,true,detail);assert.deepEqual(view.rollEffect.top,view.rollEffect.dice,detail);
+  // Original started time and the full 1800/3600ms boundaries are preserved.
+  const advanceTo=async target=>{
+   const age=await preference.evaluate(()=>performance.now()-window.__diceFixture.rollStarted());
+   assert.ok(age<=target,'clock already passed target '+target+': '+age);
+   if(target>age)await preference.clock.runFor(target-age);
+   return preference.evaluate(()=>({age:performance.now()-window.__diceFixture.rollStarted(),view:window.__hex3D.inspect(),trace:window.__diceMotionChange}));
+  };
+  const beforePayout=await advanceTo(1799);
+  assert.equal(beforePayout.view.rollEffect.phase,'dice');assert.equal(beforePayout.view.rollEffect.trayVisible,true);
+  assert.equal(beforePayout.view.rollEffect.gainLabels.length,0);assert.deepEqual(beforePayout.view.productionHexes,[]);
+  const payout=await advanceTo(1800);
+  assert.equal(payout.view.rollEffect.phase,'gains');assert.equal(payout.view.rollEffect.trayVisible,false);
+  assert.equal(payout.view.rollEffect.gainLabels.length,2);
+  const city=payout.view.rollEffect.gainLabels.find(label=>label.vertexId===expected.city);
+  const settlement=payout.view.rollEffect.gainLabels.find(label=>label.vertexId===expected.settlement);
+  assert.deepEqual(city?.gains,[{resource:expected.resource,count:2}]);
+  assert.deepEqual(settlement?.gains,[{resource:expected.resource,count:1}]);
+  assert.ok(payout.view.productionHexes.includes(expected.hexId));
+  assert.ok(payout.view.rollEffect.gainOpacities.every(opacity=>opacity===1));
+  const beforeEnd=await advanceTo(3599);
+  assert.equal(beforeEnd.view.rollEffect.phase,'gains');assert.equal(beforeEnd.view.rollEffect.gainLabels.length,2);
+  await preference.clock.runFor(1);
+  const ended=await preference.evaluate(()=>({view:window.__hex3D.inspect(),trace:window.__diceMotionChange,game:window.__diceFixture.gameSnapshot()}));
+  assert.equal(ended.view.rollEffect,null);assert.equal(ended.trace.finishes.length,1);
+  assert.equal(ended.trace.completionCalls,1,'completion callback runs exactly once');
+  assert.deepEqual(ended.game,awarded,'static completion must not award resources again');
+  await preference.evaluate(()=>{window.__diceFixture.redraw();window.__diceFixture.redraw();});
+  await preference.clock.runFor(32);
+  const redrawn=await preference.evaluate(()=>({view:window.__hex3D.inspect(),trace:window.__diceMotionChange,game:window.__diceFixture.gameSnapshot()}));
+  assert.equal(redrawn.view.rollEffect,null);assert.equal(redrawn.trace.finishes.length,1);
+  assert.equal(redrawn.trace.completionCalls,1);assert.deepEqual(redrawn.game,awarded);
+  console.log('PASS motion preference',JSON.stringify({fallback,nativeEventObserved:!!redrawn.trace.event,
+   firstApplyMotionRaf:applied.insideMotionRaf,firstApplyAge:applied.at-armed.started,
+   completionCalls:redrawn.trace.completionCalls}));
+  await preference.close();
  }
- motionTrace=await preference.evaluate(()=>window.__diceMotionChange);
- const detail='motion change: '+JSON.stringify(motionTrace);
- assert.equal(motionTrace.error,null,detail);
- assert.equal(motionTrace.event.eventMatches,true,detail);
- assert.equal(motionTrace.event.matches,true,detail);
- assert.equal(motionTrace.event.started,armed.started,detail);
- assert.ok(motionTrace.event.at-armed.started<800,'motion change must be observed before natural landing: '+detail);
- const duringPreferenceChange=motionTrace.event.inspect;
- assert.equal(duringPreferenceChange.mode,'3d',detail);
- assert.equal(duringPreferenceChange.instanceId,armed.inspect.instanceId,detail);
- assert.deepEqual(duringPreferenceChange.rollEffect?.dice,armed.inspect.rollEffect.dice,detail);
- assert.deepEqual(duringPreferenceChange.rollEffect?.dice,armed.authoritativeDice,detail);
- assert.equal(duringPreferenceChange.rollEffect?.phase,'dice',detail);
- assert.equal(duringPreferenceChange.rollEffect.trayVisible,true,detail);
- assert.equal(duringPreferenceChange.rollEffect.gainLabels.length,0,detail);
- assert.deepEqual(duringPreferenceChange.productionHexes,[],detail);
- assert.equal(duringPreferenceChange.rollEffect.landed,true,detail);
- assert.deepEqual(duringPreferenceChange.rollEffect.top,duringPreferenceChange.rollEffect.dice,'static reduced-motion dice show the authoritative faces: '+detail);
- const preferencePayout=await (await preference.waitForFunction(()=>{const view=window.__hex3D.inspect();return view.rollEffect?.phase==='gains'?view:null;},null,{timeout:8000})).jsonValue();
- assert.ok(preferencePayout.rollEffect.elapsed>=1800,'changing motion preference must not start payout early');
- assert.equal(preferencePayout.rollEffect.trayVisible,false);assert.equal(preferencePayout.rollEffect.gainLabels.length,2);
- assert.ok(preferencePayout.rollEffect.gainOpacities.every(opacity=>opacity>.25),'reduced-motion payout must be visible');
- await preference.close();
  for(const renderer of ['3d','2d']){
   const reduced=await (renderer==='2d'?browser2d:browser).newPage({viewport:{width:1600,height:900},reducedMotion:'reduce'});active=reduced;
   reduced.on('pageerror',e=>pageErrors.push(String(e)));

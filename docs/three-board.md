@@ -103,6 +103,8 @@ The normal sequence is: the dice tumble and settle by **800 ms**; the settled di
 
 With reduced motion, the dice show the already-settled authoritative result with the tray for about **800 ms**, then the dice and tray are removed and static resource reactions/gain badges are shown for **1000 ms**. Reduced motion skips the tumble and moving gain effects but preserves the existing three-impact local sound schedule, subject to the persistent mute toggle and browser audio policy, as well as the same result, payout, camera, privacy, and authority rules. Newly opened or rejoined spectators do not replay an old roll, and temporary dice/tray/effect materials are disposed after presentation completion.
 
+When a queued 3D animation frame observes that motion is no longer enabled, it re-enters the existing suspension path, even if the browser has not delivered the media-query change event. That path settles the authoritative dice and schedules the remaining static phases against the original roll start time; hidden-tab cancellation and existing cleanup still apply.
+
 For browser validation, both the Three.js and SVG render inspections expose the current presentation phase (`dice` or `gains`), `trayVisible`, and elapsed presentation time. These are read-only diagnostics and do not provide game-state setters or alter authoritative payout.
 
 ## Ship button visibility and prerequisites (2026-11-19)

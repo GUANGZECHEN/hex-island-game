@@ -507,7 +507,8 @@ export class ThreeBoardRenderer {
   };
   private motionTick = (now: number): void => {
     this.motionFrame = null;
-    if (!this.motionEnabled()) return;
+    if (this.disposed) return;
+    if (!this.motionEnabled()) { this.scheduleMotion(); return; }
     if (this.rollScene) {
       const roll=this.rollScene;
       // Only the dice adjust their display orientation to reveal three faces;
