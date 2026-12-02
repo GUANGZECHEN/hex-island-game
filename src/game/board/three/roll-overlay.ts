@@ -102,7 +102,7 @@ export class BoardRollOverlay {
       tag.style.top=`${Math.max(tag.offsetHeight+8,Math.min(rect.height-2,screen.y-rect.top-18))}px`;
     }
   }
-  inspect(){const elapsed=Math.max(0,performance.now()-this.started);return {dice:this.event.dice,landed:this.reduced||elapsed>=DICE_LANDING_MS,phase:this.landed?'gains':'dice',trayVisible:!this.landed,elapsed,gainLabels:this.gains.length,hexIds:this.event.hexIds};}
+  inspect(){const elapsed=Math.max(0,performance.now()-this.started);return {dice:this.event.dice,landed:this.reduced||elapsed>=DICE_LANDING_MS,phase:this.landed?'gains':'dice',trayVisible:!this.landed,trayShape:'circle',trayOccludesBoard:true,elapsed,gainLabels:this.gains.length,hexIds:this.event.hexIds};}
   dispose():void {
     if(this.ended)return;this.ended=true;
     this.timers.forEach(timer=>window.clearTimeout(timer));this.timers=[];

@@ -125,6 +125,7 @@ try{
  assert.deepEqual(result.rollEffect.dice,await active.evaluate(()=>window.__diceFixture.getDice()));
  assert.equal(result.rollEffect.top[0]+result.rollEffect.top[1],expected.total);
  assert.equal(result.rollEffect.phase,'dice');assert.equal(result.rollEffect.trayVisible,true);
+ assert.equal(result.rollEffect.trayShape,'circle');assert.equal(result.rollEffect.trayOccludesBoard,true);
  assert.equal(result.rollEffect.gainLabels.length,0);assert.deepEqual(result.productionHexes,[]);
  await active.evaluate(()=>window.__diceFixture.redraw());
  sameCamera(before,await camera(active));
@@ -157,6 +158,7 @@ try{
  await active.getByRole('button',{name:'Roll dice',exact:true}).click();
  await active.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.landed===true,null,{timeout:8000});
  const multi=await active.evaluate(()=>window.__hex3D.inspect());
+ assert.equal(multi.rollEffect.trayShape,'circle');assert.equal(multi.rollEffect.trayOccludesBoard,true);
  assert.ok(multi.rollEffect.visibleFaces.every((faces,index)=>
    faces.length===3&&faces.includes(multi.rollEffect.top[index])),'even when the user selects Top view, dice must still show upper plus two side faces');
  sameCamera(cameraBeforeTopRoll,await camera(active));
@@ -203,7 +205,7 @@ try{
  },null,{timeout:8000})).jsonValue();
  const [,,top,bottom]=mobile.frustum,cssPxPerUnit=mobile.canvasSize[1]*mobile.zoom/(top-bottom);
  assert.ok(mobile.canvasSize[0]<600);
- assert.equal(mobile.rollEffect.trayVisible,true);assert.equal(mobile.rollEffect.gainLabels.length,0);assert.deepEqual(mobile.productionHexes,[]);
+ assert.equal(mobile.rollEffect.trayVisible,true);assert.equal(mobile.rollEffect.trayShape,'circle');assert.equal(mobile.rollEffect.trayOccludesBoard,true);assert.equal(mobile.rollEffect.gainLabels.length,0);assert.deepEqual(mobile.productionHexes,[]);
  await phone.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.phase==='gains',null,{timeout:8000});
  const mobilePayout=await phone.evaluate(()=>window.__hex3D.inspect());
  assert.equal(mobilePayout.rollEffect.trayVisible,false);
@@ -221,6 +223,7 @@ try{
   assert.equal(await fallback.locator('.board-roll-overlay .board-rolled-die').count(),2);
   let roll=await fallback.evaluate(()=>window.__hex3D.inspect().rollEffect);
   assert.equal(roll.phase,'dice');assert.equal(roll.trayVisible,true);
+  assert.equal(roll.trayShape,'circle');assert.equal(roll.trayOccludesBoard,true);
   assert.equal(await fallback.locator('.board-roll-gain, .roll-producing-hex').count(),0);
   await fallback.waitForFunction(()=>window.__hex3D.inspect().rollEffect?.landed===true,null,{timeout:8000});
   const faceDetails=await fallback.locator('.board-rolled-die').evaluateAll(nodes=>nodes.map(n=>({value:Number(n.getAttribute('data-value')),pips:n.querySelectorAll('.board-roll-pip').length,color:getComputedStyle(n.querySelector('.board-roll-pip')).backgroundColor})));
@@ -228,6 +231,11 @@ try{
   for(const face of faceDetails){assert.equal(face.pips,face.value);assert.equal(face.color,face.value===1||face.value===4?'rgb(215, 53, 65)':'rgb(40, 121, 200)');}
   const tray=await fallback.locator('.board-roll-dice-row').boundingBox();
   assert.ok(tray&&tray.width>0&&tray.height>0&&tray.x>=0&&tray.x+tray.width<=viewport.width,'tray is visible within viewport');
+  assert.ok(Math.abs(tray.width-tray.height)<1,'2D tray must have equal width and height');
+  const trayStyle=await fallback.locator('.board-roll-dice-row').evaluate(node=>{const style=getComputedStyle(node);return {radius:style.borderTopLeftRadius,background:style.backgroundColor,opacity:style.opacity};});
+  const radius=parseFloat(trayStyle.radius);
+  assert.ok(trayStyle.radius.endsWith('%')?radius>=50:radius>=tray.width/2-1,'2D tray has a circular outline');
+  assert.ok(/^rgb\(/.test(trayStyle.background)&&Number(trayStyle.opacity)===1,'2D tray surface must be opaque');
   assert.deepEqual(faceValues,await fallback.evaluate(()=>window.__diceFixture.getDice()));
   assert.equal(faceValues[0]+faceValues[1],expected.total);
   await fallback.evaluate(()=>window.__diceFixture.redraw());

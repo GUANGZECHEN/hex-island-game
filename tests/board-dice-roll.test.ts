@@ -74,6 +74,33 @@ test('all six real 3D pip faces settle with the exact authoritative upward value
   assert.equal(fx.complete,true);fx.dispose();
  }
 });
+test('round opaque tray covers board overlays and preserves dice self-occlusion',()=>{
+ const fx=new BoardDiceScene({dice:[2,3],hexIds:[],gains:[]},()=>undefined,()=> '#2965a6');
+ const rim=fx.root.getObjectByName('dice-tray-rim') as THREE.Mesh;
+ const felt=fx.root.getObjectByName('dice-tray-surface') as THREE.Mesh;
+ for(const mesh of [rim,felt]){
+  assert.ok(mesh.geometry instanceof THREE.CylinderGeometry);
+  assert.equal(mesh.geometry.parameters.radiusTop,mesh.geometry.parameters.radiusBottom);
+  const material=mesh.material as THREE.Material;
+  assert.equal(material.opacity,1);
+  assert.equal(material.transparent,true);
+  assert.equal(material.depthTest,false);
+  assert.ok(mesh.renderOrder>12,'tray covers labels and placement previews');
+ }
+ let cleared=0;rim.onBeforeRender({clearDepth(){cleared++;}} as THREE.WebGLRenderer,{} as THREE.Scene,{} as THREE.Camera,rim.geometry,rim.material as THREE.Material,{} as THREE.Group);
+ assert.equal(cleared,1,'board depth cannot hide a die above the overlay');
+ const die=fx.root.getObjectByName('roll-die')!;
+ die.traverse(object=>{
+  if(!(object instanceof THREE.Mesh))return;
+  assert.ok(object.renderOrder>felt.renderOrder,'dice draw after the tray');
+  const material=object.material as THREE.Material;
+  assert.equal(material.transparent,true);
+  assert.equal(material.depthTest,true,'dice faces retain self-occlusion');
+ });
+ assert.equal(fx.inspect().trayShape,'circle');
+ assert.equal(fx.inspect().trayOccludesBoard,true);
+ fx.dispose();
+});
 test('production badges are created only after the tray and dice disappear',()=>{
  const global=globalThis as unknown as Record<string,unknown>;
  const previousDocument=global.document,previousPath=global.Path2D;

@@ -121,21 +121,24 @@ export class BoardDiceScene {
   // Broad rounded ivory bevels catch the key light; matte recessed face panels
   // and contrasting pip wells prevent the cubes from reading as flat 2D tiles.
   private bodyMaterial=new THREE.MeshPhysicalMaterial({
-    color:'#efe0c8',roughness:.19,metalness:.04,clearcoat:.86,clearcoatRoughness:.12,
+    color:'#efe0c8',roughness:.19,metalness:.04,clearcoat:.86,clearcoatRoughness:.12,transparent:true,
   });
   private panelMaterial=new THREE.MeshPhysicalMaterial({
-    color:'#fff8e9',roughness:.31,metalness:.02,clearcoat:.38,clearcoatRoughness:.22,side:THREE.DoubleSide,
+    color:'#fff8e9',roughness:.31,metalness:.02,clearcoat:.38,clearcoatRoughness:.22,side:THREE.DoubleSide,transparent:true,
   });
-  private insetMaterial=new THREE.MeshBasicMaterial({color:'#806f60',side:THREE.DoubleSide});
+  private insetMaterial=new THREE.MeshBasicMaterial({color:'#806f60',side:THREE.DoubleSide,transparent:true});
   private wellGlintMaterial=new THREE.MeshBasicMaterial({color:'#fffee8',side:THREE.DoubleSide,transparent:true,opacity:.65});
   private faceContourMaterial=new THREE.LineBasicMaterial({color:'#e2cdb2',transparent:true,opacity:.42});
-  private redPips=new THREE.MeshStandardMaterial({color:'#d73541',roughness:.59,side:THREE.DoubleSide});
-  private bluePips=new THREE.MeshStandardMaterial({color:'#2879c8',roughness:.59,side:THREE.DoubleSide});
+  private redPips=new THREE.MeshStandardMaterial({color:'#d73541',roughness:.59,side:THREE.DoubleSide,transparent:true});
+  private bluePips=new THREE.MeshStandardMaterial({color:'#2879c8',roughness:.59,side:THREE.DoubleSide,transparent:true});
   private tray=new THREE.Group();
-  private trayBaseGeometry=new RoundedBoxGeometry(2.85,.19,1.65,5,.10);
-  private trayInsetGeometry=new RoundedBoxGeometry(2.60,.055,1.40,5,.07);
-  private trayBaseMaterial=new THREE.MeshStandardMaterial({color:'#805231',roughness:.67});
-  private trayInsetMaterial=new THREE.MeshStandardMaterial({color:'#214d43',roughness:.9});
+  private trayBaseGeometry=new THREE.CylinderGeometry(1.5,1.5,.19,64);
+  private trayInsetGeometry=new THREE.CylinderGeometry(1.36,1.36,.055,64);
+  // The board includes always-on-top transparent number sprites (order 10)
+  // and placement previews (order 12). Draw the opaque tray after them in
+  // the same queue, regardless of scene depth, then draw the dice above it.
+  private trayBaseMaterial=new THREE.MeshStandardMaterial({color:'#805231',roughness:.67,transparent:true,opacity:1,depthTest:false,depthWrite:true});
+  private trayInsetMaterial=new THREE.MeshStandardMaterial({color:'#214d43',roughness:.9,transparent:true,opacity:1,depthTest:false,depthWrite:true});
   private labels:TextureSprite[]=[];
   private payoutStarted=false;
   private reduced=false;
@@ -162,9 +165,13 @@ export class BoardDiceScene {
     this.root.add(key,fill);
     this.tray.name='raised-dice-tray';
     const base=new THREE.Mesh(this.trayBaseGeometry,this.trayBaseMaterial);
-    base.name='dice-tray-rim';base.position.y=.79;
+    base.name='dice-tray-rim';base.position.y=.79;base.renderOrder=14;
+    // No underlying depth (including tall pieces) may occlude the dice. Clear
+    // it only after board layers have rendered, then let the dice build their
+    // own depth buffer for correct front/back face and pip occlusion.
+    base.onBeforeRender=renderer=>renderer.clearDepth();
     const inset=new THREE.Mesh(this.trayInsetGeometry,this.trayInsetMaterial);
-    inset.name='dice-tray-surface';inset.position.y=.897;
+    inset.name='dice-tray-surface';inset.position.y=.897;inset.renderOrder=15;
     this.tray.add(base,inset);this.root.add(this.tray);
     this.dice=[this.makeDie(event.dice[0]),this.makeDie(event.dice[1])];
     this.dice.forEach((die,i)=>this.root.add(die));
@@ -285,6 +292,7 @@ export class BoardDiceScene {
       visibleFaces:this.dice.map(d=>visibleDieFaces(d.quaternion,this.viewDirection)),
       cameraDirection:this.viewDirection.toArray(),
       landed:this.landed,phase:this.payoutStarted?'gains':'dice',trayVisible:this.tray.visible,
+      trayShape:'circle',trayOccludesBoard:true,
       gainLabels:this.labels.map(({sprite})=>({...sprite.userData,heightWorld:sprite.scale.y})),
       gainOpacities:this.labels.map(({material})=>material.opacity),
       shown:this.dice.map(d=>d.visible),elapsed:this.lastElapsed};
