@@ -99,10 +99,20 @@ try{
  // the payout or late-phase windows of the assertions on the main roll.
  const capturePhase=async(page,{path,phase,variant='normal'})=>{
   await page.evaluate(variant=>window.__diceFixture.load(variant),variant);
-  await page.getByRole('button',{name:'Roll dice',exact:true}).click();
+  // The action button is below the board on phones. Position the board first;
+  // a normal Playwright click would scroll it away before the screenshot.
+  await page.locator('#board').evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest'}));
+  await page.waitForFunction(()=>{const r=document.querySelector('#board').getBoundingClientRect();return r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>0;});
+  await page.evaluate(async()=>{await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);});
+  // Screenshot-only pass: the real touch/click and phase checks run separately.
+  await page.getByRole('button',{name:'Roll dice',exact:true}).evaluate(node=>node.click());
   await page.waitForFunction(phase=>{
-   const e=window.__hex3D.inspect().rollEffect;
-   return phase==='dice'?e?.phase==='dice'&&e.landed:e?.phase==='gains'&&e.elapsed>=2200;
+   const view=window.__hex3D.inspect(),e=view.rollEffect;
+   if(phase==='dice')return e?.phase==='dice'&&e.landed;
+   if(e?.phase!=='gains'||e.trayVisible)return false;
+   if(view.mode==='3d')return e.gainLabels.length===2&&e.gainOpacities.length===2&&e.gainOpacities.every(opacity=>opacity>.5);
+   const badges=[...document.querySelectorAll('.board-roll-gain')];
+   return badges.length===2&&badges.every(node=>Number(getComputedStyle(node).opacity)>.5);
   },phase,{timeout:8000});
   await page.screenshot({path});
  };
