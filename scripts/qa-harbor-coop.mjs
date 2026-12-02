@@ -62,7 +62,7 @@ const fixture=`
  for(const id of route.path)if(!state!.roads[id])state!.roads[id]='Player 1';render();
 }};
 `;
-let server,browser,page;
+let server,browser,browser2d,page;
 const base=new URL(process.env.QA_URL||'http://127.0.0.1:4180/hex-island-game/');base.searchParams.set('qa3d','1');base.searchParams.set('qaPlayers','2');
 const ready=async p=>{await p.waitForFunction(allow=>window.__hex3D?.inspect().mode==='3d'||(allow&&document.querySelector('#board')?.dataset.renderer==='2d'),process.env.HARBOR_ALLOW_2D==='1');};
 const reveal=async p=>{if(await p.locator('#pass').isVisible())await p.locator('#reveal').click();};
@@ -118,9 +118,14 @@ try{
  }
  if(!process.env.QA_URL){
   const fixtureURL=new URL('__harbor-fixture.html?qa3d=1',base);
+  const primaryPage=page;
   for(const renderer of (process.env.HARBOR_ALLOW_2D==='1'?['2d']:['3d','2d'])){
+   if(renderer==='2d'){
+    browser2d=await chromium.launch({headless:true,args:['--disable-gpu']});
+    page=watch(await browser2d.newPage({viewport:{width:1280,height:900}}));
+   }
    const u=new URL(fixtureURL);if(renderer==='2d')u.searchParams.set('renderer','2d');
-   await page.goto(u.href,{waitUntil:'networkidle'});await page.evaluate(()=>window.__harborFixture.load('station'));
+   await page.goto(u.href,{waitUntil:'networkidle'});if(renderer==='2d')await page.bringToFront();await page.evaluate(()=>window.__harborFixture.load('station'));
    if(renderer==='3d')await ready(page);
    const before=renderer==='3d'?await page.evaluate(()=>window.__hex3D.inspect()):null;
    const beforeStation=await page.evaluate(()=>window.__harborFixture.snapshot());
@@ -176,6 +181,7 @@ try{
    assert.equal(await page.locator('.player-dev-count, .player-knight-count').count(),0);
    check(renderer+': v3 exposes no development card purchase, play or hand controls');
    await page.evaluate(()=>window.__harborFixture.load('seven'));
+   if(renderer==='2d')await page.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);});
    const beforeSeven=await page.evaluate(()=>window.__harborFixture.snapshot());
    if(renderer==='2d')await page.evaluate(()=>{
     const board=document.querySelector('#board'),trace=[];
@@ -247,6 +253,7 @@ try{
 
 
   }
+  if(browser2d){await page.close();await browser2d.close();browser2d=null;page=primaryPage;}
  }
  if(process.env.QA_SIGNALING_URL){
   const hc=await browser.newContext(),gc=await browser.newContext(),sc=await browser.newContext();const host=watch(await hc.newPage()),guest=watch(await gc.newPage()),spectator=watch(await sc.newPage());
@@ -299,4 +306,4 @@ try{
  }
  assert.deepEqual(report.errors,[]);
 }catch(e){report.error=String(e.stack||e);console.error(report.error);process.exitCode=1;try{report.overlayDiagnostics=await page?.evaluate(()=>window.__harborOverlayTrace??null);if(report.overlayDiagnostics)console.error('2D roll overlay trace:',JSON.stringify(report.overlayDiagnostics));}catch{}try{await page?.screenshot({path:`${evidence}/failure.png`,fullPage:true});}catch{}}
-finally{await writeFile(`${evidence}/report.json`,JSON.stringify(report,null,2));await browser?.close();server?.kill('SIGTERM');if(!process.env.QA_URL){await rm(html,{force:true});await rm(source,{force:true});}}
+finally{await writeFile(`${evidence}/report.json`,JSON.stringify(report,null,2));await browser2d?.close();await browser?.close();server?.kill('SIGTERM');if(!process.env.QA_URL){await rm(html,{force:true});await rm(source,{force:true});}}

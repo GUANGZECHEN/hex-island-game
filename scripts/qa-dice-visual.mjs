@@ -13,6 +13,16 @@ const evidence=process.env.DICE_EVIDENCE||'dice-evidence';
 await mkdir(evidence,{recursive:true});
 const fixture=`
 import {drawIndex as fixtureDraw} from './game/rules/state.ts';
+import {ThreeBoardRenderer as fixtureRenderer} from './game/board/three/renderer.ts';
+// Record the actual scene immediately before the renderer disposes it. The
+// original method still controls completion and is called with its receiver.
+const diceRendererPrototype=fixtureRenderer.prototype as any;
+const originalFinishRoll=diceRendererPrototype.finishRoll;
+diceRendererPrototype.finishRoll=function(...args:any[]){
+ const trace=(window as any).__diceTrace;
+ if(trace&&this.rollScene)trace.beforeDispose={elapsed:performance.now()-this.rollStarted,effect:this.rollScene.inspect()};
+ return originalFinishRoll.apply(this,args);
+};
 // Start sampling in the click capture phase, before the application handles the roll.
 // Keep only one bounded trace and record actual renderer state, including after disposal.
 let diceTraceTimer:number|undefined;
@@ -178,8 +188,12 @@ try{
  assert.notEqual(city.color,settlement.color);
  assert.equal(await active.locator('.activity-alert.activity-dice').count(),0);
  sameCamera(before,await camera(active));
- const latePayout=await (await active.waitForFunction(()=>window.__diceTrace?.samples.find(sample=>sample.phase==='gains'&&sample.elapsed>=3300)?.effect??null,null,{timeout:8000})).jsonValue();
- assert.equal(latePayout.trayVisible,false);assert.equal(latePayout.gainLabels.length,2);
+ const completed=await (await active.waitForFunction(()=>window.__diceTrace?.beforeDispose??null,null,{timeout:8000})).jsonValue();
+ assert.ok(completed.elapsed>=3600,'normal roll must retain the full payout duration');
+ assert.equal(completed.effect.phase,'gains');assert.equal(completed.effect.trayVisible,false);
+ assert.equal(completed.effect.gainLabels.length,2);
+ assert.deepEqual(completed.effect.gainLabels.find(x=>x.vertexId===expected.city)?.gains,[{resource:expected.resource,count:2}]);
+ assert.deepEqual(completed.effect.gainLabels.find(x=>x.vertexId===expected.settlement)?.gains,[{resource:expected.resource,count:1}]);
  await capturePhase(active,{path:`${evidence}/3d-dice-tray-settled.png`,phase:'dice'});
  await capturePhase(active,{path:`${evidence}/3d-city-payout-after-tray.png`,phase:'gains'});
  console.log('PASS 3D two real dice finish with authoritative faces, live props react, and +2/+1 float over color-matched buildings');
