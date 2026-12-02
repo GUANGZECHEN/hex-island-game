@@ -141,17 +141,49 @@ jobs:
           setsid "$RUNNER_TEMP/cloudflared" tunnel             --protocol http2             --url http://127.0.0.1:8787             --no-autoupdate             --loglevel info             >"$RUNNER_TEMP/cloudflared-qa.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/cloudflared-qa.pid"
 
+          report_ingress_log() {
+            # Emit only fixed diagnostic labels, never raw log text, URLs or credentials.
+            python3 - "$RUNNER_TEMP/cloudflared-qa.log" <<'PY' || true
+          import re
+          import sys
+          from collections import deque
+
+          patterns = (
+              (r'no such host|dns|lookup', 'DNS or name lookup'),
+              (r'timed?\s*out|timeout|deadline exceeded', 'timeout'),
+              (r'connection refused', 'connection refused'),
+              (r'connection reset', 'connection reset'),
+              (r'network is unreachable|no route to host', 'network unreachable'),
+              (r'tls|x509|certificate', 'TLS or certificate'),
+              (r'permission denied|unauthorized|forbidden', 'permission or authorization'),
+              (r'exec format error|cannot execute', 'executable format'),
+              (r'error|failed|failure|fatal', 'other error'),
+          )
+          with open(sys.argv[1], encoding='utf-8', errors='replace') as log:
+              lines = deque(log, maxlen=30)
+          print('Cloudflared startup diagnostics (last 30 lines; fixed labels only):')
+          for line in lines:
+              labels = [label for pattern, label in patterns if re.search(pattern, line, re.I)]
+              status = re.search(r'\b(?:http(?:\s+status)?|status(?:\s+code)?)\s*[:=]?\s*([1-5][0-9]{2})\b', line, re.I)
+              if status:
+                  labels.append('HTTP status ' + status.group(1))
+              print('- ' + (', '.join(labels) if labels else 'other log entry'))
+          PY
+          }
+
           tunnel_url=''
           for attempt in {1..45}; do
             tunnel_url=$(grep -aoE 'https://[a-z0-9-]+\.trycloudflare\.com' "$RUNNER_TEMP/cloudflared-qa.log" | head -n 1 || true)
             if [[ -n "$tunnel_url" ]]; then break; fi
             if ! kill -0 "$(cat "$RUNNER_TEMP/cloudflared-qa.pid")" 2>/dev/null; then
+              report_ingress_log
               echo '::error::QA ingress process exited before publishing an endpoint.'
               exit 1
             fi
             sleep 1
           done
           if [[ ! "$tunnel_url" =~ ^https://[a-z0-9-]+\.trycloudflare\.com$ ]]; then
+            report_ingress_log
             echo '::error::QA ingress did not provide a valid endpoint.'
             exit 1
           fi
