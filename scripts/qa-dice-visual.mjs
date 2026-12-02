@@ -77,7 +77,7 @@ document.addEventListener('click',event=>{
  redraw(){render();},
 };
 `;
-let browser,server,active;
+let browser,browser2d,server,active,lastCaptureDiagnostics;
 const pageErrors=[];
 const bounded=(promise,ms,label)=>{let timer;return Promise.race([
  promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+' timed out after '+ms+'ms')),ms);})
@@ -104,13 +104,17 @@ try{
   const is2d=new URL(page.url()).searchParams.get('renderer')==='2d';
   let session;
   try{
-  if(is2d)session=await bounded(page.context().newCDPSession(page),3000,'2D CDP session');
+  if(is2d){
+   await page.bringToFront();
+   session=await bounded(page.context().newCDPSession(page),3000,'2D CDP session');
+  }
   await page.evaluate(variant=>window.__diceFixture.load(variant),variant);
   // The action button is below the board on phones. Position the board first;
   // a normal Playwright click would scroll it away before the screenshot.
   await page.locator('#board').evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest'}));
   await page.waitForFunction(()=>{const r=document.querySelector('#board').getBoundingClientRect();return r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>0;});
-  await page.evaluate(async()=>{await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);});
+  if(is2d)await bounded(page.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);}),1500,'2D screenshot fonts and paint');
+  else await page.evaluate(async()=>{await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);});
   // Screenshot-only pass: the real touch/click and phase checks run separately.
   await page.getByRole('button',{name:'Roll dice',exact:true}).evaluate(node=>node.click());
   await page.waitForFunction(phase=>{
@@ -122,6 +126,14 @@ try{
    return badges.length===2&&badges.every(node=>Number(getComputedStyle(node).opacity)>.5);
   },phase,{timeout:8000});
   if(is2d){
+   lastCaptureDiagnostics=await bounded(page.evaluate(()=>{
+    const rect=node=>{if(!node)return null;const r=node.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};
+    const view=window.__hex3D.inspect();
+    return {mode:view.mode,hidden:document.hidden,visibility:document.visibilityState,viewport:[innerWidth,innerHeight],scroll:[scrollX,scrollY],
+     board:rect(document.querySelector('#board')),tray:rect(document.querySelector('.board-roll-dice-row')),
+     phase:view.rollEffect?.phase??null,elapsed:view.rollEffect?.elapsed??null,fonts:document.fonts.status};
+   }),1500,'2D pre-capture diagnostics');
+   console.log('2D capture:',JSON.stringify(lastCaptureDiagnostics));
    const shot=await bounded(session.send('Page.captureScreenshot',{format:'png',fromSurface:false,captureBeyondViewport:false}),8000,'2D screenshot');
    await writeFile(path,Buffer.from(shot.data,'base64'));
   }else await page.screenshot({path});
@@ -235,11 +247,15 @@ try{
  await capturePhase(phone,{path:`${evidence}/3d-mobile-tray.png`,phase:'dice'});
  await capturePhase(phone,{path:`${evidence}/3d-mobile-payout.png`,phase:'gains'});
  await phone.close();
+ // Match the existing standalone 2D SVG QA: do not share SwiftShader's 3D process.
+ browser2d=await chromium.launch({headless:true,args:['--disable-gpu']});
  for(const [label,viewport] of [['desktop',{width:1600,height:900}],['mobile',{width:390,height:844}]]){
-  const fallback=await browser.newPage({viewport,hasTouch:label==='mobile',isMobile:label==='mobile'});active=fallback;
+  const fallback=await browser2d.newPage({viewport,hasTouch:label==='mobile',isMobile:label==='mobile'});active=fallback;
   fallback.on('pageerror',e=>pageErrors.push(String(e)));
   await fallback.goto(url+'&renderer=2d',{waitUntil:'networkidle'});
+  await fallback.bringToFront();
   await fallback.evaluate(()=>window.__diceFixture.load());
+  await bounded(fallback.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);}),1500,'2D fonts and paint');
   await fallback.getByRole('button',{name:'Roll dice',exact:true}).click();
   assert.equal(await fallback.locator('.board-roll-overlay .board-rolled-die').count(),2);
   let roll=await fallback.evaluate(()=>window.__hex3D.inspect().rollEffect);
@@ -332,10 +348,12 @@ try{
  assert.ok(preferencePayout.rollEffect.gainOpacities.every(opacity=>opacity>.25),'reduced-motion payout must be visible');
  await preference.close();
  for(const renderer of ['3d','2d']){
-  const reduced=await browser.newPage({viewport:{width:1600,height:900},reducedMotion:'reduce'});active=reduced;
+  const reduced=await (renderer==='2d'?browser2d:browser).newPage({viewport:{width:1600,height:900},reducedMotion:'reduce'});active=reduced;
   reduced.on('pageerror',e=>pageErrors.push(String(e)));
   await reduced.goto(url+(renderer==='2d'?'&renderer=2d':''),{waitUntil:'networkidle'});
+  if(renderer==='2d')await reduced.bringToFront();
   await reduced.evaluate(()=>window.__diceFixture.load());
+  if(renderer==='2d')await bounded(reduced.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);}),1500,'2D reduced fonts and paint');
   await reduced.getByRole('button',{name:'Roll dice',exact:true}).click();
   let view=await reduced.evaluate(()=>window.__hex3D.inspect());
   assert.equal(view.rollEffect.phase,'dice');assert.equal(view.rollEffect.trayVisible,true);assert.equal(view.rollEffect.landed,true);
@@ -355,11 +373,12 @@ try{
  process.exitCode=1;
  try{
   const diagnostics=await active?.evaluate(()=>({hidden:document.hidden,view:window.__hex3D?.inspect(),trace:window.__diceTrace??null}));
+  if(diagnostics)diagnostics.capture=lastCaptureDiagnostics??null;
   await writeFile(`${evidence}/dice-diagnostics.json`,JSON.stringify(diagnostics,null,2));
   console.error('Dice diagnostics:',JSON.stringify({hidden:diagnostics?.hidden,view:diagnostics?.view,trace:diagnostics?.trace?{sawRoll:diagnostics.trace.sawRoll,maxGapMs:diagnostics.trace.maxGapMs,samples:diagnostics.trace.samples.length,last:diagnostics.trace.samples.at(-1)}:null}));
  }catch(diagnosticError){console.error('Dice diagnostics unavailable:',String(diagnosticError));}
  try{await active?.screenshot({path:`${evidence}/failure.png`});}catch{}
 }finally{
- await browser?.close();server?.kill('SIGTERM');
+ await browser2d?.close();await browser?.close();server?.kill('SIGTERM');
  await rm(sourcePath,{force:true});await rm(htmlPath,{force:true});
 }
