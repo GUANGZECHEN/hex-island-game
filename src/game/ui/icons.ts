@@ -1,4 +1,5 @@
 import { illustratedIcon, RESOURCE_NAMES } from './tabletop-art.ts';
+import { illustratedDevelopmentIcon } from './development-art.ts';
 import type { Development, Resource } from '../rules/state.ts';
 
 /** Original, small line icons shared by the board, hand, ports and costs. */
@@ -62,9 +63,12 @@ export function desertIcon():SVGSVGElement {const svg=icon(DESERT_PATH,'icon des
 export function developmentIcon(card:Development):SVGSVGElement {const svg=icon(DEVELOPMENT_PATHS[card],`icon development-icon development-${card}`);svg.setAttribute('data-development-icon',card);return svg;}
 export function developmentChip(card:Development,count:number,newCount=0):HTMLElement {
   const chip=document.createElement('span');chip.className='development-chip';chip.setAttribute('role','img');
-  chip.setAttribute('aria-label',`${DEVELOPMENT_LABELS[card]}: ${count}${newCount?`, ${newCount} new this turn`:''}`);
-  const number=document.createElement('span');number.className='development-count';number.textContent=String(count);chip.append(developmentIcon(card),number);
+  const accessibleLabel=`${DEVELOPMENT_LABELS[card]}: ${count}${newCount?`, ${newCount} new this turn`:''}`;chip.setAttribute('aria-label',accessibleLabel);chip.title=accessibleLabel;
+  const number=document.createElement('span');number.className='development-count';number.textContent=String(count);
+  const label=document.createElement('span');label.className='development-card-label';label.textContent=DEVELOPMENT_LABELS[card];
+  chip.append(illustratedDevelopmentIcon(card,developmentIcon(card)),number);
   if(newCount){const badge=document.createElement('span');badge.className='development-new';badge.textContent=newCount===count?'new':`${newCount} new`;chip.append(badge);}
+  chip.append(label);
   return chip;
 }
 export function resourceChip(resource:Resource,count:number|'∞'):HTMLElement {

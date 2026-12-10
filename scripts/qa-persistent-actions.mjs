@@ -61,18 +61,15 @@ const shipCard=async (p,enabled,label,reason)=>{
  assert.equal(await card.count(),1,label+' ship action belongs to learning grid');
  assert.equal(await card.isDisabled(),!enabled,label+' availability');
  if(!enabled){const title=await card.getAttribute('title'),description=await card.getAttribute('aria-description');assert.ok(title?.trim(),label+' disabled reason');assert.ok(description?.trim(),label+' accessible disabled reason');if(reason){assert.match(title,reason,label+' reason describes the constraint');assert.match(description,reason,label+' accessible reason describes the constraint');}}
- const chips=await card.locator('.action-cost .resource-chip').evaluateAll(nodes=>nodes.map(n=>({className:n.className,text:n.textContent.trim()})));
+ const chips=await card.locator('.action-cost .resource-chip').evaluateAll(nodes=>nodes.map(n=>({className:n.className,count:Number(n.querySelector('.resource-count')?.textContent)})));
  assert.equal(chips.length,3,label+' has three cost resources');
- for(const resource of ['lumber','brick','ore'])assert.ok(chips.some(chip=>chip.className.includes('resource-chip-'+resource)&&chip.text.endsWith('2')),label+' costs two '+resource);
+ for(const resource of ['lumber','brick','ore'])assert.ok(chips.some(chip=>chip.className.includes('resource-chip-'+resource)&&chip.count===2),label+' costs two '+resource);
 };
 const infiniteShips=async(p,label)=>{
- for(const selector of ['#piece-supply .supply-ship','#player-strip .player-ship-count']){
-  const supply=p.locator(selector);assert.ok(await supply.count()>0,label+' '+selector+' exists');
-  for(let i=0;i<await supply.count();i++){
-   assert.match(await supply.nth(i).innerText(),/∞/,label+' displays infinity');
-   assert.match(await supply.nth(i).getAttribute('title'),/unlimited ships/i,label+' supply label');
-  }
- }
+ const supply=p.locator('#piece-supply .supply-ship');assert.equal(await supply.count(),1,label+' keeps one private unlimited-ship supply');
+ assert.match(await supply.innerText(),/∞/,label+' displays infinity');
+ assert.match(await supply.getAttribute('title'),/unlimited ships/i,label+' supply label');
+ assert.equal(await p.locator('#player-strip .player-ship-count:visible').count(),0,label+' does not expose remaining ship stock publicly');
 };
 const bank=async p=>{assert.equal(await p.locator('#trade-actions .bank-trade-button').count(),20,'all distinct resource pairs remain present');};
 const fieldDisabled=async (field,label)=>{
@@ -136,9 +133,9 @@ try{
   'Build road':{lumber:1,brick:1},'Build settlement':{lumber:1,brick:1,wool:1,grain:1},
   'Upgrade house to city':{grain:2,ore:3},'Buy development card':{wool:1,grain:1,ore:1},
  })){
-  const chips=await button(page,name).locator('.action-cost .resource-chip').evaluateAll(nodes=>nodes.map(n=>({className:n.className,text:n.textContent.trim()})));
+  const chips=await button(page,name).locator('.action-cost .resource-chip').evaluateAll(nodes=>nodes.map(n=>({className:n.className,count:Number(n.querySelector('.resource-count')?.textContent)})));
   assert.equal(chips.length,Object.keys(cost).length,name+' cost resource count');
-  for(const [resource,amount] of Object.entries(cost))assert.ok(chips.some(chip=>chip.className.includes('resource-chip-'+resource)&&chip.text.endsWith(String(amount))),name+' '+resource+' cost');
+  for(const [resource,amount] of Object.entries(cost))assert.ok(chips.some(chip=>chip.className.includes('resource-chip-'+resource)&&chip.count===amount),name+' '+resource+' cost');
  }
  for(const [phase,name] of [
   ['setup-settlement','Build settlement'],['setup-road','Build road'],['setup-city','Upgrade house to city'],['free-road','Build road'],

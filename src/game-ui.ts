@@ -5,6 +5,7 @@ import { renderHarborPanel } from './game/ui/harbor';
 import { applyHarborCommand as localHarbor, isHarbor, partnersConnected, type GameMode, type HarborCommand } from './game/rules/harbor';
 import './compact-actions.css';
 import './tabletop-ui.css';
+import './development-cards.css';
 import { illustratedIcon, type TabletopArt } from './game/ui/tabletop-art';
 import { setCompactActionLabel } from './game/ui/compact-actions';
 import { BoardRendererController } from './game/board/three/controller';
@@ -20,6 +21,7 @@ import { describeRoll, isNewRoll, type RollPresentation } from './game/board/thr
 import { stableBoardFitHeight } from './game/ui/board-fit';
 import type { BoardCameraView } from './game/board/three/renderer';
 import { ACTION_PATHS, DEVELOPMENT_LABELS, DEVELOPMENT_PATHS, developmentChip, developmentIcon, icon, resourceChip, resourceIcon, type ActionIcon } from './game/ui/icons';
+import { illustratedDevelopmentIcon } from './game/ui/development-art.ts';
 import { adjacentPlacementHexes, type PlacementKind } from './game/board/target-feedback';
 import type { TargetMode } from './game/ui/targets';
 import { ALL_OTHER_PLAYERS, incomingTradeView, missingTradeResources, tradeTargetsForSelection, type TradeAmount } from './game/ui/trade';
@@ -43,6 +45,25 @@ import { chooseBotCommand } from './game/bot/policy';
 import { applyBotCommand } from './game/bot/runner';
 
 const el = <T extends HTMLElement>(id:string) => document.getElementById(id) as T;
+const desktopControlsQuery=window.matchMedia('(min-width: 1101px)');
+const pageControlIds=['sound-toggle','game-restart','game-change-map','local-restart','local-change-map'] as const;
+let pageControlsVisible=false;
+function syncControlPlacement():void {
+ const desktop=desktopControlsQuery.matches,pageControls=el('page-controls'),turnCard=el('turn-card'),clock=el('turn-action-clock'),reconnect=el('reconnect-holder');
+ if(desktop){
+  for(const id of pageControlIds)pageControls.append(el(id));
+  pageControls.append(el('turn-clock-pause'));pageControls.hidden=!pageControlsVisible;
+  el<HTMLButtonElement>('game-restart').textContent='↻';el<HTMLButtonElement>('game-change-map').textContent='⌖';el<HTMLButtonElement>('local-restart').textContent='↻';el<HTMLButtonElement>('local-change-map').textContent='⌖';el<HTMLButtonElement>('turn-clock-pause').textContent='⏸';
+ }else{
+  turnCard.insertBefore(el('sound-toggle'),reconnect);
+  for(const id of pageControlIds.slice(1))turnCard.append(el(id));
+  clock.append(el('turn-clock-pause'));pageControls.hidden=true;
+  const map=el<HTMLButtonElement>('game-change-map');map.textContent=map.title||map.getAttribute('aria-label')||'Change map';el<HTMLButtonElement>('game-restart').textContent='Restart game · keep room';el<HTMLButtonElement>('local-restart').textContent='Restart local game · keep settings';el<HTMLButtonElement>('local-change-map').textContent='Change map';const pause=el<HTMLButtonElement>('turn-clock-pause');pause.textContent=pause.dataset.paused==='true'?'Resume':'Pause';
+ }
+}
+desktopControlsQuery.addEventListener?.('change',syncControlPlacement);
+syncControlPlacement();
+const setPageControlsVisible=(visible:boolean)=>{pageControlsVisible=visible;syncControlPlacement();if(!visible)el('turn-clock-pause').hidden=true;};
 const diceSound=new DiceSound(el<HTMLButtonElement>('sound-toggle'));
 const music=new GameMusic();
 const roomMusic = new RoomMusicControls(music);
@@ -105,18 +126,19 @@ function syncLocalActionClock(resetActors:string[]=[]):void {
 }
 function actionClockDisplay():void {
  const tag=el<HTMLElement>('turn-action-clock');
- if(!state||state.phase==='finished'){tag.hidden=true;return;}
+ const pauseButton=el<HTMLButtonElement>('turn-clock-pause');
+ if(!state||state.phase==='finished'){tag.hidden=true;pauseButton.hidden=true;return;}
  const now=Date.now();
  const clock=remote
   ?remoteActionClock
   :[...localActionDeadlines].sort((a,b)=>a[1]-b[1]).map(([playerId,deadlineAt])=>({playerId,deadlineAt}))[0]??null;
- if(!clock){tag.hidden=true;return;}
+ if(!clock){tag.hidden=true;pauseButton.hidden=true;return;}
  const remaining=remote&&remoteActionClock?.paused?remoteActionClock.remainingMs:clock.deadlineAt-(localPaused&&!remote?localPauseAt:now);
  const seconds=remainingClockSeconds(remaining),player=state.players.find(p=>p.id===clock.playerId);
  const name=playerName(clock.playerId);
  tag.hidden=false;
  el('turn-action-clock-player').textContent=isPaused()?`Paused · ${name}`:name;
- const pauseButton=el<HTMLButtonElement>('turn-clock-pause');pauseButton.hidden=!!remote&&!remote.canPause();pauseButton.textContent=isPaused()?'Resume':'Pause';pauseButton.setAttribute('aria-pressed',String(isPaused()));
+ const paused=isPaused();pauseButton.hidden=!!remote&&!remote.canPause();pauseButton.dataset.paused=String(paused);pauseButton.textContent=desktopControlsQuery.matches?(paused?'▶':'⏸'):(paused?'Resume':'Pause');pauseButton.title=paused?'Resume the action clock':'Pause the action clock';pauseButton.setAttribute('aria-label',paused?'Resume the action clock':'Pause the action clock');pauseButton.setAttribute('aria-pressed',String(paused));
  el('turn-action-clock-seconds').textContent=formatClockSeconds(seconds);
  tag.classList.toggle('running-out',seconds<=10);
  tag.setAttribute('aria-label',`${isPaused()?'Paused. ':''}${name} has ${seconds} seconds left to act`);
@@ -176,7 +198,7 @@ el('pass').addEventListener('click',event=>{
  if(event.detail!==0&&!passPointerStartedInside){event.preventDefault();event.stopImmediatePropagation();}
  passPointerStartedInside=false;
 },{capture:true});
-function handoff(id:string){viewer=id;el('game').hidden=true;el('pass').hidden=false;el('pass-message').textContent=`Pass the device to ${id}.`;} 
+function handoff(id:string){viewer=id;setPageControlsVisible(false);el('game').hidden=true;el('pass').hidden=false;el('pass-message').textContent=`Pass the device to ${id}.`;}
 function centralActivity(message:string){return /built a ship|built a road|built a settlement|upgraded a settlement|bought a development card|moved the robber|moved the pirate|stole 1 card|played |traded /i.test(message);}
 function commit(next:GameState | null, description:string){if(!next)return;const commandActor=pendingClockCommand?.playerId;if(!remote){localUndoState=pendingLocalUndo?.state??null;localUndoPlayerId=pendingLocalUndo?.playerId??'';localUndoDeadlines=pendingLocalUndo?.deadlines??null;pendingLocalUndo=null;}const old=state!,beforeActivity=activityState(old);state=next;if(!remote){syncLocalActionClock(pendingClockCommand?effectiveActionResetActors(old,pendingClockCommand):[]);pendingClockCommand=null;}const afterActivity=activityState(next),message=(next.harbor&&next.harbor.event!==old.harbor?.event?next.harbor.event:null)??derivePublicActivity(beforeActivity,afterActivity)??description;if(message){log.unshift(message);publicActivity=message;if(centralActivity(message))pendingActivityAlert=message;}if(next.lastRollPayout?.turn!==old.lastRollPayout?.turn)logRollPayout(log,next.lastRollPayout,next.players,playerName);if(isNewRoll(old,next)&&next.dice){clearSupplement();pendingRollPresentation=describeRoll(old,next.dice,next);logSupplement(`local:${next.turn}`,next.catchUpReward,playerName);}if(!commandActor||commandActor===viewer)targetMode=null;if(old.currentSeat!==next.currentSeat&&localBotIds.size===0&&next.phase!=='finished')handoff(next.players[next.currentSeat].id);if(isHarbor(next)&&!localBotIds.size&&next.phase!=='finished'){const nextViewer=next.phase==='discard'?Object.keys(next.discards)[0]:old.phase==='discard'?next.players[next.currentSeat].id:null;if(nextViewer&&nextViewer!==viewer)handoff(nextViewer);}render();}
 function attempt(f:()=>void){try{f();el('game-error').textContent='';}catch(error){el('game-error').textContent=error instanceof Error?error.message:'Action failed.';}}
@@ -287,6 +309,7 @@ function enterGame(newMatch:boolean){
  document.body.classList.add('playing');
  document.body.classList.remove('room-configuring');
  if(remote)document.body.classList.add('room-running');
+ setPageControlsVisible(true);
  el('turn-card').hidden=false;el('board-ledger').hidden=false;
  el('game').querySelector<HTMLElement>('.board-view-toolbar')!.hidden=false;
  el('game').querySelector<HTMLElement>('.board-help')!.textContent='Choose an action, then select a highlighted target on the board.';
@@ -338,7 +361,7 @@ function counts(parent:HTMLElement,label:string,max?:Hand,onChange:()=>void=()=>
  parent.append(field);return ()=>({...values});
 }
 function developmentAction(parent:HTMLElement,label:string,card:Exclude<Development,'victory-point'>,run:()=>void){
- const b=button(parent,'',run);b.className=`action-button development-action-button development-${card}`;b.dataset.development=card;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);b.append(developmentIcon(card),text);return b;
+ const b=button(parent,'',run);b.className=`action-button development-action-button development-${card}`;b.dataset.development=card;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);b.append(illustratedDevelopmentIcon(card,developmentIcon(card)),text);return b;
 }
 function renderDevelopmentCards(parent:HTMLElement,cards:GameState['players'][number]['cards'],turn:number){
  parent.replaceChildren();for(const type of Object.keys(DEVELOPMENT_LABELS) as Development[]){const owned=cards.filter(card=>card.type===type);if(!owned.length)continue;parent.append(developmentChip(type,owned.length,owned.filter(card=>card.boughtTurn===turn).length));}
@@ -363,17 +386,11 @@ function renderDesktopFourPlayerOverview(s:GameState,player:GameState['players']
   if(s.armyHolder===player.id){knights.classList.add('largest-army-holder');knights.dataset.award='Largest Army';knights.title='Knights played · Largest Army holder';knights.setAttribute('aria-label',`Knights played: ${player.knights} · Largest Army holder`);}
   publicStats.append(knights);
  }
- const pieces=document.createElement('div');pieces.className='player-compact-piece-stats';
- pieces.append(
-  playerStat(ACTION_PATHS.road,player.roads,'Roads remaining','player-road-left','Road'),
-  playerStat(ACTION_PATHS.settlement,player.settlements,'Settlements remaining','player-settlement-left','House'),
-  playerStat(ACTION_PATHS.city,player.cities,'Cities remaining','player-city-left','City')
- );
- if(usesHarborShips(s))pieces.append(shipSupplyStat(s,player.id,'player-ship-count'));
- const route=playerStat(ACTION_PATHS.road,routeLength,'Longest road length','player-longest-road','Route');
+ const routeRow=document.createElement('div');routeRow.className='player-compact-route-stats';
+ const route=playerStat(ACTION_PATHS.road,routeLength,'Longest road length','player-longest-road','Longest road');
  if(s.longestHolder===player.id){route.classList.add('award-holder');route.dataset.award='Longest Road';route.title='Longest road length · Longest Road holder';route.setAttribute('aria-label',`Longest road length: ${routeLength} · Longest Road holder`);}
- pieces.append(route);
- overview.append(publicStats,pieces);return overview;
+ routeRow.append(route);
+ overview.append(publicStats,routeRow);return overview;
 }
 function shipSupplyStat(s:GameState,playerId:string,className:string){
  return playerStat(ACTION_PATHS.ship,shipsRemaining(s,playerId)===Infinity?'∞':'','Unlimited ships',className,'Ship');
@@ -401,6 +418,7 @@ function renderRoomMapPreview(){
  }
 }
 function enterNetworkRoom(){
+ setPageControlsVisible(false);
  document.body.classList.add('playing','room-table','room-configuring');
  document.body.classList.remove('room-running');
  el('local-change-map').hidden=true;el('pass-local-change-map').hidden=true;
@@ -540,7 +558,7 @@ function renderPlayerStrip(s:GameState,activeId:string){
   const card=document.createElement('div');
   card.className=`player-summary player-${player.seat+1}${player.id===activeId?' active-player':''}${player.id===viewer?' local-player':''}${s.players.length===4?' compact-player-card':''}`;
   card.dataset.seat=String(player.seat+1);
-  card.setAttribute('aria-label',`${playerName(player.id)}${player.id===viewer?', you':''}: ${handCount} resource cards, ${usesDevelopmentCards(s)?`${developmentCount} development cards, ${player.knights} knights played, `:''}${publicVp} public victory points, ${player.roads} roads, ${player.settlements} settlements, ${player.cities} cities remaining, longest road ${routeLength}${usesDevelopmentCards(s)&&s.armyHolder===player.id?', largest army holder':''}${player.id===activeId?', current turn':''}`);
+  card.setAttribute('aria-label',`${playerName(player.id)}${player.id===viewer?', you':''}: ${handCount} resource cards, ${usesDevelopmentCards(s)?`${developmentCount} development cards, ${player.knights} knights played, `:''}${publicVp} public victory points, longest road ${routeLength}${usesDevelopmentCards(s)&&s.armyHolder===player.id?', largest army holder':''}${player.id===activeId?', current turn':''}`);
 
   const header=document.createElement('div');header.className='player-summary-header';
   const marker = playerMarker(player.seat);
@@ -555,21 +573,22 @@ function renderPlayerStrip(s:GameState,activeId:string){
   );
   if(usesDevelopmentCards(s)){publicStats.append(playerStat(ACTION_PATHS.card,developmentCount,'Development cards','player-dev-count','Dev'),playerStat(DEVELOPMENT_PATHS.knight,player.knights,'Knights played','player-knight-count','Knights'));if(s.armyHolder===player.id)publicStats.lastElementChild?.classList.add('largest-army-holder');}
 
+  const route=playerStat(ACTION_PATHS.road,routeLength,'Longest road length','player-longest-road','Longest road');
+  if(s.longestHolder===player.id)route.classList.add('award-holder');
   const pieces=document.createElement('div');pieces.className='player-piece-stats';
   pieces.append(
    playerStat(ACTION_PATHS.road,player.roads,'Roads remaining','player-road-left','Road'),
    playerStat(ACTION_PATHS.settlement,player.settlements,'Settlements remaining','player-settlement-left','House'),
    playerStat(ACTION_PATHS.city,player.cities,'Cities remaining','player-city-left','City')
   );
-  const route=playerStat(ACTION_PATHS.road,routeLength,'Longest road length','player-longest-road','Longest road');
-  if(s.longestHolder===player.id)route.classList.add('award-holder');
   if(usesHarborShips(s))pieces.append(shipSupplyStat(s,player.id,'player-ship-count'));
   const awards=document.createElement('div');awards.className='player-awards';
   if(s.longestHolder===player.id)awards.append(playerAward('Longest Road',ACTION_PATHS.road,'award-road'));
   if(usesDevelopmentCards(s)&&s.armyHolder===player.id)awards.append(playerAward('Largest Army',DEVELOPMENT_PATHS.knight,'award-army'));
   const details=document.createElement('details');details.className='player-details';details.dataset.playerId=player.id;details.open=openSeats.has(player.id);
-  const summary=document.createElement('summary');summary.textContent='Pieces & route';details.append(summary);
-  const pieceTitle=document.createElement('strong');pieceTitle.className='player-details-heading';pieceTitle.textContent='Pieces left';details.append(pieceTitle,pieces,route);
+  const summary=document.createElement('summary');summary.textContent='Pieces & route';
+  const pieceTitle=document.createElement('strong');pieceTitle.className='player-details-heading';pieceTitle.textContent='Pieces left';
+  details.append(summary,pieceTitle,pieces,route);
   if(awards.childElementCount)details.append(awards);
   if(s.players.length===4)card.append(header,renderDesktopFourPlayerOverview(s,player,publicVp,handCount,developmentCount,routeLength),publicStats,details);
   else card.append(header,publicStats,details);
@@ -714,7 +733,7 @@ function render(){if(!state)return;const s=state,active=s.players[s.currentSeat]
  // A shared hot-seat device celebrates the table winner. A solo player with bots hears their own result.
  const musicListener=remote?(actor?.id??null):(activeLocalRoom?.humanId??s.winner??viewer);
  roomMusic.setScene(matchMusicScene(s,musicListener),projection?`online:${projection.gameId}`:`local:${localMusicRound}`);
- const chooseMap=el<HTMLButtonElement>('game-change-map');if(!chooseMap.hidden)chooseMap.textContent=s.phase==='finished'?'Next match · choose mode and map':'Abort game · choose mode and map';el('game-status').textContent=`Seed ${s.board.seed}.${remote ? ` Revision ${networkRevision}.` : ''} ${playerName(active.id)}'s turn; phase: ${s.phase}${s.dice?`; dice ${s.dice.join(' + ')}`:''}${s.winner?`; winner: ${s.winner}`:''}.`;
+ const chooseMap=el<HTMLButtonElement>('game-change-map');if(!chooseMap.hidden){const chooseMapLabel=s.phase==='finished'?'Next match · choose mode and map':'Abort game · choose mode and map';chooseMap.textContent=desktopControlsQuery.matches?'⌖':chooseMapLabel;chooseMap.title=chooseMapLabel;chooseMap.setAttribute('aria-label',chooseMapLabel);}el('game-status').textContent=`Seed ${s.board.seed}.${remote ? ` Revision ${networkRevision}.` : ''} ${playerName(active.id)}'s turn; phase: ${s.phase}${s.dice?`; dice ${s.dice.join(' + ')}`:''}${s.winner?`; winner: ${s.winner}`:''}.`;
  el('turn-banner').textContent=isHarbor(s)?`Harbor Co-op · Round ${s.harbor!.round} · ${s.harbor!.outcome==='playing'?playerName(active.id)+"'s turn":s.harbor!.outcome==='won'?'Team victory':'Game over'}`:turnAnnouncement(activityState(s));
  el('classic-how-to-play').hidden=isHarbor(s);
  el('mainland-how-to-play').hidden=boardRequiresShips(s.board.layout);el('twin-capes-how-to-play').hidden=!boardRequiresShips(s.board.layout);
@@ -724,7 +743,7 @@ function render(){if(!state)return;const s=state,active=s.players[s.currentSeat]
  renderPlayerStrip(s,active.id);
  const handCard=el('private-hand-card');handCard.hidden=spectating;handCard.classList.toggle('active-hand',!spectating&&viewer===active.id);
  if(actor)renderPieceSupply(actor);else el('piece-supply').replaceChildren();
- el('players').textContent=s.players.map(p=>`${playerName(p.id)}: ${publicVictoryPoints(s,p.id)} public VP${usesDevelopmentCards(s)&&p.id===viewer?` (${publicVictoryPoints(s,p.id)+p.cards.filter(c=>c.type==='victory-point').length} total)`:''}${usesDevelopmentCards(s)?`, ${p.knights} knights played${s.armyHolder===p.id?' (Largest Army)':''}`:''}, longest road ${longestRoute(s,p.id)}, ${p.roads} roads, ${p.settlements} settlements, ${p.cities} cities remaining, ${projection?.public.players.find(x=>x.id===p.id)?.resources ?? RESOURCES.reduce((n,r)=>n+p.hand[r],0)} resources${usesDevelopmentCards(s)?`, ${projection?.public.players.find(x=>x.id===p.id)?.developmentCards ?? p.cards.length} cards`:''}`).join(' | ');
+ el('players').textContent=s.players.map(p=>`${playerName(p.id)}: ${publicVictoryPoints(s,p.id)} public VP${usesDevelopmentCards(s)&&p.id===viewer?` (${publicVictoryPoints(s,p.id)+p.cards.filter(c=>c.type==='victory-point').length} total)`:''}${usesDevelopmentCards(s)?`, ${p.knights} knights played${s.armyHolder===p.id?' (Largest Army)':''}`:''}, longest road ${longestRoute(s,p.id)}, ${projection?.public.players.find(x=>x.id===p.id)?.resources ?? RESOURCES.reduce((n,r)=>n+p.hand[r],0)} resources${usesDevelopmentCards(s)?`, ${projection?.public.players.find(x=>x.id===p.id)?.developmentCards ?? p.cards.length} cards`:''}`).join(' | ');
  const bank=el('bank');bank.replaceChildren(document.createTextNode('Bank: '),...RESOURCES.map(r=>resourceChip(r,'∞')),...(usesDevelopmentCards(s)?[document.createTextNode(` · Deck: ${projection?.public.deckCount ?? s.deck.length}`)]:[]));el('bonuses').textContent=`Longest route: ${s.longestHolder?playerName(s.longestHolder):'none'}${usesDevelopmentCards(s)?`; largest army: ${s.armyHolder?playerName(s.armyHolder):'none'}`:''}.`;el('cards').hidden=!usesDevelopmentCards(s);
  if(actor){el('hand').replaceChildren(...RESOURCES.map(r=>resourceChip(r,actor.hand[r])));if(usesDevelopmentCards(s))renderDevelopmentCards(el('cards'),actor.cards,s.turn);else el('cards').replaceChildren();}else{el('hand').replaceChildren();el('cards').replaceChildren();}
  const payout=el('roll-payout'),receipt=s.lastRollPayout;
@@ -975,7 +994,7 @@ el('local-randomize-map').onclick=()=>{
  el<HTMLInputElement>('seed').value=String(crypto.getRandomValues(new Uint32Array(1))[0]);
  refreshLocalMapPreview();
 };
-el('reveal').onclick=()=>{el('pass').hidden=true;el('game').hidden=false;render();};
+el('reveal').onclick=()=>{setPageControlsVisible(true);el('pass').hidden=true;el('game').hidden=false;render();};
 el('switch-player').onclick=()=>{if(!state||remote||localBotIds.size)return;const next=prompt(`Pass to which player? ${state.players.map(p=>p.id).join(', ')}`);if(next&&state.players.some(p=>p.id===next)){handoff(next);render();}};
 
 const localBotCount=el<HTMLSelectElement>('local-bot-count'),localSeats=el<HTMLSelectElement>('seats');localBotCount.onchange=()=>{const count=Number(localBotCount.value);if(count>0){localSeats.value=String(count+1);localSeats.disabled=true;localSeats.title='Player count follows the selected number of bots.';}else{localSeats.disabled=false;localSeats.title='';}refreshLocalMapPreview();};localSeats.addEventListener('change',refreshLocalMapPreview);
@@ -1009,7 +1028,7 @@ const network=initializeNetwork({status:connectionStatus,enterRoom:enterNetworkR
  discardPending:()=>{
  discardSubmitted=true;
  if(state?.phase==='discard')render();
-},reset:()=>{
+},reset:()=>{setPageControlsVisible(false);
   clearSupplement();loggedSupplements.clear();remoteActionClock=null;localActionDeadlines.clear();localPaused=false;localPauseAt=0;pendingClockCommand=null;discardSubmitted=false;clearBotTimer();localBotIds=new Set();botTurnKey='';botActionCount=0;activeLocalRoom=null;localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;el('local-restart').hidden=true;el('pass-local-restart').hidden=true;renderedRoadOwners=new Map();renderedBuildings=new Map();renderedRobberHex='';projection=null;networkRevision=0;state=null;targetMode=null;log=[];publicActivity='';lastTurnCue='';pendingActivityAlert='';pendingRollPresentation=null;boardRenderer?.clearRoll();lastWinnerAlert='';if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}if(activityAlertTimer!==null){window.clearTimeout(activityAlertTimer);activityAlertTimer=null;}if(victoryAlertTimer!==null){window.clearTimeout(victoryAlertTimer);victoryAlertTimer=null;}document.querySelector('.turn-alert')?.remove();document.querySelector('.activity-alert')?.remove();document.querySelector('.victory-alert')?.remove();el('game').hidden=!document.body.classList.contains('room-table');
 },snapshot:(value,playerId)=>{
   if(projection&&value.gameId===projection.gameId&&value.revision<networkRevision)return;

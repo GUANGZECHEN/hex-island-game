@@ -37,13 +37,17 @@ async function assertFourSeatDesktopRoster(p,{ships}){
    const fits=(node,parent)=>{const a=node.getBoundingClientRect(),b=parent.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1};
    return {visible:box.width>0&&box.height>0&&box.top>=columnBox.top-1&&box.bottom<=columnBox.bottom+1,nameSize:parseFloat(getComputedStyle(name).fontSize),nameLines:name.getClientRects().length,labelSizes:labels.map(label=>parseFloat(getComputedStyle(label).fontSize)),labelFits:labels.every(label=>fits(label,label.parentElement)),valueSizes:values.map(value=>parseFloat(getComputedStyle(value).fontSize)),valueFits:values.every(value=>fits(value,value.parentElement)),valueBounds:values.map(value=>{const a=value.getBoundingClientRect(),b=value.parentElement.getBoundingClientRect();return {text:value.textContent,left:a.left,right:a.right,cellLeft:b.left,cellRight:b.right,top:a.top,bottom:a.bottom,cellTop:b.top,cellBottom:b.bottom}}),iconSizes:icons.map(icon=>{const r=icon.getBoundingClientRect();return [r.width,r.height]}),top:box.top};
   });
-  return {cards,stripOverflow:strip.scrollHeight-strip.clientHeight,columnOverflow:column.scrollHeight-column.clientHeight,details:[...document.querySelectorAll('.compact-player-card .player-details')].map(details=>getComputedStyle(details).display),publicCounts:[...document.querySelectorAll('.compact-player-card .player-compact-public-stats')].map(row=>row.children.length),pieceCounts:[...document.querySelectorAll('.compact-player-card .player-compact-piece-stats')].map(row=>row.children.length),awards:[...document.querySelectorAll('.compact-player-card [data-award]')].map(node=>node.dataset.award)};
+  const leftPieces=[...document.querySelectorAll('.compact-player-card .player-road-left,.compact-player-card .player-settlement-left,.compact-player-card .player-city-left,.compact-player-card .player-ship-count')];
+  return {cards,stripOverflow:strip.scrollHeight-strip.clientHeight,columnOverflow:column.scrollHeight-column.clientHeight,details:[...document.querySelectorAll('.compact-player-card .player-details')].map(details=>getComputedStyle(details).display),publicCounts:[...document.querySelectorAll('.compact-player-card .player-compact-public-stats')].map(row=>row.children.length),routeCounts:[...document.querySelectorAll('.compact-player-card .player-compact-route-stats .player-longest-road')].map(()=>1),leftPieceCounts:leftPieces.length,leftPieceVisibleCount:leftPieces.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'}).length,rightPieceCount:document.querySelectorAll('#piece-supply .player-stat').length,awards:[...document.querySelectorAll('.compact-player-card [data-award]')].map(node=>node.dataset.award)};
  });
  assert.ok(metrics.cards.every(card=>card.visible&&card.nameSize>=16&&card.nameLines===1&&card.labelSizes.every(size=>size>=13)&&card.labelFits&&card.valueSizes.every(size=>size>=20)&&card.valueFits&&card.iconSizes.every(([width,height])=>width>=24&&height>=24)),JSON.stringify(metrics));
  assert.ok(metrics.stripOverflow<=1&&metrics.columnOverflow<=1,JSON.stringify(metrics));
  assert.ok(metrics.details.every(display=>display==='none'),'desktop compact mode hides duplicate disclosure content');
  assert.deepEqual(metrics.publicCounts,[4,4,4,4]);
- assert.deepEqual(metrics.pieceCounts,Array(4).fill(ships?5:4));
+ assert.deepEqual(metrics.routeCounts,[1,1,1,1]);
+ assert.equal(metrics.leftPieceCounts,ships?16:12,'four-seat mobile-compatible details retain remaining piece nodes');
+ assert.equal(metrics.leftPieceVisibleCount,0,'four-seat desktop keeps remaining pieces out of the visible left overview');
+ assert.equal(metrics.rightPieceCount,ships?4:3,'private hand owns the remaining piece counters');
  assert.ok(metrics.awards.every(label=>label==='Longest Road'||label==='Largest Army'),'award ownership stays marked in compact counters');
  check(`Four-seat desktop roster fits with ships ${ships?'on':'off'}`,metrics);
 }
@@ -66,6 +70,12 @@ try{
   await four.close();
  }
  await startGame(page);
+ assert.equal(await page.locator('#page-controls #sound-toggle').count(),1,'sound control lives in the page header');
+ assert.equal(await page.locator('#page-controls #turn-clock-pause').count(),1,'pause control lives in the page header');
+ assert.equal(await page.locator('#turn-action-clock #turn-clock-pause').count(),0,'board clock keeps its dimensions without the pause control');
+ assert.equal(await page.locator('#turn-card #sound-toggle, #turn-card #game-restart, #turn-card #game-change-map, #turn-card #local-restart, #turn-card #local-change-map').count(),0,'management controls are removed from the turn card');
+ assert.doesNotMatch((await page.locator('#players').textContent())??'',/\b(?:roads?|settlements?|cities?)\s+(?:left|remaining)/i,'left ledger does not duplicate private piece inventory');
+ check('Header controls retain their original IDs and single DOM ownership');
  assert.equal(await page.locator('#player-strip .player-summary').count(),6);
  const board=page.locator('#board');
  await page.evaluate(()=>{window.__tabletopCanvas=document.querySelector('#board canvas');});
@@ -107,8 +117,23 @@ try{
    const sizes=await seat.locator('.player-public-stats .player-stat-value').evaluateAll(nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)));
    assert.equal(sizes.length,4);assert.ok(sizes.every(size=>size>=20),`seat ${i+1} main counts: ${sizes}`);
    assert.equal(await seat.locator('.resource-chip, .resource-icon').count(),0,'public roster never displays resource faces');
-   const house=seat.locator('.player-settlement-left .player-stat-label');assert.equal(await house.textContent(),'House');
-   assert.equal(await house.evaluate(label=>{const range=document.createRange();range.selectNodeContents(label);return range.getClientRects().length;}),1,'House label stays on one line');
+   const leftPieces=seat.locator('.player-road-left, .player-settlement-left, .player-city-left, .player-ship-count');
+   assert.equal(await leftPieces.count(),4,'mobile and six-seat details retain all remaining piece counters');
+   const visibleLeftPieces=await leftPieces.evaluateAll(nodes=>nodes.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'}).length);
+   assert.equal(visibleLeftPieces,width>1100?0:4,`remaining-piece visibility matches ${width}px layout`);
+   const heading=seat.locator('.player-details-heading');
+   assert.equal(await heading.textContent(),'Pieces left','mobile keeps the original pieces heading');
+   assert.equal(await heading.isVisible(),width<=1100,'Pieces left heading visibility matches the responsive layout');
+   assert.equal(await seat.locator('.player-longest-road').count(),1,'longest road remains public');
+   const route=seat.locator('.player-longest-road .player-stat-label');assert.equal(await route.textContent(),'Longest road');
+   assert.equal(await route.evaluate(label=>{const range=document.createRange();range.selectNodeContents(label);return range.getClientRects().length;}),1,'Longest road label stays on one line');
+  }
+  if(width===390){
+   assert.equal(await page.locator('#turn-card #sound-toggle').count(),1,'mobile keeps sound in the original turn card');
+   assert.equal(await page.locator('#turn-card #game-restart, #turn-card #game-change-map, #turn-card #local-restart, #turn-card #local-change-map').count(),4,'mobile keeps management controls in the original turn card');
+   assert.equal(await page.locator('#turn-action-clock #turn-clock-pause').count(),1,'mobile keeps pause in the original board clock');
+   assert.equal(await page.locator('#page-controls > #sound-toggle, #page-controls > #turn-clock-pause, #page-controls > #game-restart, #page-controls > #game-change-map, #page-controls > #local-restart, #page-controls > #local-change-map').count(),0,'mobile header does not duplicate relocated controls');
+   check('Mobile control placement remains in the original game surfaces');
   }
   const metrics=await page.evaluate(()=>{
    const strip=document.querySelector('#player-strip');

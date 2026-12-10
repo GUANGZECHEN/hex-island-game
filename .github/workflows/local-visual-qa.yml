@@ -85,9 +85,19 @@ jobs:
       - name: Verify illustrated tabletop UI
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true' && steps.scope.outputs.catchup_fixture != 'true'
         run: node scripts/qa-tabletop-ui.mjs
+      - name: Verify development card face art
+        if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true' && steps.scope.outputs.catchup_fixture != 'true'
+        run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-development-card-art.mjs
       - name: Verify bot catch-up supplement timing
         if: steps.scope.outputs.e2e_fixture != 'true'
         run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-bot-catch-up.mjs
+      - name: Verify persistent action availability
+        if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.supplemental != 'true'
+        run: node scripts/qa-persistent-actions.mjs
+      - name: Verify compact costs
+        if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true'
+        run: |
+          node scripts/qa-compact-actions.mjs
       - name: Verify trade camera and board stability
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true'
         run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-trade-camera.mjs
@@ -124,13 +134,6 @@ jobs:
       - name: Verify catch-up supplement timing and exact awards in 3D and 2D
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true'
         run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-catch-up.mjs
-      - name: Verify persistent action availability
-        if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.supplemental != 'true'
-        run: node scripts/qa-persistent-actions.mjs
-      - name: Verify compact costs
-        if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true'
-        run: |
-          node scripts/qa-compact-actions.mjs
       - name: Save screenshots and test reports
         if: always()
         uses: actions/upload-artifact@v4

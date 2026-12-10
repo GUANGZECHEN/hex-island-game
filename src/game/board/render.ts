@@ -84,14 +84,14 @@ function appendTerrainArt(group:SVGElement,terrain:HexSetup['terrain'],cx:number
 }
 function pipCount(token:number){return token===2||token===12?1:token===3||token===11?2:token===4||token===10?3:token===5||token===9?4:5;}
 function appendNumberToken(group:SVGElement,cx:number,cy:number,token:number){
-  const high=token===6||token===8,centerY=cy+.39;
+  const high=token===6||token===8,blue=token===5||token===9,centerY=cy+.39;
   group.append(node('circle',{cx:String(cx),cy:String(centerY+.035),r:'.31',class:'island-token-shadow'}));
-  group.append(node('circle',{cx:String(cx),cy:String(centerY),r:'.30',class:`island-token${high?' island-token-high':''}`}));
-  group.append(node('circle',{cx:String(cx),cy:String(centerY),r:'.255',class:`island-token-rim${high?' island-token-rim-high':''}`}));
-  const label=node('text',{x:String(cx),y:String(centerY-.045),'text-anchor':'middle','dominant-baseline':'central',class:`island-number${high?' island-number-red':''}`});
+  group.append(node('circle',{cx:String(cx),cy:String(centerY),r:'.30',class:`island-token${high?' island-token-high':blue?' island-token-blue':''}`}));
+  group.append(node('circle',{cx:String(cx),cy:String(centerY),r:'.255',class:`island-token-rim${high?' island-token-rim-high':blue?' island-token-rim-blue':''}`}));
+  const label=node('text',{x:String(cx),y:String(centerY-.045),'text-anchor':'middle','dominant-baseline':'central',class:`island-number${high?' island-number-red':blue?' island-number-blue':''}`});
   label.textContent=String(token);group.append(label);
   const count=pipCount(token),spacing=.065,start=cx-((count-1)*spacing)/2;
-  for(let i=0;i<count;i++)group.append(node('circle',{cx:String(start+i*spacing),cy:String(centerY+.155),r:'.018',class:`island-token-pip${high?' island-token-pip-high':''}`}));
+  for(let i=0;i<count;i++)group.append(node('circle',{cx:String(start+i*spacing),cy:String(centerY+.155),r:'.018',class:`island-token-pip${high?' island-token-pip-high':blue?' island-token-pip-blue':''}`}));
 }
 function appendRobber(group:SVGElement,cx:number,cy:number){
   const y=cy+.39,marker=node('g',{class:'robber-marker','data-robber-marker':'true','aria-label':'Robber blocks production on this tile'});
