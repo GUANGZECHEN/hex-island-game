@@ -32,7 +32,7 @@ async function assertDesktopCompactRoster(p,{seats,ships}){
  assert.equal(await p.locator('#player-strip[data-compact-roster="true"] .compact-player-card').count(),seats,`${seats}-seat desktop mode marks the compact roster`);
  assert.equal(await p.locator('.compact-player-card').count(),seats,`${seats}-seat desktop mode uses compact cards`);
  const metrics=await p.evaluate(()=>{
-  const strip=document.querySelector('#player-strip');
+  const strip=document.querySelector('#player-strip'),column=document.querySelector('.board-player-column');
   const cards=[...document.querySelectorAll('.compact-player-card')].map(card=>{
    const box=card.getBoundingClientRect(),stripBox=strip.getBoundingClientRect(),name=card.querySelector('.player-summary-name'),labels=[...card.querySelectorAll('.player-compact-public-stats .player-stat-label')],values=[...card.querySelectorAll('.player-compact-overview .player-stat-value')],icons=[...card.querySelectorAll('.player-compact-overview .tabletop-icon')];
    const fits=(node,parent)=>{const a=node.getBoundingClientRect(),b=parent.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1};
