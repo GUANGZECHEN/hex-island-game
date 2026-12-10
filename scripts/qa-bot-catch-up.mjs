@@ -195,6 +195,9 @@ try{
     assert.equal(Object.values(state.buildings).filter(b=>b.playerId===initial.id&&b.kind==='ship').length,scenario==='third'?3:1);
     assert.ok((await page.evaluate(()=>window.__botCatchUp.logs())).some(line=>/built a ship/i.test(line)),'public log records bot ship');
     const botCard=page.locator('#player-strip .player-summary').filter({hasText:initial.id});
+    const botDetails=botCard.locator('.player-details');
+    if(await botDetails.evaluate(details=>!details.open))await botDetails.locator('summary').click();
+    assert.equal(await botDetails.evaluate(details=>details.open),true,'bot public details must open before checking ship supply');
     assert.match(await botCard.locator('.player-ship-count').innerText(),/∞/,'public ship supply remains unlimited');
     if(mode==='2d')assert.equal(await page.locator('#board [data-vertex-id="'+build.vertexId+'"][data-building-kind="ship"]').count(),1,'SVG displays the ship');
     else assert.ok((await page.evaluate(()=>window.__hex3D.inspect())).buildings.some(([vertex,piece])=>vertex===build.vertexId&&piece.kind==='ship'),'3D board displays the ship');

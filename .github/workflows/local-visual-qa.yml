@@ -85,6 +85,9 @@ jobs:
       - name: Verify illustrated tabletop UI
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true' && steps.scope.outputs.catchup_fixture != 'true'
         run: node scripts/qa-tabletop-ui.mjs
+      - name: Verify bot catch-up supplement timing
+        if: steps.scope.outputs.e2e_fixture != 'true'
+        run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-bot-catch-up.mjs
       - name: Verify trade camera and board stability
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true'
         run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-trade-camera.mjs
@@ -121,9 +124,6 @@ jobs:
       - name: Verify catch-up supplement timing and exact awards in 3D and 2D
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true'
         run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-catch-up.mjs
-      - name: Verify bot catch-up supplement timing
-        if: steps.scope.outputs.e2e_fixture != 'true'
-        run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-bot-catch-up.mjs
       - name: Verify persistent action availability
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.supplemental != 'true'
         run: node scripts/qa-persistent-actions.mjs

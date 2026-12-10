@@ -350,6 +350,31 @@ function playerStat(path:string,count:number|string,title:string,className:strin
  const number=document.createElement('span');number.className='player-stat-value';number.textContent=String(count);item.append(number);
  if(label){const tag=document.createElement('span');tag.className='player-stat-label';tag.textContent=label;item.append(tag);}return item;
 }
+function renderDesktopFourPlayerOverview(s:GameState,player:GameState['players'][number],publicVp:number,handCount:number,developmentCount:number,routeLength:number){
+ const overview=document.createElement('div');overview.className='player-compact-overview';overview.setAttribute('aria-label','Desktop public overview');
+ const publicStats=document.createElement('div');publicStats.className='player-compact-public-stats';
+ publicStats.append(
+  playerStat(ACTION_PATHS.victory,publicVp,'Public victory points','player-vp-count','VP'),
+  playerStat(ACTION_PATHS.hand,handCount,'Resource cards','player-hand-count','Cards')
+ );
+ if(usesDevelopmentCards(s)){
+  publicStats.append(playerStat(ACTION_PATHS.card,developmentCount,'Development cards','player-dev-count','Dev'));
+  const knights=playerStat(DEVELOPMENT_PATHS.knight,player.knights,'Knights played','player-knight-count','Knights');
+  if(s.armyHolder===player.id){knights.classList.add('largest-army-holder');knights.dataset.award='Largest Army';knights.title='Knights played · Largest Army holder';knights.setAttribute('aria-label',`Knights played: ${player.knights} · Largest Army holder`);}
+  publicStats.append(knights);
+ }
+ const pieces=document.createElement('div');pieces.className='player-compact-piece-stats';
+ pieces.append(
+  playerStat(ACTION_PATHS.road,player.roads,'Roads remaining','player-road-left','Road'),
+  playerStat(ACTION_PATHS.settlement,player.settlements,'Settlements remaining','player-settlement-left','House'),
+  playerStat(ACTION_PATHS.city,player.cities,'Cities remaining','player-city-left','City')
+ );
+ if(usesHarborShips(s))pieces.append(shipSupplyStat(s,player.id,'player-ship-count'));
+ const route=playerStat(ACTION_PATHS.road,routeLength,'Longest road length','player-longest-road','Route');
+ if(s.longestHolder===player.id){route.classList.add('award-holder');route.dataset.award='Longest Road';route.title='Longest road length · Longest Road holder';route.setAttribute('aria-label',`Longest road length: ${routeLength} · Longest Road holder`);}
+ pieces.append(route);
+ overview.append(publicStats,pieces);return overview;
+}
 function shipSupplyStat(s:GameState,playerId:string,className:string){
  return playerStat(ACTION_PATHS.ship,shipsRemaining(s,playerId)===Infinity?'∞':'','Unlimited ships',className,'Ship');
 }
@@ -506,20 +531,20 @@ function renderPlayerStrip(s:GameState,activeId:string){
  const strip=el('player-strip');
  const openSeats=new Set(Array.from(strip.querySelectorAll<HTMLDetailsElement>('details[open]')).map(details=>details.dataset.playerId));
  const focusedSeat=(document.activeElement as HTMLElement | null)?.closest<HTMLDetailsElement>('details')?.dataset.playerId;
- const scrollLeft=strip.scrollLeft,scrollTop=strip.scrollTop;strip.replaceChildren();strip.dataset.playerCount=String(s.players.length);
+ const scrollLeft=strip.scrollLeft,scrollTop=strip.scrollTop;strip.replaceChildren();strip.dataset.playerCount=String(s.players.length);strip.dataset.compactRoster=s.players.length===4?'true':'false';
  for(const player of s.players){
   const publicPlayer=projection?.public.players.find(p=>p.id===player.id);
   const handCount=publicPlayer?.resources ?? RESOURCES.reduce((sum,r)=>sum+player.hand[r],0);
   const developmentCount=publicPlayer?.developmentCards ?? player.cards.length;
   const publicVp=publicVictoryPoints(s,player.id),routeLength=longestRoute(s,player.id);
   const card=document.createElement('div');
-  card.className=`player-summary player-${player.seat+1}${player.id===activeId?' active-player':''}${player.id===viewer?' local-player':''}`;
+  card.className=`player-summary player-${player.seat+1}${player.id===activeId?' active-player':''}${player.id===viewer?' local-player':''}${s.players.length===4?' compact-player-card':''}`;
   card.dataset.seat=String(player.seat+1);
   card.setAttribute('aria-label',`${playerName(player.id)}${player.id===viewer?', you':''}: ${handCount} resource cards, ${usesDevelopmentCards(s)?`${developmentCount} development cards, ${player.knights} knights played, `:''}${publicVp} public victory points, ${player.roads} roads, ${player.settlements} settlements, ${player.cities} cities remaining, longest road ${routeLength}${usesDevelopmentCards(s)&&s.armyHolder===player.id?', largest army holder':''}${player.id===activeId?', current turn':''}`);
 
   const header=document.createElement('div');header.className='player-summary-header';
   const marker = playerMarker(player.seat);
-  const name=document.createElement('span');name.className='player-summary-name';const shown=playerName(player.id);name.textContent=player.id===viewer?`${shown} · You`:shown;
+  const name=document.createElement('span');name.className='player-summary-name';const shown=playerName(player.id);name.textContent=player.id===viewer?`${shown} · You`:shown;name.title=player.id===viewer?`${shown} · You`:shown;name.setAttribute('aria-label',name.title);
   header.append(marker,name);
   if(player.id===activeId){const turn=document.createElement('span');turn.className='player-turn-badge';turn.textContent='Turn';header.append(turn);}
 
@@ -545,7 +570,10 @@ function renderPlayerStrip(s:GameState,activeId:string){
   const details=document.createElement('details');details.className='player-details';details.dataset.playerId=player.id;details.open=openSeats.has(player.id);
   const summary=document.createElement('summary');summary.textContent='Pieces & route';details.append(summary);
   const pieceTitle=document.createElement('strong');pieceTitle.className='player-details-heading';pieceTitle.textContent='Pieces left';details.append(pieceTitle,pieces,route);
-  if(awards.childElementCount)details.append(awards);card.append(header,publicStats,details);strip.append(card);
+  if(awards.childElementCount)details.append(awards);
+  if(s.players.length===4)card.append(header,renderDesktopFourPlayerOverview(s,player,publicVp,handCount,developmentCount,routeLength),publicStats,details);
+  else card.append(header,publicStats,details);
+  strip.append(card);
  }
  strip.scrollLeft=scrollLeft;strip.scrollTop=scrollTop;
  if(focusedSeat)Array.from(strip.querySelectorAll<HTMLDetailsElement>('details')).find(details=>details.dataset.playerId===focusedSeat)?.querySelector('summary')?.focus({preventScroll:true});

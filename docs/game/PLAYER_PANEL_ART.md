@@ -35,3 +35,13 @@ Verify the following on the actual application, not solely on a large concept sh
 7. TypeScript, the required repository test suite and production compilation pass. Record browser checks and any remaining limitations in the delivery report.
 
 Publication uses the existing `game/mvp` workflow under the standing authorization in AGENTS.md; verify the deployed revision. No automatic merge into `main` is part of this task.
+
+## Follow-up: four-seat desktop roster fit (2026-12-10)
+
+Architect classification: `simple`. This is a localized, reversible presentation change in the existing player roster: it adds no rule, state, privacy, network, persistence or board/camera behavior.
+
+On desktop (`min-width: 1101px`) with exactly four seated players, each player card exposes a compact public overview without opening or scrolling a disclosure. The overview keeps the four applicable public counters in one horizontal row and places remaining roads, houses, cities, optional ships and longest-road length in a second always-visible illustrated row. Primary values remain at least 20px, names remain at least 16px with ellipsis and a full tooltip for long names, public labels remain at least 13px, and useful illustrations remain at least 24px. Longest Road and Largest Army ownership remains visibly marked on the corresponding compact counter and in its accessible label/title.
+
+The existing accessible `<details>` content is retained for ordinary two/three-seat desktop games, mobile widths and five/six-seat games. In the four-seat desktop mode only, the alternate overview is visible and the disclosure is `display:none`, so the same public fields are not exposed twice to assistive technology. This follow-up does not alter the public projection: development and knight counters remain conditional, ship supply remains unlimited where the rules enable it, and no private resource identities are added.
+
+Acceptance includes geometry checks at 1280×720, 1366×768, 1440×900 and 1920×1080: all four cards and their public counters, remaining pieces and longest route are simultaneously visible; the roster and player column do not vertically scroll; names and labels do not increase card height; and the ships-on/off variants retain the correct number of piece columns. Existing mobile and six-seat checks continue to assert horizontal/vertical reachability and roster scrolling. Browser checks depend on the available Chromium runtime; typecheck, build and focused static assertions remain required when a browser is unavailable.

@@ -32,6 +32,125 @@
 #game .player-longest-road .player-stat-label{font-size:.875rem;letter-spacing:0}
 #game .player-award{font-size:.72rem;padding:.2rem .4rem}
 
+/* Four-seat desktop roster: a non-interactive public overview keeps every
+   piece count and the longest route in the card without opening a disclosure.
+   The ordinary details remain the source of truth for mobile and 5–6 seats. */
+.player-compact-overview{display:none}
+@media(min-width:1101px){
+ #game.board-workspace .board-stage:has(#player-strip[data-compact-roster="true"]){grid-template-columns:280px minmax(0,1fr) minmax(330px,400px)}
+ #game.board-workspace .board-stage #player-strip[data-compact-roster="true"]{
+  overflow-y:auto;
+  gap:.28rem;
+ }
+ #game.board-workspace .board-stage #player-strip .compact-player-card[data-seat]{
+  padding:.18rem .3rem;
+ }
+ #game.board-workspace .board-stage #player-strip .compact-player-card .player-summary-header{min-height:1.4rem;gap:.25rem}
+ #game.board-workspace .board-stage #player-strip .compact-player-card .player-marker{width:1.4rem;height:1.4rem}
+ #game.board-workspace .board-stage #player-strip .compact-player-card .player-summary-name{
+  min-width:0;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-size:1rem;
+ }
+ #game .compact-player-card .player-details{display:none}
+ #game .compact-player-card .player-public-stats{display:none}
+ #game .compact-player-card .player-compact-overview{display:block;margin-top:.12rem}
+ #game .player-compact-public-stats,
+ #game .player-compact-piece-stats{
+  display:grid;
+  gap:.2rem;
+  min-width:0;
+ }
+ #game .player-compact-public-stats{grid-template-columns:repeat(4,minmax(0,1fr));padding-top:0}
+ #game .player-compact-public-stats:not(:has(.player-dev-count)){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #game .player-compact-piece-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:.1rem;padding-top:.1rem;border-top:1px dashed #d8d5c8}
+ #game .player-compact-piece-stats:has(.player-ship-count){grid-template-columns:repeat(5,minmax(0,1fr))}
+ #game .player-compact-public-stats .player-stat,
+ #game .player-compact-piece-stats .player-stat{
+  display:grid;
+  grid-template-columns:1.5rem minmax(0,1fr);
+  grid-template-rows:1.5rem .8125rem;
+  align-items:center;
+  justify-items:start;
+  min-width:0;
+  padding:.08rem .06rem;
+  border:1px solid #eadfca;
+  border-radius:.35rem;
+  background:#fffaf0;
+  color:#25372e;
+ }
+ #game .player-compact-piece-stats .player-stat{grid-template-rows:1.5rem}
+ #game .player-compact-public-stats .tabletop-icon,
+ #game .player-compact-piece-stats .tabletop-icon{width:1.5rem;height:1.5rem;grid-row:1/2}
+ #game .player-compact-public-stats .player-stat-value,
+ #game .player-compact-piece-stats .player-stat-value{
+  min-width:0;
+  font-size:1.25rem;
+  line-height:1;
+  font-weight:850;
+  font-variant-numeric:tabular-nums;
+ }
+ #game .player-compact-public-stats .player-stat-label,
+ #game .player-compact-piece-stats .player-stat-label{
+  grid-column:1/-1;
+  min-width:0;
+  width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-size:.8125rem;
+  line-height:1;
+  letter-spacing:0;
+  color:#526055;
+  font-weight:700;
+  text-align:center;
+ }
+ #game .player-compact-piece-stats .player-stat-label{display:none}
+ #game .player-compact-piece-stats .player-longest-road{position:relative;margin-top:0;border-color:#b8aa83;background:#f6f1df}
+ #game .player-compact-piece-stats .player-longest-road::before{content:'LR';position:absolute;left:.05rem;top:.02rem;z-index:1;padding:0 .08rem;border-radius:.15rem;background:#f6f1df;color:#6b5c3d;font-size:.58rem;line-height:.8rem;font-weight:900}
+ #game .player-compact-public-stats .player-vp-count .player-stat-value{color:#795716}
+ #game .player-compact-public-stats .player-stat[data-award],
+ #game .player-compact-piece-stats .player-stat[data-award]{
+  border-color:#d0a43c;
+  background:#f7e5a5;
+  box-shadow:inset 0 0 0 1px #fff4c8;
+ }
+ #game .player-compact-public-stats .player-stat[data-award]::after,
+ #game .player-compact-piece-stats .player-stat[data-award]::after{
+  content:'★';
+  position:absolute;
+  top:-.22rem;
+  right:-.18rem;
+  display:grid;
+  place-items:center;
+  width:.85rem;
+  height:.85rem;
+  border:1px solid #b78c34;
+  border-radius:50%;
+  background:#fff3bd;
+  color:#765500;
+  font-size:.58rem;
+  line-height:1;
+ }
+ #game .player-compact-public-stats .player-stat[data-award],
+ #game .player-compact-piece-stats .player-stat[data-award]{position:relative}
+}
+@media(min-width:1101px) and (max-height:680px){
+ /* Keep the four-seat overview usable on short laptop windows while retaining
+    the same 20px values, 13px public labels and 24px artwork. */
+ #game.board-workspace .board-stage #player-strip[data-compact-roster="true"]{gap:.12rem}
+ #game.board-workspace .board-stage #player-strip .compact-player-card[data-seat]{padding:.1rem .25rem}
+ #game .compact-player-card .player-compact-overview{margin-top:0}
+ #game .compact-player-card .player-compact-piece-stats{margin-top:0;padding-top:0}
+ body:has(#player-strip[data-compact-roster="true"]) .site-header .eyebrow,
+ body:has(#player-strip[data-compact-roster="true"]) .board-heading .eyebrow{display:none}
+ body:has(#player-strip[data-compact-roster="true"]) .site-header h1{font-size:1.25rem;margin:.05rem 0}
+ body:has(#player-strip[data-compact-roster="true"]) .board-heading h2{font-size:.95rem}
+ body:has(#player-strip[data-compact-roster="true"]) .board-announcements{min-height:2.3rem;margin:.1rem 0 .15rem}
+}
+
 #game.board-workspace .board-command-column #private-hand-card{background:linear-gradient(145deg,#fffdf5,#f5ead5);border-color:#d8c7a7;padding:.45rem}
 #game.board-workspace .board-command-column #private-hand-card .panel-heading h2{font-size:1rem}
 #game.board-workspace .board-command-column #private-hand-card #hand{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.2rem}

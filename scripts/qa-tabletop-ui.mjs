@@ -13,19 +13,39 @@ const check=(name,details={})=>{report.checks.push({name,pass:true,...details});
 const url=new URL(process.env.QA_URL||'http://127.0.0.1:4176/hex-island-game/');
 url.searchParams.set('qa3d','1');
 let server,browser,page;
-async function startGame(p,{coop=false}={}){
+async function startGame(p,{coop=false,seats=6,ships=true,board='expanded-expanded'}={}){
  await p.goto(url.href,{waitUntil:'networkidle'});
  await p.locator('#local-room-create').click();
  if(coop)await p.locator('#local-game-mode').selectOption('harbor-coop');
  else{
-  await p.locator('#local-board-version').selectOption('expanded-expanded');
-  await p.locator('#seats').selectOption('6');
-  await p.locator('#local-rule-ships').check();
+  await p.locator('#local-board-version').selectOption(board);
+  await p.locator('#seats').selectOption(String(seats));
+  if(ships)await p.locator('#local-rule-ships').check();
+  else await p.locator('#local-rule-ships').uncheck();
  }
  await p.locator('#start').click();
  if(await p.locator('#pass').isVisible())await p.locator('#reveal').click();
  await p.locator('#player-strip .player-summary').first().waitFor();
  await p.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d'&&window.__hex3D.inspect().frames>0,null,{timeout:30000});
+}
+async function assertFourSeatDesktopRoster(p,{ships}){
+ assert.equal(await p.locator('#player-strip[data-compact-roster="true"] .compact-player-card').count(),4,'four-seat desktop mode uses compact cards');
+ const metrics=await p.evaluate(()=>{
+  const strip=document.querySelector('#player-strip'),column=document.querySelector('.board-player-column');
+  const cards=[...document.querySelectorAll('.compact-player-card')].map(card=>{
+   const box=card.getBoundingClientRect(),columnBox=column.getBoundingClientRect(),name=card.querySelector('.player-summary-name'),labels=[...card.querySelectorAll('.player-compact-public-stats .player-stat-label')],values=[...card.querySelectorAll('.player-compact-overview .player-stat-value')],icons=[...card.querySelectorAll('.player-compact-overview .tabletop-icon')];
+   const fits=(node,parent)=>{const a=node.getBoundingClientRect(),b=parent.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1};
+   return {visible:box.width>0&&box.height>0&&box.top>=columnBox.top-1&&box.bottom<=columnBox.bottom+1,nameSize:parseFloat(getComputedStyle(name).fontSize),nameLines:name.getClientRects().length,labelSizes:labels.map(label=>parseFloat(getComputedStyle(label).fontSize)),labelFits:labels.every(label=>fits(label,label.parentElement)),valueSizes:values.map(value=>parseFloat(getComputedStyle(value).fontSize)),valueFits:values.every(value=>fits(value,value.parentElement)),iconSizes:icons.map(icon=>{const r=icon.getBoundingClientRect();return [r.width,r.height]}),top:box.top};
+  });
+  return {cards,stripOverflow:strip.scrollHeight-strip.clientHeight,columnOverflow:column.scrollHeight-column.clientHeight,details:[...document.querySelectorAll('.compact-player-card .player-details')].map(details=>getComputedStyle(details).display),publicCounts:[...document.querySelectorAll('.compact-player-card .player-compact-public-stats')].map(row=>row.children.length),pieceCounts:[...document.querySelectorAll('.compact-player-card .player-compact-piece-stats')].map(row=>row.children.length),awards:[...document.querySelectorAll('.compact-player-card [data-award]')].map(node=>node.dataset.award)};
+ });
+ assert.ok(metrics.cards.every(card=>card.visible&&card.nameSize>=16&&card.nameLines===1&&card.labelSizes.every(size=>size>=13)&&card.labelFits&&card.valueSizes.every(size=>size>=20)&&card.valueFits&&card.iconSizes.every(([width,height])=>width>=24&&height>=24)),JSON.stringify(metrics));
+ assert.ok(metrics.stripOverflow<=1&&metrics.columnOverflow<=1,JSON.stringify(metrics));
+ assert.ok(metrics.details.every(display=>display==='none'),'desktop compact mode hides duplicate disclosure content');
+ assert.deepEqual(metrics.publicCounts,[4,4,4,4]);
+ assert.deepEqual(metrics.pieceCounts,Array(4).fill(ships?5:4));
+ assert.ok(metrics.awards.every(label=>label==='Longest Road'||label==='Largest Army'),'award ownership stays marked in compact counters');
+ check(`Four-seat desktop roster fits with ships ${ships?'on':'off'}`,metrics);
 }
 try{
  if(!process.env.QA_URL){
@@ -35,6 +55,16 @@ try{
  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
  page.on('pageerror',error=>report.errors.push(String(error)));
+ for(const ships of [true,false]){
+  const four=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
+  four.on('pageerror',error=>report.errors.push(String(error)));
+  await startGame(four,{seats:4,ships,board:'standard'});
+  for(const [width,height] of [[1280,640],[1280,720],[1366,650],[1366,768],[1440,900],[1920,1080]]){
+   await four.setViewportSize({width,height});await delay(120);
+   await assertFourSeatDesktopRoster(four,{ships});
+  }
+  await four.close();
+ }
  await startGame(page);
  assert.equal(await page.locator('#player-strip .player-summary').count(),6);
  const board=page.locator('#board');
