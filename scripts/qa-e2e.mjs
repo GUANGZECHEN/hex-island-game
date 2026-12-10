@@ -563,16 +563,16 @@ try{
     if(await actor.locator('#hand [data-resource-icon]').count()!==5)throw new Error(`Resource icons missing at ${width}px.`);
     if(await actor.locator('#player-strip .player-summary').count()!==2)throw new Error(`Player summary missing at ${width}px.`);
     if(await actor.locator('#player-strip .active-player').count()!==1)throw new Error(`Active player highlight missing at ${width}px.`);
-    if(await actor.locator('#player-strip .player-dev-count').count()!==2)throw new Error(`Development-card counts missing at ${width}px.`);
-    if(await actor.locator('#player-strip .player-knight-count').count()!==2)throw new Error(`Played-knight counts missing at ${width}px.`);
-    if(await actor.locator('#player-strip .player-vp-count').count()!==2)throw new Error(`Public victory points missing at ${width}px.`);
+    if(await actor.locator('#player-strip .player-dev-count:visible').count()!==2)throw new Error(`Development-card counts missing at ${width}px.`);
+    if(await actor.locator('#player-strip .player-knight-count:visible').count()!==2)throw new Error(`Played-knight counts missing at ${width}px.`);
+    if(await actor.locator('#player-strip .player-vp-count:visible').count()!==2)throw new Error(`Public victory points missing at ${width}px.`);
     if(await actor.locator('.board-stage #player-strip').count()!==1)throw new Error(`Player HUD is not attached to the board at ${width}px.`);
     if(width<=760){
      const details=actor.locator('#player-strip .player-details');
      for(let i=0;i<await details.count();i++)if(!await details.nth(i).evaluate(node=>node.open))await details.nth(i).locator('summary').click();
      for(const selector of ['.player-road-left','.player-settlement-left','.player-city-left'])if(await actor.locator(`#player-strip ${selector}:visible`).count()!==2)throw new Error(`Mobile disclosure omitted public piece status ${selector} at ${width}px.`);
     }else for(const selector of ['.player-road-left','.player-settlement-left','.player-city-left'])if(await actor.locator(`#player-strip ${selector}:visible`).count()!==0)throw new Error(`Remaining piece stock leaked into public cards at ${width}px.`);
-    if(await actor.locator('#player-strip .player-longest-road').count()!==2)throw new Error(`Public longest-road status missing at ${width}px.`);
+    if(await actor.locator('#player-strip .player-longest-road:visible').count()!==2)throw new Error(`Public longest-road status missing at ${width}px.`);
     if(await actor.locator('#piece-supply .supply-settlement').count()!==1||await actor.locator('#piece-supply .supply-city').count()!==1)throw new Error(`Local building supply missing at ${width}px.`);
     if(!(await actor.locator('#turn-banner').textContent())?.includes('Player 2'))throw new Error(`Board turn banner missing at ${width}px.`);
     if(await actor.locator('#board [data-port-type] .port-pier-leg').count()!==18)throw new Error(`Port dock legs missing at ${width}px.`);

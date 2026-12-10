@@ -373,7 +373,7 @@ function playerStat(path:string,count:number|string,title:string,className:strin
  const number=document.createElement('span');number.className='player-stat-value';number.textContent=String(count);item.append(number);
  if(label){const tag=document.createElement('span');tag.className='player-stat-label';tag.textContent=label;item.append(tag);}return item;
 }
-function renderDesktopFourPlayerOverview(s:GameState,player:GameState['players'][number],publicVp:number,handCount:number,developmentCount:number,routeLength:number){
+function renderDesktopCompactOverview(s:GameState,player:GameState['players'][number],publicVp:number,handCount:number,developmentCount:number,routeLength:number){
  const overview=document.createElement('div');overview.className='player-compact-overview';overview.setAttribute('aria-label','Desktop public overview');
  const publicStats=document.createElement('div');publicStats.className='player-compact-public-stats';
  publicStats.append(
@@ -549,14 +549,14 @@ function renderPlayerStrip(s:GameState,activeId:string){
  const strip=el('player-strip');
  const openSeats=new Set(Array.from(strip.querySelectorAll<HTMLDetailsElement>('details[open]')).map(details=>details.dataset.playerId));
  const focusedSeat=(document.activeElement as HTMLElement | null)?.closest<HTMLDetailsElement>('details')?.dataset.playerId;
- const scrollLeft=strip.scrollLeft,scrollTop=strip.scrollTop;strip.replaceChildren();strip.dataset.playerCount=String(s.players.length);strip.dataset.compactRoster=s.players.length===4?'true':'false';
+ const scrollLeft=strip.scrollLeft,scrollTop=strip.scrollTop;strip.replaceChildren();strip.dataset.playerCount=String(s.players.length);strip.dataset.compactRoster='true';
  for(const player of s.players){
   const publicPlayer=projection?.public.players.find(p=>p.id===player.id);
   const handCount=publicPlayer?.resources ?? RESOURCES.reduce((sum,r)=>sum+player.hand[r],0);
   const developmentCount=publicPlayer?.developmentCards ?? player.cards.length;
   const publicVp=publicVictoryPoints(s,player.id),routeLength=longestRoute(s,player.id);
   const card=document.createElement('div');
-  card.className=`player-summary player-${player.seat+1}${player.id===activeId?' active-player':''}${player.id===viewer?' local-player':''}${s.players.length===4?' compact-player-card':''}`;
+  card.className=`player-summary player-${player.seat+1}${player.id===activeId?' active-player':''}${player.id===viewer?' local-player':''} compact-player-card`;
   card.dataset.seat=String(player.seat+1);
   card.setAttribute('aria-label',`${playerName(player.id)}${player.id===viewer?', you':''}: ${handCount} resource cards, ${usesDevelopmentCards(s)?`${developmentCount} development cards, ${player.knights} knights played, `:''}${publicVp} public victory points, longest road ${routeLength}${usesDevelopmentCards(s)&&s.armyHolder===player.id?', largest army holder':''}${player.id===activeId?', current turn':''}`);
 
@@ -590,8 +590,7 @@ function renderPlayerStrip(s:GameState,activeId:string){
   const pieceTitle=document.createElement('strong');pieceTitle.className='player-details-heading';pieceTitle.textContent='Pieces left';
   details.append(summary,pieceTitle,pieces,route);
   if(awards.childElementCount)details.append(awards);
-  if(s.players.length===4)card.append(header,renderDesktopFourPlayerOverview(s,player,publicVp,handCount,developmentCount,routeLength),publicStats,details);
-  else card.append(header,publicStats,details);
+  card.append(header,renderDesktopCompactOverview(s,player,publicVp,handCount,developmentCount,routeLength),publicStats,details);
   strip.append(card);
  }
  strip.scrollLeft=scrollLeft;strip.scrollTop=scrollTop;

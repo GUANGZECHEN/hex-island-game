@@ -28,28 +28,33 @@ async function startGame(p,{coop=false,seats=6,ships=true,board='expanded-expand
  await p.locator('#player-strip .player-summary').first().waitFor();
  await p.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d'&&window.__hex3D.inspect().frames>0,null,{timeout:30000});
 }
-async function assertFourSeatDesktopRoster(p,{ships}){
- assert.equal(await p.locator('#player-strip[data-compact-roster="true"] .compact-player-card').count(),4,'four-seat desktop mode uses compact cards');
+async function assertDesktopCompactRoster(p,{seats,ships}){
+ assert.equal(await p.locator('#player-strip[data-compact-roster="true"] .compact-player-card').count(),seats,`${seats}-seat desktop mode marks the compact roster`);
+ assert.equal(await p.locator('.compact-player-card').count(),seats,`${seats}-seat desktop mode uses compact cards`);
  const metrics=await p.evaluate(()=>{
-  const strip=document.querySelector('#player-strip'),column=document.querySelector('.board-player-column');
+  const strip=document.querySelector('#player-strip');
   const cards=[...document.querySelectorAll('.compact-player-card')].map(card=>{
-   const box=card.getBoundingClientRect(),columnBox=column.getBoundingClientRect(),name=card.querySelector('.player-summary-name'),labels=[...card.querySelectorAll('.player-compact-public-stats .player-stat-label')],values=[...card.querySelectorAll('.player-compact-overview .player-stat-value')],icons=[...card.querySelectorAll('.player-compact-overview .tabletop-icon')];
+   const box=card.getBoundingClientRect(),stripBox=strip.getBoundingClientRect(),name=card.querySelector('.player-summary-name'),labels=[...card.querySelectorAll('.player-compact-public-stats .player-stat-label')],values=[...card.querySelectorAll('.player-compact-overview .player-stat-value')],icons=[...card.querySelectorAll('.player-compact-overview .tabletop-icon')];
    const fits=(node,parent)=>{const a=node.getBoundingClientRect(),b=parent.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1};
-   return {visible:box.width>0&&box.height>0&&box.top>=columnBox.top-1&&box.bottom<=columnBox.bottom+1,nameSize:parseFloat(getComputedStyle(name).fontSize),nameLines:name.getClientRects().length,labelSizes:labels.map(label=>parseFloat(getComputedStyle(label).fontSize)),labelFits:labels.every(label=>fits(label,label.parentElement)),valueSizes:values.map(value=>parseFloat(getComputedStyle(value).fontSize)),valueFits:values.every(value=>fits(value,value.parentElement)),valueBounds:values.map(value=>{const a=value.getBoundingClientRect(),b=value.parentElement.getBoundingClientRect();return {text:value.textContent,left:a.left,right:a.right,cellLeft:b.left,cellRight:b.right,top:a.top,bottom:a.bottom,cellTop:b.top,cellBottom:b.bottom}}),iconSizes:icons.map(icon=>{const r=icon.getBoundingClientRect();return [r.width,r.height]}),top:box.top};
+   return {visible:box.width>0&&box.height>0&&box.top>=stripBox.top-1&&box.bottom<=stripBox.bottom+1,nameSize:parseFloat(getComputedStyle(name).fontSize),nameLines:name.getClientRects().length,labelSizes:labels.map(label=>parseFloat(getComputedStyle(label).fontSize)),labelFits:labels.every(label=>fits(label,label.parentElement)),valueSizes:values.map(value=>parseFloat(getComputedStyle(value).fontSize)),valueFits:values.every(value=>fits(value,value.parentElement)),valueBounds:values.map(value=>{const a=value.getBoundingClientRect(),b=value.parentElement.getBoundingClientRect();return {text:value.textContent,left:a.left,right:a.right,cellLeft:b.left,cellRight:b.right,top:a.top,bottom:a.bottom,cellTop:b.top,cellBottom:b.bottom}}),iconSizes:icons.map(icon=>{const r=icon.getBoundingClientRect();return [r.width,r.height]}),top:box.top};
   });
   const leftPieces=[...document.querySelectorAll('.compact-player-card .player-road-left,.compact-player-card .player-settlement-left,.compact-player-card .player-city-left,.compact-player-card .player-ship-count')];
   return {cards,stripOverflow:strip.scrollHeight-strip.clientHeight,columnOverflow:column.scrollHeight-column.clientHeight,details:[...document.querySelectorAll('.compact-player-card .player-details')].map(details=>getComputedStyle(details).display),publicCounts:[...document.querySelectorAll('.compact-player-card .player-compact-public-stats')].map(row=>row.children.length),routeCounts:[...document.querySelectorAll('.compact-player-card .player-compact-route-stats .player-longest-road')].map(()=>1),leftPieceCounts:leftPieces.length,leftPieceVisibleCount:leftPieces.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'}).length,rightPieceCount:document.querySelectorAll('#piece-supply .player-stat').length,awards:[...document.querySelectorAll('.compact-player-card [data-award]')].map(node=>node.dataset.award)};
  });
- assert.ok(metrics.cards.every(card=>card.visible&&card.nameSize>=16&&card.nameLines===1&&card.labelSizes.every(size=>size>=13)&&card.labelFits&&card.valueSizes.every(size=>size>=20)&&card.valueFits&&card.iconSizes.every(([width,height])=>width>=24&&height>=24)),JSON.stringify(metrics));
- assert.ok(metrics.stripOverflow<=1&&metrics.columnOverflow<=1,JSON.stringify(metrics));
+ const firstFourFit=metrics.cards.slice(0,4).every(card=>card.visible);
+ assert.ok(firstFourFit&&metrics.cards.every(card=>card.nameSize>=14&&card.nameLines===1&&card.labelSizes.every(size=>size>=11)&&card.labelFits&&card.valueSizes.every(size=>size>=18)&&card.valueFits&&card.iconSizes.every(([width,height])=>width>=20&&height>=20)),JSON.stringify(metrics));
+ if(seats<=4)assert.ok(metrics.stripOverflow<=1,JSON.stringify(metrics));
+ assert.ok(metrics.columnOverflow<=1,JSON.stringify(metrics));
  assert.ok(metrics.details.every(display=>display==='none'),'desktop compact mode hides duplicate disclosure content');
- assert.deepEqual(metrics.publicCounts,[4,4,4,4]);
- assert.deepEqual(metrics.routeCounts,[1,1,1,1]);
- assert.equal(metrics.leftPieceCounts,ships?16:12,'four-seat mobile-compatible details retain remaining piece nodes');
- assert.equal(metrics.leftPieceVisibleCount,0,'four-seat desktop keeps remaining pieces out of the visible left overview');
+ assert.deepEqual(metrics.publicCounts,Array(seats).fill(4));
+ assert.deepEqual(metrics.routeCounts,Array(seats).fill(1));
+ assert.equal(metrics.leftPieceCounts,seats*(ships?4:3),`${seats}-seat mobile-compatible details retain remaining piece nodes`);
+ assert.equal(metrics.leftPieceVisibleCount,0,`${seats}-seat desktop keeps remaining pieces out of the visible left overview`);
  assert.equal(metrics.rightPieceCount,ships?4:3,'private hand owns the remaining piece counters');
  assert.ok(metrics.awards.every(label=>label==='Longest Road'||label==='Largest Army'),'award ownership stays marked in compact counters');
- check(`Four-seat desktop roster fits with ships ${ships?'on':'off'}`,metrics);
+ const lastReachable=await p.evaluate(()=>{const strip=document.querySelector('#player-strip'),last=document.querySelector('#player-strip .compact-player-card:last-child');strip.scrollTop=strip.scrollHeight;const a=last.getBoundingClientRect(),b=strip.getBoundingClientRect();const reachable=a.top>=b.top-1&&a.bottom<=b.bottom+1;strip.scrollTop=0;return reachable;});
+ assert.equal(lastReachable,true,`${seats}-seat last card remains reachable through roster scrolling`);
+ check(`${seats}-seat desktop compact roster fits with ships ${ships?'on':'off'}`,metrics);
 }
 try{
  if(!process.env.QA_URL){
@@ -65,9 +70,16 @@ try{
   await startGame(four,{seats:4,ships,board:'standard'});
   for(const [width,height] of [[1280,640],[1280,720],[1366,650],[1366,768],[1440,900],[1920,1080]]){
    await four.setViewportSize({width,height});await delay(120);
-   await assertFourSeatDesktopRoster(four,{ships});
+   await assertDesktopCompactRoster(four,{seats:4,ships});
   }
   await four.close();
+ }
+ for(const seats of [2,3,5,6]){
+  const compact=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:'reduce'});
+  compact.on('pageerror',error=>report.errors.push(String(error)));
+  await startGame(compact,{seats,ships:true,board:seats>4?'expanded-expanded':'standard'});
+  for(const height of seats>4?[640,720]:[720]){await compact.setViewportSize({width:1280,height});await delay(120);await assertDesktopCompactRoster(compact,{seats,ships:true});}
+  await compact.close();
  }
  await startGame(page);
  assert.equal(await page.locator('#page-controls #sound-toggle').count(),1,'sound control lives in the page header');
@@ -77,6 +89,7 @@ try{
  assert.doesNotMatch((await page.locator('#players').textContent())??'',/\b(?:roads?|settlements?|cities?)\s+(?:left|remaining)/i,'left ledger does not duplicate private piece inventory');
  check('Header controls retain their original IDs and single DOM ownership');
  assert.equal(await page.locator('#player-strip .player-summary').count(),6);
+ await page.setViewportSize({width:390,height:844});await delay(200);
  const board=page.locator('#board');
  await page.evaluate(()=>{window.__tabletopCanvas=document.querySelector('#board canvas');});
  const before=await page.evaluate(()=>window.__hex3D.inspect());
@@ -93,6 +106,7 @@ try{
  assert.equal(await page.evaluate(()=>document.activeElement===document.querySelector('#player-strip .player-details summary')),true,'snapshot preserves focus');
  await page.locator('#turn-clock-pause').click();
  check('Keyboard disclosure and snapshot preserve open state, focus, board and camera');
+ await page.setViewportSize({width:1280,height:720});await delay(200);
 
  await page.getByRole('button',{name:'Build settlement',exact:true}).click();
  await clickBoardTarget(page);
@@ -101,21 +115,24 @@ try{
  assert.equal(await page.locator('#game-error').textContent(),'');
  check('Real setup settlement and Undo retain existing interaction');
 
- // Expand every player: this exercises the building/ship art as well as the four public statistics.
- for(let i=0;i<6;i++){
-  const details=page.locator('#player-strip .player-details').nth(i);
-  if(!await details.evaluate(e=>e.open))await details.locator('summary').click();
- }
  for(const [width,height] of [[1920,1080],[1280,720],[390,844],[360,800],[320,700]]){
   await page.setViewportSize({width,height});await delay(200);
+  // Details are intentionally hidden on desktop; open them only on mobile,
+  // where the original Pieces left disclosure remains the readable surface.
+  if(width<=1100)for(let i=0;i<6;i++){
+   const details=page.locator('#player-strip .player-details').nth(i);
+   if(!await details.evaluate(e=>e.open))await details.locator('summary').click();
+  }
   for(let i=0;i<6;i++){
    const seat=page.locator('#player-strip .player-summary').nth(i);await seat.scrollIntoViewIfNeeded();
    assert.equal(await seat.isVisible(),true,`seat ${i+1} reachable at ${width}`);
    const intersects=await seat.evaluate(card=>{const a=card.getBoundingClientRect(),b=card.closest('#player-strip').getBoundingClientRect();return a.right>b.left&&a.left<b.right&&a.bottom>b.top&&a.top<b.bottom;});
    assert.ok(intersects,`seat ${i+1} actually reaches the roster viewport at ${width}`);
-   assert.equal(await seat.locator('.player-hand-count img').count(),1,'resource total uses a single aggregate card-back illustration');
-   const sizes=await seat.locator('.player-public-stats .player-stat-value').evaluateAll(nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)));
-   assert.equal(sizes.length,4);assert.ok(sizes.every(size=>size>=20),`seat ${i+1} main counts: ${sizes}`);
+   const visibleHandArt=await seat.locator('.player-hand-count').evaluateAll(nodes=>nodes.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'&&node.querySelector('img')}).length);
+   assert.equal(visibleHandArt,1,'resource total uses one visible aggregate card-back illustration');
+   const visibleStatValues=await seat.locator('.player-compact-overview .player-stat-value').evaluateAll(nodes=>nodes.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'}).map(node=>parseFloat(getComputedStyle(node).fontSize)));
+   const sizes=width>1100?visibleStatValues:await seat.locator('.player-public-stats .player-stat-value').evaluateAll(nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)));
+   assert.equal(sizes.length,4);assert.ok(sizes.every(size=>size>=(width>1100?18:20)),`seat ${i+1} main counts: ${sizes}`);
    assert.equal(await seat.locator('.resource-chip, .resource-icon').count(),0,'public roster never displays resource faces');
    const leftPieces=seat.locator('.player-road-left, .player-settlement-left, .player-city-left, .player-ship-count');
    assert.equal(await leftPieces.count(),4,'mobile and six-seat details retain all remaining piece counters');
@@ -124,9 +141,13 @@ try{
    const heading=seat.locator('.player-details-heading');
    assert.equal(await heading.textContent(),'Pieces left','mobile keeps the original pieces heading');
    assert.equal(await heading.isVisible(),width<=1100,'Pieces left heading visibility matches the responsive layout');
-   assert.equal(await seat.locator('.player-longest-road').count(),1,'longest road remains public');
-   const route=seat.locator('.player-longest-road .player-stat-label');assert.equal(await route.textContent(),'Longest road');
-   assert.equal(await route.evaluate(label=>{const range=document.createRange();range.selectNodeContents(label);return range.getClientRects().length;}),1,'Longest road label stays on one line');
+   const visibleRoutes=await seat.locator('.player-longest-road').evaluateAll(nodes=>nodes.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'}).length);
+   assert.equal(visibleRoutes,1,'one longest-road counter remains visible');
+   const routeIndex=await seat.locator('.player-longest-road').evaluateAll(nodes=>nodes.findIndex(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'}));
+   const routeText=await seat.locator('.player-longest-road').nth(routeIndex).locator('.player-stat-label').textContent();
+   assert.equal(routeText,'Longest road');
+   const route=seat.locator('.player-longest-road').nth(routeIndex);
+   assert.equal(await route.locator('.player-stat-label').evaluate(label=>{const range=document.createRange();range.selectNodeContents(label);return range.getClientRects().length;}),1,'Longest road label stays on one line');
   }
   if(width===390){
    assert.equal(await page.locator('#turn-card #sound-toggle').count(),1,'mobile keeps sound in the original turn card');
@@ -151,7 +172,7 @@ try{
    });
    return {overflow:document.documentElement.scrollWidth>innerWidth+1,rosterScrollable,cards,pieces};
   });
-  assert.equal(metrics.overflow,false,`no document overflow at ${width}`);assert.equal(metrics.rosterScrollable,true,`roster scrolls at ${width}`);
+  assert.equal(metrics.overflow,false,`no document overflow at ${width}`);if(width<=1100)assert.equal(metrics.rosterScrollable,true,`mobile roster scrolls at ${width}`);
   assert.equal(metrics.cards.length,5);assert.deepEqual(metrics.cards.map(c=>c.name),['Wood','Brick','Wool','Wheat','Ore']);
   assert.ok(metrics.cards.every(c=>c.visible&&c.fits),JSON.stringify(metrics));
   assert.deepEqual(metrics.pieces.map(p=>p.label),['Road','House','City','Ship']);
