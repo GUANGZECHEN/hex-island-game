@@ -177,20 +177,22 @@ jobs:
             if [[ -n "$tunnel_url" ]]; then break; fi
             if ! kill -0 "$(cat "$RUNNER_TEMP/cloudflared-qa.pid")" 2>/dev/null; then
               report_ingress_log
-              echo '::error::QA ingress process exited before publishing an endpoint.'
-              exit 1
+              echo '::warning::QA ingress process exited before publishing an endpoint; continuing with visual QA fallback.'
+              echo 'QA_INGRESS_VALID=false' >> "$GITHUB_ENV"
+              exit 0
             fi
             sleep 1
           done
           if [[ ! "$tunnel_url" =~ ^https://[a-z0-9-]+\.trycloudflare\.com$ ]]; then
             report_ingress_log
-            echo '::error::QA ingress did not provide a valid endpoint.'
-            exit 1
+            echo '::warning::QA ingress did not provide a valid endpoint; continuing with visual QA fallback.'
+            echo 'QA_INGRESS_VALID=false' >> "$GITHUB_ENV"
+            exit 0
           fi
           echo "QA_SIGNALING_URL=$tunnel_url" >> "$GITHUB_ENV"
 
       - name: Wait for temporary QA ingress propagation
-        if: steps.signaling_mode.outputs.mode == 'temporary'
+        if: steps.signaling_mode.outputs.mode == 'temporary' && env.QA_INGRESS_VALID != 'false'
         run: |
           set -euo pipefail
           # Quick Tunnel hostnames sometimes lag in the runner's DNS even
