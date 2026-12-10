@@ -57,3 +57,12 @@
 @media(max-width:1100px){
  #game.board-workspace .board-player-column::before{content:'Players · swipe for more →';display:block;color:#66583e;font-size:.8125rem;font-weight:700;line-height:1.2}
 }
+
+/* Keep the private supply readable within the existing command tray. */
+#game #private-hand-card #piece-supply{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.25rem;align-items:stretch}
+#game #private-hand-card #piece-supply:has(.supply-ship){grid-template-columns:repeat(4,minmax(0,1fr))}
+#game #private-hand-card #piece-supply>strong{grid-column:1/-1;font-size:.8125rem}
+#game #private-hand-card #piece-supply .player-stat{display:grid;grid-template-columns:1.5rem auto;grid-template-rows:auto auto;justify-content:center;align-items:center;gap:.1rem .2rem;min-width:0;padding:.2rem;border-radius:.4rem;color:#293b31}
+#game #private-hand-card #piece-supply .tabletop-icon{width:1.5rem;height:1.5rem}
+#game #private-hand-card #piece-supply .player-stat-value{font-size:1.25rem;line-height:1;font-weight:850}
+#game #private-hand-card #piece-supply .player-stat-label{grid-column:1/-1;text-align:center;white-space:nowrap;font-size:.8125rem;line-height:1.1;letter-spacing:0;color:#5a665b}

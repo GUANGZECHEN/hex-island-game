@@ -356,9 +356,9 @@ function shipSupplyStat(s:GameState,playerId:string,className:string){
 function renderPieceSupply(player:GameState['players'][number]){
  const supply=el('piece-supply');supply.replaceChildren();
  const title=document.createElement('strong');title.textContent='Pieces left';supply.append(title,
-  playerStat(ACTION_PATHS.road,player.roads,'Roads remaining','supply-road','R'),
-  playerStat(ACTION_PATHS.settlement,player.settlements,'Settlements remaining','supply-settlement','S'),
-  playerStat(ACTION_PATHS.city,player.cities,'Cities remaining','supply-city','C'));
+  playerStat(ACTION_PATHS.road,player.roads,'Roads remaining','supply-road','Road'),
+  playerStat(ACTION_PATHS.settlement,player.settlements,'Settlements remaining','supply-settlement','House'),
+  playerStat(ACTION_PATHS.city,player.cities,'Cities remaining','supply-city','City'));
  if(state&&usesHarborShips(state))supply.append(shipSupplyStat(state,player.id,'supply-ship'));
 }
 let lobbyPreviewBoard: ReturnType<typeof generateBoardSetup>|null=null;
@@ -533,7 +533,7 @@ function renderPlayerStrip(s:GameState,activeId:string){
   const pieces=document.createElement('div');pieces.className='player-piece-stats';
   pieces.append(
    playerStat(ACTION_PATHS.road,player.roads,'Roads remaining','player-road-left','Road'),
-   playerStat(ACTION_PATHS.settlement,player.settlements,'Settlements remaining','player-settlement-left','Settlement'),
+   playerStat(ACTION_PATHS.settlement,player.settlements,'Settlements remaining','player-settlement-left','House'),
    playerStat(ACTION_PATHS.city,player.cities,'Cities remaining','player-city-left','City')
   );
   const route=playerStat(ACTION_PATHS.road,routeLength,'Longest road length','player-longest-road','Longest road');

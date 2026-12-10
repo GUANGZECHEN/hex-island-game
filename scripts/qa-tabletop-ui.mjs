@@ -77,6 +77,8 @@ try{
    const sizes=await seat.locator('.player-public-stats .player-stat-value').evaluateAll(nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)));
    assert.equal(sizes.length,4);assert.ok(sizes.every(size=>size>=20),`seat ${i+1} main counts: ${sizes}`);
    assert.equal(await seat.locator('.resource-chip, .resource-icon').count(),0,'public roster never displays resource faces');
+   const house=seat.locator('.player-settlement-left .player-stat-label');assert.equal(await house.textContent(),'House');
+   assert.equal(await house.evaluate(label=>{const range=document.createRange();range.selectNodeContents(label);return range.getClientRects().length;}),1,'House label stays on one line');
   }
   const metrics=await page.evaluate(()=>{
    const strip=document.querySelector('#player-strip');
@@ -86,11 +88,20 @@ try{
     const r=card.getBoundingClientRect(),name=card.querySelector('.resource-name'),n=name.getBoundingClientRect(),style=getComputedStyle(name);
     return {name:name.textContent,visible:style.display!=='none'&&style.visibility==='visible',fits:r.left>=bounds.left-1&&r.right<=bounds.right+1&&n.left>=r.left-1&&n.right<=r.right+1&&n.top>=r.top-1&&n.bottom<=r.bottom+1};
    });
-   return {overflow:document.documentElement.scrollWidth>innerWidth+1,rosterScrollable,cards};
+   const supply=document.querySelector('#piece-supply');
+   const pieces=[...supply.querySelectorAll('.player-stat')].map(piece=>{
+    const box=piece.getBoundingClientRect(),icon=piece.querySelector('.tabletop-icon'),value=piece.querySelector('.player-stat-value'),label=piece.querySelector('.player-stat-label'),range=document.createRange();
+    range.selectNodeContents(label);const labelRect=range.getBoundingClientRect(),iconRect=icon.getBoundingClientRect();
+    return {label:label.textContent,valueSize:parseFloat(getComputedStyle(value).fontSize),labelSize:parseFloat(getComputedStyle(label).fontSize),iconWidth:iconRect.width,iconHeight:iconRect.height,top:box.top,width:box.width,labelLines:range.getClientRects().length,labelFits:labelRect.left>=box.left-1&&labelRect.right<=box.right+1};
+   });
+   return {overflow:document.documentElement.scrollWidth>innerWidth+1,rosterScrollable,cards,pieces};
   });
   assert.equal(metrics.overflow,false,`no document overflow at ${width}`);assert.equal(metrics.rosterScrollable,true,`roster scrolls at ${width}`);
   assert.equal(metrics.cards.length,5);assert.deepEqual(metrics.cards.map(c=>c.name),['Wood','Brick','Wool','Wheat','Ore']);
   assert.ok(metrics.cards.every(c=>c.visible&&c.fits),JSON.stringify(metrics));
+  assert.deepEqual(metrics.pieces.map(p=>p.label),['Road','House','City','Ship']);
+  assert.ok(metrics.pieces.every(p=>p.valueSize>=20&&p.labelSize>=13&&p.iconWidth>=24&&p.iconHeight>=24&&p.labelLines===1&&p.labelFits),JSON.stringify(metrics.pieces));
+  assert.ok(metrics.pieces.every(p=>Math.abs(p.top-metrics.pieces[0].top)<1&&Math.abs(p.width-metrics.pieces[0].width)<1),'four equal supply columns');
   await page.waitForFunction(()=>[...document.querySelectorAll('#game .tabletop-icon')].every(icon=>icon.classList.contains('art-loaded')&&icon.querySelector('img')?.naturalWidth>0),null,{timeout:15000});
   const loadedFiles=await page.locator('#game .tabletop-icon img').evaluateAll(images=>images.map(image=>new URL(image.currentSrc).pathname.split('/').pop()));
   for(const name of ['wood','brick','wool','wheat','ore','road','settlement','city','ship','cards','development','knight','victory'])assert.ok(loadedFiles.some(file=>file.startsWith(name+'-')&&file.endsWith('.webp')),`${name} illustration must load`);
@@ -103,6 +114,8 @@ try{
  await startGame(coop,{coop:true});
  assert.equal(await coop.locator('#player-strip .player-dev-count, #player-strip .player-knight-count').count(),0,'Co-op has no unavailable development statistics');
  assert.equal(await coop.locator('#player-strip .resource-chip, #player-strip .resource-icon').count(),0);
+ const coopPieces=await coop.locator('#piece-supply .player-stat').evaluateAll(nodes=>nodes.map(node=>{const rect=node.getBoundingClientRect();return {top:rect.top,width:rect.width};}));
+ assert.equal(coopPieces.length,3);assert.ok(coopPieces.every(piece=>Math.abs(piece.top-coopPieces[0].top)<1&&Math.abs(piece.width-coopPieces[0].width)<1),'three equal supply columns without ships');
  check('Co-op hides development and knight statistics; opponents reveal no resource faces');
  await coop.close();
 
