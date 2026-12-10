@@ -70,6 +70,8 @@ Animations are short and decorative. Reduced-motion preferences disable them.
 
 ART-B01 extends the ART-A01 tabletop language from the board into gameplay controls without changing action availability, rule flow, or navigation structure.
 
+The Product Owner-approved December 2026 illustrated player-panel and resource-card pass supersedes the earlier compact counter sizes and hand-token presentation below. See [Illustrated player panels and resource cards](PLAYER_PANEL_ART.md) for the current control-surface design, responsive disclosures, private-hand presentation and verification requirements. The board's vector vocabulary and 3D geometry remain separate from these UI image assets.
+
 ## Player boards
 
 Public player cards use a warm paper surface with a stronger seat-color edge, raised seat marker, compact public statistics, and a dashed piece-supply divider. Active-turn treatment uses a restrained gold table highlight. Longest Road and Largest Army holders receive explicit gold award badges in addition to their highlighted counters.

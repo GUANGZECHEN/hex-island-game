@@ -181,7 +181,7 @@ test('local test bot selector supports one through five bots and retains the sel
 test('player cards show played knight counts and highlight the largest army holder',()=>{
  const ui=readFileSync('src/game-ui.ts','utf8');
  const css=readFileSync('src/style.css','utf8');
- assert.ok(ui.includes("playerStat(DEVELOPMENT_PATHS.knight,player.knights,'Knights played','player-knight-count','K')"));
+ assert.ok(ui.includes("playerStat(DEVELOPMENT_PATHS.knight,player.knights,'Knights played','player-knight-count','Knights')"));
  assert.ok(ui.includes("if(s.armyHolder===player.id)publicStats.lastElementChild?.classList.add('largest-army-holder')"));
  assert.ok(ui.includes("knights played"));
  assert.ok(ui.includes("(Largest Army)"));

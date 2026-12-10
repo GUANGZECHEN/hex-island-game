@@ -4,6 +4,8 @@ import { HULL_STRIPE, playerMarker, playerSailSvg } from './game/ui/player-emble
 import { renderHarborPanel } from './game/ui/harbor';
 import { applyHarborCommand as localHarbor, isHarbor, partnersConnected, type GameMode, type HarborCommand } from './game/rules/harbor';
 import './compact-actions.css';
+import './tabletop-ui.css';
+import { illustratedIcon, type TabletopArt } from './game/ui/tabletop-art';
 import { setCompactActionLabel } from './game/ui/compact-actions';
 import { BoardRendererController } from './game/board/three/controller';
 import { logRollPayout, ownPayoutLabel, type GameLogEntry } from './game/ui/roll-payout.ts';
@@ -264,7 +266,7 @@ function incomingTradeCard(parent:HTMLElement,offer:NonNullable<GameState['offer
 }
 type ActionCost=Partial<Hand>|0;
 function action(parent:HTMLElement,label:string,symbol:ActionIcon,run:()=>void,cost?:ActionCost){
- const b=button(parent,'',run);b.className=`action-button action-${symbol}`;b.dataset.action=symbol;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);b.append(icon(ACTION_PATHS[symbol]),text);
+ const b=button(parent,'',run);b.className=`action-button action-${symbol}`;b.dataset.action=symbol;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);const actionArt:Partial<Record<ActionIcon,TabletopArt>>={road:'road',settlement:'settlement',city:'city',ship:'ship',card:'card'};const glyph=icon(ACTION_PATHS[symbol]);b.append(actionArt[symbol]?illustratedIcon(actionArt[symbol]!,glyph):glyph,text);
  if(cost!==undefined){
   const list=document.createElement('span');list.className='action-cost';
   if(cost===0){
@@ -343,8 +345,10 @@ function renderDevelopmentCards(parent:HTMLElement,cards:GameState['players'][nu
 }
 function playerStat(path:string,count:number|string,title:string,className:string,label?:string){
  const item=document.createElement('span');item.className=`player-stat ${className}`;item.title=title;item.setAttribute('aria-label',`${title}: ${count}`);
- if(label){const tag=document.createElement('span');tag.className='player-stat-label';tag.textContent=label;item.append(tag);}
- item.append(icon(path,'icon player-stat-icon'),document.createTextNode(String(count)));return item;
+ const artByClass:Record<string,TabletopArt>={'player-vp-count':'victory','player-hand-count':'hand','player-dev-count':'card','player-knight-count':'knight','player-road-left':'road','player-settlement-left':'settlement','player-city-left':'city','player-longest-road':'road','player-ship-count':'ship','supply-road':'road','supply-settlement':'settlement','supply-city':'city','supply-ship':'ship'};
+ const glyph=icon(path,'icon player-stat-icon');item.append(artByClass[className]?illustratedIcon(artByClass[className],glyph):glyph);
+ const number=document.createElement('span');number.className='player-stat-value';number.textContent=String(count);item.append(number);
+ if(label){const tag=document.createElement('span');tag.className='player-stat-label';tag.textContent=label;item.append(tag);}return item;
 }
 function shipSupplyStat(s:GameState,playerId:string,className:string){
  return playerStat(ACTION_PATHS.ship,shipsRemaining(s,playerId)===Infinity?'∞':'','Unlimited ships',className,'Ship');
@@ -499,7 +503,10 @@ function playerAward(label:string,pathData:string,className:string){
  badge.append(icon(pathData,'icon player-award-icon'),document.createTextNode(label));return badge;
 }
 function renderPlayerStrip(s:GameState,activeId:string){
- const strip=el('player-strip');strip.replaceChildren();strip.dataset.playerCount=String(s.players.length);
+ const strip=el('player-strip');
+ const openSeats=new Set(Array.from(strip.querySelectorAll<HTMLDetailsElement>('details[open]')).map(details=>details.dataset.playerId));
+ const focusedSeat=(document.activeElement as HTMLElement | null)?.closest<HTMLDetailsElement>('details')?.dataset.playerId;
+ const scrollLeft=strip.scrollLeft,scrollTop=strip.scrollTop;strip.replaceChildren();strip.dataset.playerCount=String(s.players.length);
  for(const player of s.players){
   const publicPlayer=projection?.public.players.find(p=>p.id===player.id);
   const handCount=publicPlayer?.resources ?? RESOURCES.reduce((sum,r)=>sum+player.hand[r],0);
@@ -519,24 +526,29 @@ function renderPlayerStrip(s:GameState,activeId:string){
   const publicStats=document.createElement('div');publicStats.className='player-public-stats';
   publicStats.append(
    playerStat(ACTION_PATHS.victory,publicVp,'Public victory points','player-vp-count','VP'),
-   playerStat(ACTION_PATHS.hand,handCount,'Resource cards','player-hand-count')
+   playerStat(ACTION_PATHS.hand,handCount,'Resource cards','player-hand-count','Cards')
   );
-  if(usesDevelopmentCards(s)){publicStats.append(playerStat(ACTION_PATHS.card,developmentCount,'Development cards','player-dev-count'),playerStat(DEVELOPMENT_PATHS.knight,player.knights,'Knights played','player-knight-count','K'));if(s.armyHolder===player.id)publicStats.lastElementChild?.classList.add('largest-army-holder');}
+  if(usesDevelopmentCards(s)){publicStats.append(playerStat(ACTION_PATHS.card,developmentCount,'Development cards','player-dev-count','Dev'),playerStat(DEVELOPMENT_PATHS.knight,player.knights,'Knights played','player-knight-count','Knights'));if(s.armyHolder===player.id)publicStats.lastElementChild?.classList.add('largest-army-holder');}
 
   const pieces=document.createElement('div');pieces.className='player-piece-stats';
   pieces.append(
-   playerStat(ACTION_PATHS.road,player.roads,'Roads remaining','player-road-left','R'),
-   playerStat(ACTION_PATHS.settlement,player.settlements,'Settlements remaining','player-settlement-left','S'),
-   playerStat(ACTION_PATHS.city,player.cities,'Cities remaining','player-city-left','C'),
-   playerStat(ACTION_PATHS.road,routeLength,'Longest road length','player-longest-road','LR')
+   playerStat(ACTION_PATHS.road,player.roads,'Roads remaining','player-road-left','Road'),
+   playerStat(ACTION_PATHS.settlement,player.settlements,'Settlements remaining','player-settlement-left','Settlement'),
+   playerStat(ACTION_PATHS.city,player.cities,'Cities remaining','player-city-left','City')
   );
-  if(s.longestHolder===player.id)pieces.lastElementChild?.classList.add('award-holder');
+  const route=playerStat(ACTION_PATHS.road,routeLength,'Longest road length','player-longest-road','Longest road');
+  if(s.longestHolder===player.id)route.classList.add('award-holder');
   if(usesHarborShips(s))pieces.append(shipSupplyStat(s,player.id,'player-ship-count'));
   const awards=document.createElement('div');awards.className='player-awards';
   if(s.longestHolder===player.id)awards.append(playerAward('Longest Road',ACTION_PATHS.road,'award-road'));
   if(usesDevelopmentCards(s)&&s.armyHolder===player.id)awards.append(playerAward('Largest Army',DEVELOPMENT_PATHS.knight,'award-army'));
-  card.append(header,publicStats,pieces);if(awards.childElementCount)card.append(awards);strip.append(card);
+  const details=document.createElement('details');details.className='player-details';details.dataset.playerId=player.id;details.open=openSeats.has(player.id);
+  const summary=document.createElement('summary');summary.textContent='Pieces & route';details.append(summary);
+  const pieceTitle=document.createElement('strong');pieceTitle.className='player-details-heading';pieceTitle.textContent='Pieces left';details.append(pieceTitle,pieces,route);
+  if(awards.childElementCount)details.append(awards);card.append(header,publicStats,details);strip.append(card);
  }
+ strip.scrollLeft=scrollLeft;strip.scrollTop=scrollTop;
+ if(focusedSeat)Array.from(strip.querySelectorAll<HTMLDetailsElement>('details')).find(details=>details.dataset.playerId===focusedSeat)?.querySelector('summary')?.focus({preventScroll:true});
 }
 let boardRenderer:BoardRendererController|null=null,rememberedBoardCamera:BoardCameraView|null=null;
 function drawBoard(legalTargets:readonly string[]){

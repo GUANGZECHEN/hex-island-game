@@ -1,3 +1,4 @@
+import { illustratedIcon, RESOURCE_NAMES } from './tabletop-art.ts';
 import type { Development, Resource } from '../rules/state.ts';
 
 /** Original, small line icons shared by the board, hand, ports and costs. */
@@ -68,6 +69,6 @@ export function developmentChip(card:Development,count:number,newCount=0):HTMLEl
 }
 export function resourceChip(resource:Resource,count:number|'∞'):HTMLElement {
   const chip=document.createElement('span');chip.className=`resource-chip resource-chip-${resource}`;chip.setAttribute('data-resource',resource);chip.setAttribute('role','img');chip.setAttribute('aria-label',`${resource}: ${count==='∞'?'unlimited':count}`);
-  const number=document.createElement('span');number.className='resource-count';number.textContent=String(count);chip.append(resourceIcon(resource),number);return chip;
+  const number=document.createElement('span');number.className='resource-count';number.textContent=String(count);const name=document.createElement('span');name.className='resource-name';name.textContent=RESOURCE_NAMES[resource];chip.append(illustratedIcon(resource,resourceIcon(resource)),number,name);return chip;
 }
 export function affordable(hand:Record<Resource,number>, cost:Partial<Record<Resource,number>>):boolean {return Object.entries(cost).every(([resource,amount])=>hand[resource as Resource] >= (amount ?? 0));}

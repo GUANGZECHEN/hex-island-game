@@ -332,7 +332,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/qa-e2e"
-          cp scripts/qa-expanded-expanded.mjs scripts/qa-lakeheart-local-map.mjs scripts/qa-twin-capes.mjs scripts/qa-e2e.mjs scripts/qa-three-live.mjs scripts/qa-board-performance.mjs scripts/qa-compact-actions.mjs scripts/qa-target-feedback.mjs scripts/qa-board-targets.mjs scripts/qa-harbor-coop.mjs scripts/qa-trade-camera.mjs scripts/qa-dice-visual.mjs scripts/qa-catch-up.mjs scripts/qa-bot-catch-up.mjs scripts/qa-unlimited-bank.mjs scripts/qa-discard-map.mjs "$RUNNER_TEMP/qa-e2e/"
+          cp scripts/qa-tabletop-ui.mjs scripts/qa-expanded-expanded.mjs scripts/qa-lakeheart-local-map.mjs scripts/qa-twin-capes.mjs scripts/qa-e2e.mjs scripts/qa-three-live.mjs scripts/qa-board-performance.mjs scripts/qa-compact-actions.mjs scripts/qa-target-feedback.mjs scripts/qa-board-targets.mjs scripts/qa-harbor-coop.mjs scripts/qa-trade-camera.mjs scripts/qa-dice-visual.mjs scripts/qa-catch-up.mjs scripts/qa-bot-catch-up.mjs scripts/qa-unlimited-bank.mjs scripts/qa-discard-map.mjs "$RUNNER_TEMP/qa-e2e/"
           cd "$RUNNER_TEMP/qa-e2e"
           npm init -y >/dev/null 2>&1
           npm install --silent playwright@1.58.0 pngjs@7.0.0
@@ -347,6 +347,7 @@ jobs:
           if [[ "$E2E_FIXTURE_ONLY" != true ]]; then
             node qa-three-live.mjs
             node qa-compact-actions.mjs
+            node qa-tabletop-ui.mjs
             node qa-target-feedback.mjs
             GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node qa-dice-visual.mjs
             GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node qa-catch-up.mjs
@@ -366,6 +367,7 @@ jobs:
           path: |
             ${{ runner.temp }}/qa-e2e/three-evidence
             ${{ runner.temp }}/qa-e2e/compact-action-evidence
+            ${{ runner.temp }}/qa-e2e/tabletop-ui-evidence
             ${{ runner.temp }}/qa-e2e/target-evidence
             ${{ runner.temp }}/qa-e2e/twin-capes-evidence
             ${{ runner.temp }}/qa-e2e/lakeheart-evidence
