@@ -560,14 +560,15 @@ try{
   await actor.waitForFunction(rev=>document.querySelector('#game-status')?.textContent?.includes(`Revision ${rev}`),guestRevision+1,{timeout:15000});
   for(const width of [320,375,900,1024,1280,1600]){
     await actor.setViewportSize({width,height:900});
-    if(await actor.locator('#hand [data-resource-icon]').count()!==5)throw new Error(`Resource icons missing at ${width}px.`);
+    const handResources=await actor.locator('#hand .resource-chip > .tabletop-icon[data-resource-icon]').evaluateAll(nodes=>nodes.map(node=>node.parentElement?.getAttribute('data-resource')).sort());
+    if(handResources.join(',')!=='brick,grain,lumber,ore,wool')throw new Error(`Hand resource identities missing at ${width}px: ${handResources.join(',')}`);
     if(await actor.locator('#player-strip .player-summary').count()!==2)throw new Error(`Player summary missing at ${width}px.`);
     if(await actor.locator('#player-strip .active-player').count()!==1)throw new Error(`Active player highlight missing at ${width}px.`);
     if(await actor.locator('#player-strip .player-dev-count:visible').count()!==2)throw new Error(`Development-card counts missing at ${width}px.`);
     if(await actor.locator('#player-strip .player-knight-count:visible').count()!==2)throw new Error(`Played-knight counts missing at ${width}px.`);
     if(await actor.locator('#player-strip .player-vp-count:visible').count()!==2)throw new Error(`Public victory points missing at ${width}px.`);
     if(await actor.locator('.board-stage #player-strip').count()!==1)throw new Error(`Player HUD is not attached to the board at ${width}px.`);
-    if(width<=760){
+    if(width<=1100){
      const details=actor.locator('#player-strip .player-details');
      for(let i=0;i<await details.count();i++)if(!await details.nth(i).evaluate(node=>node.open))await details.nth(i).locator('summary').click();
      for(const selector of ['.player-road-left','.player-settlement-left','.player-city-left'])if(await actor.locator(`#player-strip ${selector}:visible`).count()!==2)throw new Error(`Mobile disclosure omitted public piece status ${selector} at ${width}px.`);

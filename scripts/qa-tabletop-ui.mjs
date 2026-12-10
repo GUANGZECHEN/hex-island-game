@@ -130,7 +130,7 @@ try{
    assert.ok(intersects,`seat ${i+1} actually reaches the roster viewport at ${width}`);
    const visibleHandArt=await seat.locator('.player-hand-count').evaluateAll(nodes=>nodes.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'&&node.querySelector('img')}).length);
    assert.equal(visibleHandArt,1,'resource total uses one visible aggregate card-back illustration');
-   const visibleStatValues=await seat.locator('.player-compact-overview .player-stat-value').evaluateAll(nodes=>nodes.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'}).map(node=>parseFloat(getComputedStyle(node).fontSize)));
+   const visibleStatValues=await seat.locator('.player-compact-overview .player-compact-public-stats .player-stat-value').evaluateAll(nodes=>nodes.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'}).map(node=>parseFloat(getComputedStyle(node).fontSize)));
    const sizes=width>1100?visibleStatValues:await seat.locator('.player-public-stats .player-stat-value').evaluateAll(nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)));
    assert.equal(sizes.length,4);assert.ok(sizes.every(size=>size>=(width>1100?18:20)),`seat ${i+1} main counts: ${sizes}`);
    assert.equal(await seat.locator('.resource-chip, .resource-icon').count(),0,'public roster never displays resource faces');
