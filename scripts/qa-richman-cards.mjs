@@ -29,14 +29,22 @@ import { createIslandBoard as fixtureGeometry } from './game/board/geometry.ts';
  },
  read(){return {state:structuredClone(state),camera:boardRenderer?.cameraView()??null,remaining:[...localActionDeadlines.values()][0]-Date.now()};},
 };`;
-const evidence=join(root,'richman-evidence'),report={checks:[],error:null};
-let server,browser,page;
+const evidence=join(root,'richman-evidence'),report={checks:[],captures:[],error:null};
+let server,browser2d,browser3d,page;
+const bounded=(promise,ms,label)=>Promise.race([promise,delay(ms).then(()=>{throw new Error(label+' timed out');})]);
 async function capture(name){
- const session=await page.context().newCDPSession(page);
- try{
-  const shot=await Promise.race([session.send('Page.captureScreenshot',{format:'png',fromSurface:false,captureBeyondViewport:false}),delay(10_000).then(()=>{throw new Error('Screenshot timed out: '+name);})]);
-  await writeFile(join(evidence,name+'.png'),Buffer.from(shot.data,'base64'));report.checks.push(name);
- }finally{void session.detach().catch(()=>{});}
+ await page.bringToFront();
+ await bounded(page.evaluate(async()=>{await document.fonts.ready;await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);}),3000,'Fonts and paint for '+name);
+ const diagnostics=await bounded(page.evaluate(()=>{const board=document.querySelector('#board')?.getBoundingClientRect();return {hidden:document.hidden,visibility:document.visibilityState,viewport:[innerWidth,innerHeight],scroll:[scrollX,scrollY],board:board?{x:board.x,y:board.y,width:board.width,height:board.height}:null,fonts:document.fonts.status,mode:window.__hex3D?.inspect().mode,phase:window.__hex3D?.inspect().rollEffect?.phase??null};}),3000,'Diagnostics for '+name);
+ report.captures.push({name,...diagnostics});console.log('Capture',name,JSON.stringify(diagnostics));
+ if(name==='sleeping-roll-dice')assert.equal(diagnostics.phase,'dice');
+ if(name==='sleeping-roll-gains')assert.equal(diagnostics.phase,'gains');
+ if(diagnostics.mode==='2d'){
+  const session=await bounded(page.context().newCDPSession(page),3000,'CDP session for '+name);
+  try{const shot=await bounded(session.send('Page.captureScreenshot',{format:'png',fromSurface:false,captureBeyondViewport:false}),8000,'Screenshot '+name);await writeFile(join(evidence,name+'.png'),Buffer.from(shot.data,'base64'));}
+  finally{void session.detach().catch(()=>{});}
+ }else await page.screenshot({path:join(evidence,name+'.png'),timeout:10000});
+ report.checks.push(name);console.log('Captured',name);
 }
 try{
  await mkdir(evidence,{recursive:true});
@@ -44,7 +52,7 @@ try{
  await writeFile(join(root,source),ui+'\n'+fixture);await writeFile(join(root,html),index.replace('/src/game-ui.ts','/'+source));
  server=spawn(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port','4196','--strictPort'],{cwd:root,stdio:'ignore'});
  let ready=false;for(let i=0;i<100;i++){try{if((await fetch(url)).ok){ready=true;break;}}catch{}await delay(100);}assert.ok(ready,'fixture server started');
- browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'no-preference'});const errors=[];
+ browser2d=await chromium.launch({headless:true,args:['--disable-gpu'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});page=await browser2d.newPage({viewport:{width:1280,height:900},reducedMotion:'no-preference'});const errors=[];
  page.on('pageerror',error=>errors.push(String(error)));await page.goto(url,{waitUntil:'networkidle'});
  await page.locator('#local-room-create').click();assert.equal(await page.locator('#local-rule-richman').isChecked(),false);await page.locator('#local-rule-richman').check();await page.locator('#start').click();await page.locator('#reveal').click();
  assert.equal((await page.evaluate(()=>window.__richmanFixture.read())).state.rules.richmanCards,true);
@@ -77,7 +85,7 @@ try{
  const sleeping=(await page.evaluate(()=>window.__richmanFixture.read())).state;assert.equal(sleeping.currentSeat,1);assert.equal(sleeping.turn,prior.turn+1);assert.ok(sleeping.lastRollPayout.gains['Player 1']>0);assert.equal(sleeping.sleepMarks['Player 1'],undefined);
  await page.setViewportSize({width:375,height:812});await delay(200);assert.ok(await bank.evaluate(node=>node.scrollWidth<=node.clientWidth+1));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  await capture('mobile');
- await page.setViewportSize({width:1280,height:900});await page.goto(fixtureUrl+'?qa3d=1',{waitUntil:'networkidle'});await page.evaluate(()=>window.__richmanFixture.load('swap-terrain'));
+ await page.close();browser3d=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});page=await browser3d.newPage({viewport:{width:1280,height:900},reducedMotion:'no-preference'});page.on('pageerror',error=>errors.push(String(error)));await page.goto(fixtureUrl+'?qa3d=1',{waitUntil:'networkidle'});await page.evaluate(()=>window.__richmanFixture.load('swap-terrain'));
  await page.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d',null,{timeout:15000});
  const visualBefore=await page.evaluate(()=>window.__hex3D.inspect()),dataBefore=(await page.evaluate(()=>window.__richmanFixture.read())).state;
  const a=dataBefore.board.hexes.find(h=>h.resource),b=dataBefore.board.hexes.find(h=>h.resource&&h.resource!==a.resource);
@@ -88,4 +96,4 @@ try{
  assert.deepEqual(Object.keys(artBefore).filter(id=>artBefore[id]!==artAfter[id]).sort(),[a.hexId,b.hexId].sort());await capture('terrain-swap-3d');
  assert.deepEqual(errors,[]);console.log('PASS local setup/restart, 90s clock, stock, targeting, terrain, earthquake, controlled roll, hibernate and mobile layout');
 }catch(error){report.error=String(error?.stack||error);console.error(report.error);process.exitCode=1;if(page)try{await capture('failure');}catch{}}
-finally{await writeFile(join(evidence,'report.json'),JSON.stringify(report,null,2)).catch(()=>{});await browser?.close();server?.kill('SIGTERM');await rm(join(root,source),{force:true});await rm(join(root,html),{force:true});}
+finally{await writeFile(join(evidence,'report.json'),JSON.stringify(report,null,2)).catch(()=>{});await browser3d?.close();await browser2d?.close();server?.kill('SIGTERM');await rm(join(root,source),{force:true});await rm(join(root,html),{force:true});}
