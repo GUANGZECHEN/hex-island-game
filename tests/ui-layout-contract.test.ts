@@ -354,9 +354,9 @@ test('number tokens use blue accents for 5 and 9 while keeping 6 and 8 red',()=>
  for(const className of ['island-token-blue','island-token-rim-blue','island-number-blue','island-token-pip-blue'])assert.ok(render.includes(className),className+' SVG token class');
  assert.ok(render.includes("high?' island-token-high':blue?' island-token-blue':''"));
  assert.ok(render.includes("high?' island-number-red':blue?' island-number-blue':''"));
- assert.ok(three.includes("text === '6' || text === '8' ? '#b93b32' : text === '5' || text === '9' ? '#52748b'"));
+ assert.ok(three.includes("text === '6' || text === '8' ? '#b93b32' : text === '5' || text === '9' ? '#41799e'"));
  assert.ok(css.includes('.island-number-red{fill:#a72b25}'));
- for(const rule of ['.island-token-blue{','.island-token-rim-blue{','.island-number-blue{fill:#52748b}','.island-token-pip-blue{fill:#52748b}'])assert.ok(css.includes(rule),rule+' CSS token rule');
+ for(const rule of ['.island-token-blue{','.island-token-rim-blue{','.island-number-blue{fill:#41799e}','.island-token-pip-blue{fill:#41799e}'])assert.ok(css.includes(rule),rule+' CSS token rule');
 });
 
 test('all six player UI colors match the authoritative board-piece palette',()=>{

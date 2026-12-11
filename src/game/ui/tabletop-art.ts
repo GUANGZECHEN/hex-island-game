@@ -21,7 +21,7 @@ export const RESOURCE_NAMES: Record<Resource, string> = {lumber:'Wood', brick:'B
 
 /** Keep the SVG visible until the image has successfully loaded. */
 export function illustratedIcon(kind:TabletopArt, fallback:SVGSVGElement):HTMLElement {
-  const wrapper=document.createElement('span');wrapper.className='icon tabletop-icon';wrapper.setAttribute('aria-hidden','true');
+  const wrapper=document.createElement('span');wrapper.className='icon tabletop-icon';wrapper.setAttribute('aria-hidden','true');wrapper.setAttribute('data-art-source',`tabletop:${kind}`);
   if(kind==='lumber'||kind==='brick'||kind==='wool'||kind==='grain'||kind==='ore')wrapper.setAttribute('data-resource-icon',kind);
   const image=document.createElement('img');image.className='tabletop-icon-image';image.alt='';image.decoding='async';
   image.onload=()=>wrapper.classList.add('art-loaded');

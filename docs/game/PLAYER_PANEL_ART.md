@@ -66,7 +66,7 @@ At desktop widths (`min-width: 1101px`), every 2–6 player roster uses the same
 
 Architect classification: `simple` for each localized presentation adjustment. The Product Owner requested lower saturation for 5/9 blue tokens and reaffirmed the original simple mobile appearance.
 
-The 5/9 numeral and probability-pip ink is now the muted blue `#52748b` in both SVG and Three.js, including map previews. SVG token borders use coordinated muted blue-gray shades. Red 6/8 tokens, other numbers, dice colors and player colors keep their existing treatment.
+The original muted 5/9 numeral and probability-pip ink was `#52748b`. Following the Product Owner's 2026-12-12 request for slightly stronger saturation, the current ink is `#41799e` in both SVG and Three.js, including map previews. SVG token borders use coordinated blue-gray shades: outer `#6a9db6` and inner `#a5c5d1`. Red 6/8 tokens, other numbers, dice colors and player colors keep their existing treatment.
 
 At widths up to 1100px, the player roster returns to the original compact two-column flow. Small vector glyphs and live counts replace illustrated counter tiles, and the private hand and development inventory use inline compact chips without visible raster card faces or decorative resource names. The six player emblems and seat numbers remain visible; public details stay keyboard-accessible, remaining pieces retain their existing availability, and private information remains private. The former horizontal-roster swipe hint is removed. Mobile control locations and ordinary gameplay interactions stay unchanged. This follow-up supersedes the prior illustrated horizontal-roster mobile presentation described above.
 

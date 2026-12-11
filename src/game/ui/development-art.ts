@@ -25,6 +25,7 @@ export function illustratedDevelopmentIcon(card: Development, fallback: SVGSVGEl
   const wrapper = document.createElement('span');
   wrapper.className = 'development-art';
   wrapper.setAttribute('aria-hidden', 'true');
+  wrapper.setAttribute('data-art-source', `development:${card}`);
   wrapper.setAttribute('data-development-icon', card);
   const image = document.createElement('img');
   image.className = 'development-art-image';
