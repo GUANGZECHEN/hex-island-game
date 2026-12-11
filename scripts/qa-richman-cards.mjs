@@ -53,11 +53,11 @@ try{
  await page.evaluate(()=>window.__richmanFixture.load('swap-terrain'));
  const before=await page.evaluate(()=>window.__richmanFixture.read());
  const first=before.state.board.hexes.find(h=>h.resource),second=before.state.board.hexes.find(h=>h.resource&&h.resource!==first.resource);
- assert.equal(await page.locator(`[data-hex-id="${first.hexId}"]`).getAttribute('data-resource'),first.resource);
+ assert.equal(await page.locator(`#board svg.island-board [data-hex-id="${first.hexId}"]`).getAttribute('data-resource'),first.resource);
  await page.getByRole('button',{name:'Play Swap Terrain',exact:true}).click();let targets=await boardTargetIds(page);assert.ok(targets.includes(first.hexId)&&targets.includes(second.hexId));
  await clickBoardTarget(page,first.hexId);targets=await boardTargetIds(page);assert.ok(!targets.includes(first.hexId));await clickBoardTarget(page,second.hexId);
  const swapped=await page.evaluate(()=>window.__richmanFixture.read());assert.equal(swapped.state.board.hexes.find(h=>h.hexId===first.hexId).resource,second.resource);
- assert.equal(await page.locator(`[data-hex-id="${first.hexId}"]`).getAttribute('data-resource'),second.resource);assert.deepEqual(swapped.camera,before.camera);await capture('terrain-swap-2d');
+ assert.equal(await page.locator(`#board svg.island-board [data-hex-id="${first.hexId}"]`).getAttribute('data-resource'),second.resource);assert.deepEqual(swapped.camera,before.camera);await capture('terrain-swap-2d');
  await page.evaluate(()=>window.__richmanFixture.load('earthquake'));const quake=await page.evaluate(()=>window.__richmanFixture.read());
  await page.getByRole('button',{name:'Play Earthquake',exact:true}).click();await clickBoardTarget(page,quake.state.board.hexes[0].hexId);assert.equal(Object.keys((await page.evaluate(()=>window.__richmanFixture.read())).state.roads).length,0);
  await page.evaluate(()=>window.__richmanFixture.load('controlled-roll'));await page.getByLabel('Choose dice total').selectOption('9');await page.getByRole('button',{name:'Play Controlled Roll',exact:true}).click();assert.equal((await page.evaluate(()=>window.__richmanFixture.read())).state.pendingControlledRoll,9);
@@ -66,7 +66,7 @@ try{
  await page.evaluate(()=>{window.__richmanFixture.load('hibernate');window.__richmanFixture.sleeping();});assert.match(await page.locator('#turn-hint').innerText(),/hibernat/i);
  const prior=(await page.evaluate(()=>window.__richmanFixture.read())).state;await page.getByRole('button',{name:'Roll dice',exact:true}).click();
  await page.waitForFunction(()=>window.__hex3D?.inspect().rollEffect?.phase==='dice',null,{timeout:8000});await capture('sleeping-roll-dice');
- await page.waitForFunction(()=>window.__hex3D?.inspect().rollEffect?.phase==='gains'&&document.querySelector('.board-roll-gain'),null,{timeout:8000});await capture('sleeping-roll-gains');
+ await page.waitForFunction(()=>window.__hex3D?.inspect().rollEffect?.phase==='gains'&&document.querySelector('#board .board-roll-gain'),null,{timeout:8000});await capture('sleeping-roll-gains');
  const sleeping=(await page.evaluate(()=>window.__richmanFixture.read())).state;assert.equal(sleeping.currentSeat,1);assert.equal(sleeping.turn,prior.turn+1);assert.ok(sleeping.lastRollPayout.gains['Player 1']>0);assert.equal(sleeping.sleepMarks['Player 1'],undefined);
  await page.setViewportSize({width:375,height:812});await delay(200);assert.ok(await bank.evaluate(node=>node.scrollWidth<=node.clientWidth+1));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  await capture('mobile');
