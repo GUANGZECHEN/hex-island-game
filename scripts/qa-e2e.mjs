@@ -653,16 +653,24 @@ try{
     },null,{timeout:6000});
     const fit=await actor.evaluate(()=>{
       const rect=selector=>document.querySelector(selector)?.getBoundingClientRect();
-      const stage=rect('.board-workspace .board-stage'),board=rect('.board-map-column .island-board'),map=rect('.board-map-column'),players=rect('.board-player-column'),controls=rect('.board-command-column');
-      const left=document.querySelector('.board-player-column'),right=document.querySelector('.board-command-column');
+      const stage=rect('.board-workspace .board-stage'),board=rect('.board-map-column .island-board'),map=rect('.board-map-column'),players=rect('.board-player-column'),controls=rect('.board-command-column'),roster=rect('#player-strip');
+      const left=document.querySelector('.board-player-column'),right=document.querySelector('.board-command-column'),rosterNode=document.querySelector('#player-strip');
+      const rosterInitialScroll=rosterNode?.scrollTop??0;
+      if(rosterNode)rosterNode.scrollTop=rosterNode.scrollHeight;
+      const lastSeat=rect('#player-strip .player-summary:last-child');
+      const rosterReachable=!!roster&&!!lastSeat&&lastSeat.top>=roster.top-1&&lastSeat.bottom<=roster.bottom+1;
+      if(rosterNode)rosterNode.scrollTop=rosterInitialScroll;
       return {viewportHeight:window.innerHeight,stageBottom:stage?.bottom??Infinity,
         boardTop:board?.top??0,boardBottom:board?.bottom??Infinity,boardHeight:board?.height??0,
         mapBottom:map?.bottom??Infinity,playersBottom:players?.bottom??Infinity,controlsBottom:controls?.bottom??Infinity,
-        leftOverflow:getComputedStyle(left).overflowY,rightOverflow:getComputedStyle(right).overflowY};
+        leftOverflow:getComputedStyle(left).overflowY,rosterOverflow:getComputedStyle(rosterNode).overflowY,
+        rightOverflow:getComputedStyle(right).overflowY,rosterReachable,
+        rosterHorizontalOverflow:(rosterNode?.scrollWidth??0)>(rosterNode?.clientWidth??0)+1};
     });
     if(fit.boardHeight<220||fit.boardBottom>height+2||fit.mapBottom>height+2)throw new Error(`Full desktop board did not fit ${height}px viewport: ${JSON.stringify(fit)}`);
     if(fit.playersBottom>height+2||fit.controlsBottom>height+2)throw new Error(`In-board side trays exceed ${height}px viewport.`);
-    if(fit.leftOverflow!=='auto'||fit.rightOverflow!=='auto')throw new Error('Desktop side trays must scroll independently.');
+    if(fit.leftOverflow!=='hidden'||fit.rosterOverflow!=='auto'||fit.rightOverflow!=='auto')throw new Error(`Desktop tray overflow contract changed: ${JSON.stringify(fit)}`);
+    if(!fit.rosterReachable||fit.rosterHorizontalOverflow)throw new Error(`Desktop roster is not reachable within its inner scroll surface: ${JSON.stringify(fit)}`);
     if(await actor.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))throw new Error(`Desktop layout has horizontal overflow at 1280x${height}.`);
   }
   await actor.setViewportSize({width:1600,height:900});
