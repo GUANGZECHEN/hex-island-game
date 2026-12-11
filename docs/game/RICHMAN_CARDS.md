@@ -59,7 +59,7 @@ Use only during the caster's own pre-roll phase. Choose a total from **2, 3, 4, 
 ## Presentation, authority and verification
 
 - Host-authoritative reducers validate every card, condition, target and actor. Online random outcomes use host entropy; local deterministic state retains its existing random stream.
-- Public stock lists the eleven enabled card types, including exhausted types, but not deck order or private development-card identities. Ordinary Classic retains the five-type stock display.
+- Public stock exposes only the total remaining deck count. A static reference lists all eleven enabled card types without per-type counts, exhaustion or availability cues; ordinary Classic lists its five enabled types. Public player/spectator projections omit the per-type stock breakdown. This follows the Product Owner's 2026-12-12 privacy correction (D052), preventing purchase differences from revealing drawn card identities.
 - Desktop card art and hover/focus help describe the selected mode's actual effects. Mobile keeps compact icons and controls.
 - Local, Bot and online paths use the same rules. Bot and timeout helpers complete the delegated robber phase without waiting for the wrong player.
 - Verify deck totals, immutable reducer inputs, bank accounting, legal dice pairs, card cooldown, active actor, privacy, pause/recovery, stable terrain/camera updates, road refunds and Longest Road, skipped-turn payout presentation, and restart settings before publication.

@@ -10,9 +10,9 @@ const source='src/__development-stock-fixture.ts', html='__development-stock-fix
 const url='http://127.0.0.1:4187/hex-island-game/'+html+'?renderer=2d';
 const fixture=`
 import { projectSpectatorState as stockFixtureProjectSpectator } from './game/network/authority.ts';
-(window as any).__stockFixture={load(spectator=false){
+(window as any).__stockFixture={load(spectator=false,richman=false,deck=['knight','monopoly']){
  clearBotTimer();clearSupplement();boardRenderer?.clearRoll();networkRevision=0;localBotIds.clear();activeLocalRoom=null;
- const next=createGame(24681,['Player 1','Player 2'],()=>0,{rules:{catchUp:false,ships:false}});next.phase='action';next.currentSeat=0;next.turn=2;next.deck=['knight','monopoly'];next.players[0].cards=[{type:'knight',boughtTurn:0}];
+ const next=createGame(24681,['Player 1','Player 2'],()=>0,{rules:{catchUp:false,ships:false,richmanCards:richman}});next.phase='action';next.currentSeat=0;next.turn=2;next.deck=deck;next.players[0].cards=[{type:'knight',boughtTurn:0}];
  state=next;viewer=spectator?'Watcher':'Player 1';remote=spectator?{canPause:()=>false} as unknown as BrowserGame:null;projection=spectator?stockFixtureProjectSpectator(next,0,'fixture'):null;localPaused=false;localPauseAt=0;localActionDeadlines.clear();targetMode=null;discardSubmitted=false;log=[];publicActivity='Fixture';lastTurnCue='2:0';pendingActivityAlert='';pendingRollPresentation=null;
  el('pass').hidden=true;el('game').hidden=false;enterGame(true);render();
 }};`;
@@ -22,9 +22,31 @@ try{
  await writeFile(join(root,source),ui+'\n'+fixture);await writeFile(join(root,html),index.replace('/src/game-ui.ts','/'+source));
  server=spawn(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port','4187','--strictPort'],{cwd:root,stdio:'ignore'});
  let ready=false;for(let i=0;i<100;i++){try{if((await fetch(url)).ok){ready=true;break;}}catch{}await delay(100);}assert.ok(ready);
- browser=await chromium.launch({headless:true,args:['--disable-gpu']});const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'});
+ browser=await chromium.launch({headless:true,args:['--disable-gpu'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'});
  await page.goto(url,{waitUntil:'networkidle'});await page.evaluate(()=>window.__stockFixture.load());
- const bank=page.locator('#development-bank');assert.equal(await bank.locator('.development-bank-tile').count(),5);assert.deepEqual(await bank.locator('.development-bank-tile strong').allTextContents(),['1','0','0','1','0']);
+ const bank=page.locator('#development-bank');
+ const snapshot=()=>bank.locator('.development-bank-tile').evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true);copy.removeAttribute('aria-describedby');return copy.outerHTML;}));
+ for(const richman of [false,true]){
+  await page.evaluate(richman=>window.__stockFixture.load(false,richman,['knight','knight']),richman);
+  assert.match(await bank.locator(':scope > strong').innerText(),/Development cards left:\s*2/);
+  assert.equal(await bank.locator('.development-bank-tile').count(),richman?11:5);
+  const original=await snapshot();
+  const help=[];for(const tile of await bank.locator('.development-bank-tile').all()){await tile.focus();help.push(await page.locator('[role=tooltip]').innerText());}
+  await page.locator('body').click({position:{x:0,y:0}});
+  assert.ok(original.every(tile=>!/(?:depleted|remaining|out.of.stock|sold.out)/i.test(tile)));
+  assert.equal(await bank.locator('.development-bank-tile strong, .development-bank-tile .development-count').count(),0);
+  assert.match(await page.locator('#cards .development-chip').getAttribute('aria-label'),/Knight:\s*1/i);
+  await page.evaluate(richman=>window.__stockFixture.load(false,richman,['monopoly','monopoly']),richman);
+  assert.deepEqual(await snapshot(),original,'catalogue DOM and attributes cannot reveal same-size deck composition');
+  const changedHelp=[];for(const tile of await bank.locator('.development-bank-tile').all()){await tile.focus();changedHelp.push(await page.locator('[role=tooltip]').innerText());}
+  assert.deepEqual(changedHelp,help,'help text cannot reveal deck composition');
+  await page.evaluate(richman=>window.__stockFixture.load(false,richman,[]),richman);
+  assert.match(await bank.locator(':scope > strong').innerText(),/Development cards left:\s*0/);
+  assert.deepEqual(await snapshot(),original,'all catalogue types and attributes persist when deck is empty');
+  const emptyHelp=[];for(const tile of await bank.locator('.development-bank-tile').all()){await tile.focus();emptyHelp.push(await page.locator('[role=tooltip]').innerText());}
+  assert.deepEqual(emptyHelp,help,'help text cannot reveal exhaustion');
+ }
+ await page.evaluate(()=>window.__stockFixture.load());
  for(const selector of ['#development-bank [data-development="knight"]','#cards .development-chip','.development-action-button[data-development="knight"]']){
   const item=page.locator(selector).first();await item.scrollIntoViewIfNeeded();await item.hover();const tooltip=page.locator('[role="tooltip"]');await tooltip.waitFor({state:'visible'});assert.match(await tooltip.innerText(),/robber/i);
   const rect=await tooltip.boundingBox();assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=1280&&rect.y+rect.height<=900,JSON.stringify(rect));

@@ -15,7 +15,7 @@ function send(host:HostAuthority,playerId:string,revision:number,commandId:strin
  return host.receive(playerId,JSON.stringify({protocol:1,gameId:'richman',revision,commandId,sender:playerId,command:{...command,playerId}}));
 }
 
-test('lobby and public snapshots show enabled deck stock without revealing order or private cards',()=>{
+test('lobby and public snapshots show total deck count without revealing composition or private cards',()=>{
  const messages=new Map<string,any[]>();let serial=0;
  const host=new HostSession((peer,text)=>messages.set(peer,[...(messages.get(peer)??[]),JSON.parse(text)]),()=>{},()=>String(++serial).padStart(43,'x'),()=>0);
  const receive=(peer:string,message:object)=>host.receive(peer,JSON.stringify({protocol:1,...message}));
@@ -23,11 +23,11 @@ test('lobby and public snapshots show enabled deck stock without revealing order
  assert.equal(messages.get('guest')!.filter(m=>m.type==='lobby').at(-1).data.rules.richmanCards,true);
  receive('guest',{type:'ready',ready:true});host.setHostReady(true);host.start(7);
  const pub=messages.get('guest')!.filter(m=>m.type==='snapshot').at(-1).data.public;
- assert.equal(pub.deckCount,25);assert.deepEqual(pub.developmentStock,{knight:12,'road-building':2,invention:2,monopoly:1,'victory-point':2,'equalize-rich':1,'equalize-poor':1,'swap-terrain':1,earthquake:1,hibernate:1,'controlled-roll':1});
+ assert.equal(pub.deckCount,25);assert.equal(Object.hasOwn(pub,'developmentStock'),false);
  assert.equal(Object.hasOwn(pub,'deck'),false);assert.ok(pub.players.every((p:any)=>!Object.hasOwn(p,'cards')&&!Object.hasOwn(p,'hand')));
  const classic=createGame(7,ids);assert.equal(classic.deck.length,25);assert.equal(classic.deck.filter(card=>card==='knight').length,14);
  const authority=new HostAuthority('richman',fixture(),()=>0);assert.equal(authority.spectatorSnapshot().private,null);
- assert.deepEqual(authority.spectatorSnapshot().public.developmentStock,pub.developmentStock);
+ assert.equal(Object.hasOwn(authority.spectatorSnapshot().public,'developmentStock'),false);
 });
 
 test('host validates remote targeting and blocks special cards when mode is off',()=>{

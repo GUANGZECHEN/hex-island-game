@@ -1,7 +1,8 @@
+import { syncDisplayChildren } from './game/ui/sync-display';
 import { specialTargetValid, type SpecialTarget } from './game/ui/special-target.ts';
 import { effectiveTurnActor } from './game/rules/turn.ts';
 import './development-bank.css';
-import { DEVELOPMENT_TYPES, developmentStock } from './game/rules/development-stock.ts';
+import { developmentTypes } from './game/rules/development-stock.ts';
 import { usesTradeStations, stationCost } from './game/rules/trade-stations';
 import './style.css';
 import './local-settings.css';
@@ -370,8 +371,23 @@ function developmentAction(parent:HTMLElement,label:string,card:Exclude<Developm
  const b=button(parent,'',run);b.className=`action-button development-action-button development-${card}`;b.dataset.development=card;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);b.append(illustratedDevelopmentIcon(card,developmentIcon(card)),text);attachDevelopmentHelp(b,card,!!state&&usesHarborPirate(state),!!state&&isHarbor(state));return b;
 }
 function renderDevelopmentCards(parent:HTMLElement,cards:GameState['players'][number]['cards'],turn:number){
- parent.replaceChildren();for(const type of Object.keys(DEVELOPMENT_LABELS) as Development[]){const owned=cards.filter(card=>card.type===type);if(!owned.length)continue;parent.append(developmentChip(type,owned.length,owned.filter(card=>card.boughtTurn===turn).length,!!state&&usesHarborPirate(state),!!state&&isHarbor(state)));}
+ const pirate=!!state&&usesHarborPirate(state),coop=!!state&&isHarbor(state);
+ const mode=`${pirate}:${coop}`;let position=0;
+ for(const type of Object.keys(DEVELOPMENT_LABELS) as Development[]){
+  const owned=cards.filter(card=>card.type===type),existing=parent.querySelector<HTMLElement>(`[data-card-type="${type}"]`);
+  if(!owned.length){existing?.remove();continue;}
+  let chip=existing;
+  if(!chip||chip.dataset.helpMode!==mode){const replacement=developmentChip(type,owned.length,owned.filter(card=>card.boughtTurn===turn).length,pirate,coop);replacement.dataset.cardType=type;replacement.dataset.helpMode=mode;if(chip)chip.replaceWith(replacement);else parent.append(replacement);chip=replacement;}
+  const newCount=owned.filter(card=>card.boughtTurn===turn).length;
+  const label=`${DEVELOPMENT_LABELS[type]}: ${owned.length}${newCount?`, ${newCount} new this turn`:''}`;
+  chip.setAttribute('aria-label',label);chip.title=label;chip.querySelector('.development-count')!.textContent=String(owned.length);
+  let badge=chip.querySelector<HTMLElement>('.development-new');
+  if(newCount){if(!badge){badge=document.createElement('span');badge.className='development-new';chip.querySelector('.development-card-label')!.before(badge);}badge.textContent=newCount===owned.length?'new':`${newCount} new`;}
+  else badge?.remove();
+  if(parent.children[position]!==chip)parent.insertBefore(chip,parent.children[position]??null);position++;
+ }
 }
+
 function playerStat(path:string,count:number|string,title:string,className:string,label?:string){
  const item=document.createElement('span');item.className=`player-stat ${className}`;item.title=title;item.setAttribute('aria-label',`${title}: ${count}`);
  const artByClass:Record<string,TabletopArt>={'player-vp-count':'victory','player-hand-count':'hand','player-dev-count':'card','player-knight-count':'knight','player-road-left':'road','player-settlement-left':'settlement','player-city-left':'city','player-longest-road':'road','player-ship-count':'ship','supply-road':'road','supply-settlement':'settlement','supply-city':'city','supply-ship':'ship'};
@@ -402,12 +418,13 @@ function shipSupplyStat(s:GameState,playerId:string,className:string){
  return playerStat(ACTION_PATHS.ship,shipsRemaining(s,playerId)===Infinity?'∞':'','Unlimited ships',className,'Ship');
 }
 function renderPieceSupply(player:GameState['players'][number]){
- const supply=el('piece-supply');supply.replaceChildren();
- const title=document.createElement('strong');title.textContent='Pieces left';supply.append(title,
+ const supply=el('piece-supply'),next=document.createElement('div');
+ const title=document.createElement('strong');title.textContent='Pieces left';next.append(title,
   playerStat(ACTION_PATHS.road,player.roads,'Roads remaining','supply-road','Road'),
   playerStat(ACTION_PATHS.settlement,player.settlements,'Settlements remaining','supply-settlement','House'),
   playerStat(ACTION_PATHS.city,player.cities,'Cities remaining','supply-city','City'));
- if(state&&usesHarborShips(state))supply.append(shipSupplyStat(state,player.id,'supply-ship'));
+ if(state&&usesHarborShips(state))next.append(shipSupplyStat(state,player.id,'supply-ship'));
+ syncDisplayChildren(supply,next);
 }
 let lobbyPreviewBoard: ReturnType<typeof generateBoardSetup>|null=null;
 function renderRoomMapPreview(){
@@ -553,7 +570,7 @@ function renderPlayerStrip(s:GameState,activeId:string){
  const strip=el('player-strip');
  const openSeats=new Set(Array.from(strip.querySelectorAll<HTMLDetailsElement>('details[open]')).map(details=>details.dataset.playerId));
  const focusedSeat=(document.activeElement as HTMLElement | null)?.closest<HTMLDetailsElement>('details')?.dataset.playerId;
- const scrollLeft=strip.scrollLeft,scrollTop=strip.scrollTop;strip.replaceChildren();strip.dataset.playerCount=String(s.players.length);strip.dataset.compactRoster='true';
+ const nextStrip=document.createElement('div');strip.dataset.playerCount=String(s.players.length);strip.dataset.compactRoster='true';
  for(const player of s.players){
   const publicPlayer=projection?.public.players.find(p=>p.id===player.id);
   const handCount=publicPlayer?.resources ?? RESOURCES.reduce((sum,r)=>sum+player.hand[r],0);
@@ -595,10 +612,10 @@ function renderPlayerStrip(s:GameState,activeId:string){
   details.append(summary,pieceTitle,pieces,route);
   if(awards.childElementCount)details.append(awards);
   card.append(header,renderDesktopCompactOverview(s,player,publicVp,handCount,developmentCount,routeLength),publicStats,details);
-  strip.append(card);
+  nextStrip.append(card);
  }
- strip.scrollLeft=scrollLeft;strip.scrollTop=scrollTop;
- if(focusedSeat)Array.from(strip.querySelectorAll<HTMLDetailsElement>('details')).find(details=>details.dataset.playerId===focusedSeat)?.querySelector('summary')?.focus({preventScroll:true});
+ syncDisplayChildren(strip,nextStrip);
+ if(focusedSeat&&!document.activeElement?.isConnected)Array.from(strip.querySelectorAll<HTMLDetailsElement>('details')).find(details=>details.dataset.playerId===focusedSeat)?.querySelector('summary')?.focus({preventScroll:true});
 }
 let boardRenderer:BoardRendererController|null=null,rememberedBoardCamera:BoardCameraView|null=null;
 function drawBoard(legalTargets:readonly string[]){
@@ -610,6 +627,7 @@ function drawBoard(legalTargets:readonly string[]){
 }
 function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement){
  const s=state,container=el('board');if(!s){if(lobbyPreviewBoard)syncIslandBoard(container,lobbyPreviewBoard,existingSvg);return;}
+ const focusedTarget=document.activeElement?.closest('[data-target-id]');const focusedTargetId=focusedTarget?.getAttribute('data-target-id'),focusedTargetKind=focusedTarget?.getAttribute('data-legal-target');
  const svg=syncIslandBoard(container,s.board,existingSvg),topology=createIslandBoard(s.board.layout,s.board.version),view=createBoardView(topology);const NS='http://www.w3.org/2000/svg';
  // Targets and pieces are a dynamic overlay; the island and its ports remain
  // mounted across ordinary gameplay, including trade responses and robber moves.
@@ -713,6 +731,7 @@ function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement)
  renderedRoadOwners=new Map(Object.entries(s.roads));renderedBuildings=new Map<string,string>(Object.entries(s.buildings).map(([id,building])=>[id,`${building.playerId}:${building.kind}`] as [string,string]));renderedRobberHex=s.board.robberHexId;
  if(isHarbor(s))s.board.ports.forEach((port,index)=>{const group=Array.from(svg.querySelectorAll<SVGGElement>('[data-port-edge]')).find(n=>n.dataset.portEdge===port.edgeId),face=group?.querySelector('.port-face');if(face){const tag=document.createElementNS(NS,'text');tag.setAttribute('class','harbor-port-label');tag.setAttribute('y','-.49');tag.textContent=`P${index+1}`;face.append(tag);}});
  svg.removeAttribute('aria-hidden');svg.setAttribute('aria-label','Island board');
+ if(focusedTargetId&&focusedTargetKind&&!focusedTarget?.isConnected){const replacement=Array.from(svg.querySelectorAll<SVGElement>('[data-target-id]')).find(node=>node.getAttribute('data-target-id')===focusedTargetId&&node.getAttribute('data-legal-target')===focusedTargetKind);replacement?.focus({preventScroll:true});}
  return (id:string,kind:PlacementKind)=>{
   let ghost:SVGGElement;
   if(kind==='road'){
@@ -732,7 +751,29 @@ function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement)
   return ghost;
  };
 }
-function render(){document.querySelectorAll('.development-tooltip').forEach(node=>node.remove());if(!state)return;const s=state,active=s.players[s.currentSeat],actor=s.players.find(player=>player.id===viewer)??null,spectating=remote!==null&&!actor;
+// Action controls capture the current game state, so rebuild them but restore
+// user selections and focus when an equivalent control still exists.
+function controlKey(control:HTMLElement):string{
+ const field=control.closest('fieldset')?.querySelector('legend')?.textContent??'';
+ const label=control.closest('label')?.firstChild?.textContent??'';
+ return JSON.stringify([control.tagName,control.getAttribute('aria-label'),control.dataset.action,field,label,control instanceof HTMLButtonElement?control.textContent:'']);
+}
+function render(){
+ const panes=['actions','trade-actions','targets'].map(id=>el(id));
+ const selections=panes.map(pane=>Array.from(pane.querySelectorAll<HTMLSelectElement>('select')).map(select=>({key:controlKey(select),value:select.value})));
+ const focused=document.activeElement instanceof HTMLElement?document.activeElement:null;
+ const paneIndex=focused?panes.findIndex(pane=>pane.contains(focused)):-1;
+ const focusKey=paneIndex>=0&&focused?controlKey(focused):null;
+ const scroll=panes.map(pane=>[pane.scrollLeft,pane.scrollTop]);
+ try{renderContent();}finally{
+  panes.forEach((pane,index)=>{
+   for(const saved of selections[index]){const select=Array.from(pane.querySelectorAll<HTMLSelectElement>('select')).find(item=>controlKey(item)===saved.key);if(select&&select.value!==saved.value&&Array.from(select.options).some(option=>option.value===saved.value)){select.value=saved.value;select.dispatchEvent(new Event('change'));}}
+   pane.scrollLeft=scroll[index][0];pane.scrollTop=scroll[index][1];
+  });
+  if(paneIndex>=0&&focusKey&&!focused?.isConnected){const match=Array.from(panes[paneIndex].querySelectorAll<HTMLElement>('button,select,input,summary,[tabindex]')).find(item=>controlKey(item)===focusKey);if(match&&!('disabled' in match&&match.disabled))match.focus({preventScroll:true});}
+ }
+}
+function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLElement>('.development-tooltip').forEach(node=>{if(!Array.from(document.querySelectorAll('[aria-describedby]')).some(owner=>!owner.closest('[hidden],[inert]')&&owner.getAttribute('aria-describedby')?.split(/\s+/).includes(node.id)))node.remove();});});if(!state)return;const s=state,active=s.players[s.currentSeat],actor=s.players.find(player=>player.id===viewer)??null,spectating=remote!==null&&!actor;
  // A shared hot-seat device celebrates the table winner. A solo player with bots hears their own result.
  const musicListener=remote?(actor?.id??null):(activeLocalRoom?.humanId??s.winner??viewer);
  roomMusic.setScene(matchMusicScene(s,musicListener),projection?`online:${projection.gameId}`:`local:${localMusicRound}`);
@@ -746,29 +787,31 @@ function render(){document.querySelectorAll('.development-tooltip').forEach(node
  renderPlayerStrip(s,active.id);
  const handCard=el('private-hand-card');handCard.hidden=spectating;handCard.classList.toggle('active-hand',!spectating&&viewer===active.id);
  if(actor)renderPieceSupply(actor);else el('piece-supply').replaceChildren();
- const stockPanel=el('development-bank');stockPanel.hidden=!usesDevelopmentCards(s);stockPanel.replaceChildren();
+ const stockPanel=el('development-bank');stockPanel.hidden=!usesDevelopmentCards(s);
  if(!stockPanel.hidden){
-  const heading=document.createElement('strong');heading.textContent='Development cards left';stockPanel.append(heading);
-  const grid=document.createElement('div');grid.className='development-bank-grid';
-  // An old remote host may omit the aggregate. Its reconstructed state has no deck.
-  const counts=projection ? projection.public.developmentStock : developmentStock(s.deck,!!s.rules?.richmanCards);
-  for(const card of DEVELOPMENT_TYPES.filter(card=>s.rules?.richmanCards||!['equalize-rich','equalize-poor','swap-terrain','earthquake','hibernate','controlled-roll'].includes(card))){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.textContent=DEVELOPMENT_LABELS[card];const number=document.createElement('strong');const count=counts?.[card];number.textContent=Number.isInteger(count)&&count>=0?String(count):'—';tile.setAttribute('aria-label',`${DEVELOPMENT_LABELS[card]}: ${number.textContent==='—'?'unavailable':number.textContent} remaining`);tile.append(developmentIcon(card),label,number);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s));grid.append(tile);}
-  stockPanel.append(grid);
+  const catalogueKey=`${!!s.rules?.richmanCards}:${usesHarborPirate(s)}:${isHarbor(s)}`;
+  if(stockPanel.dataset.catalogue!==catalogueKey || !stockPanel.querySelector('.development-bank-grid')){
+   const heading=document.createElement('strong');
+   const grid=document.createElement('div');grid.className='development-bank-grid';
+   for(const card of developmentTypes(!!s.rules?.richmanCards)){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.textContent=DEVELOPMENT_LABELS[card];tile.append(developmentIcon(card),label);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s));grid.append(tile);}
+   stockPanel.replaceChildren(heading,grid);stockPanel.dataset.catalogue=catalogueKey;
+  }
+  stockPanel.querySelector('strong')!.textContent=`Development cards left: ${projection?.public.deckCount ?? s.deck.length}`;
  }
  el('cards').hidden=!usesDevelopmentCards(s);
- if(actor){el('hand').replaceChildren(...RESOURCES.map(r=>resourceChip(r,actor.hand[r])));if(usesDevelopmentCards(s))renderDevelopmentCards(el('cards'),actor.cards,s.turn);else el('cards').replaceChildren();}else{el('hand').replaceChildren();el('cards').replaceChildren();}
+ if(actor){const nextHand=document.createElement('div');nextHand.append(...RESOURCES.map(r=>resourceChip(r,actor.hand[r])));syncDisplayChildren(el('hand'),nextHand);if(usesDevelopmentCards(s))renderDevelopmentCards(el('cards'),actor.cards,s.turn);else el('cards').replaceChildren();}else{el('hand').replaceChildren();el('cards').replaceChildren();}
  const payout=el('roll-payout'),receipt=s.lastRollPayout;
  payout.hidden=!actor||!receipt;
  if(actor&&receipt){
   payout.dataset.turn=String(receipt.turn);payout.dataset.gain=String(receipt.gains[actor.id]);
   const label=ownPayoutLabel(receipt,actor.id);if(payout.textContent!==label)payout.textContent=label;
  }else{payout.textContent='';delete payout.dataset.turn;delete payout.dataset.gain;}
- el('log').replaceChildren(...log.slice(0,30).map(entry=>{
+ const nextLog=document.createElement('ol');nextLog.replaceChildren(...log.slice(0,30).map(entry=>{
   const li=document.createElement('li');
   if(typeof entry==='string')li.textContent=entry;
   else{li.dataset.rollTurn=String(entry.rollTurn);li.textContent=entry.text;}
   return li;
- }));
+ }));syncDisplayChildren(el('log'),nextLog);
  el('turn-hint').textContent=isPaused()?(remote?'Paused by host.':'Game paused.'):spectating?'Spectator mode · live public view.':s.phase==='finished'?'Game over.':s.discards[viewer]&&s.phase==='discard'?(discardSubmitted?'Your discard is submitted. Waiting for everyone else.':'Choose cards to discard.'):s.offer?.targets.includes(viewer)?'A trade offer needs your response.':s.phase==='discard'?'Waiting for players to discard.':viewer===active.id?'Your turn · choose an action.':localBotIds.has(active.id)?`${playerName(active.id)} is acting…`:`Waiting for ${playerName(active.id)}.`;
  if(s.sleepMarks?.[active.id])el('turn-hint').textContent=s.phase==='robber'?`${playerName(s.sleepMarks[active.id])} chooses the robber for sleeping ${playerName(active.id)}.`:`${playerName(active.id)} is hibernating: roll and production still happen, then the turn ends.`;
  if(!isPaused()&&viewer===active.id&&s.phase==='pirate')el('turn-hint').textContent='Choose a harbor for the pirate.';
@@ -786,11 +829,11 @@ function render(){document.querySelectorAll('.development-tooltip').forEach(node
   const event=pendingRollPresentation,generation=rollGeneration;
   if(boardRenderer){rollPlaying=true;boardRenderer.playRoll(event,()=>{if(generation!==rollGeneration)return;rollPlaying=false;pendingSupplement=event.supplement;showSupplement();scheduleLocalBot();});}diceSound.playRoll();pendingRollPresentation=null;
  }
- showActivityAlert(s);showVictoryAlert(s);showSupplement();scheduleLocalBot();const actions=el('actions'),trade=el('trade-actions');actions.replaceChildren();trade.replaceChildren();actions.dataset.phase=s.phase;trade.dataset.phase=s.phase;const targets=el('targets');targets.replaceChildren();
+ showActivityAlert(s);showVictoryAlert(s);showSupplement();scheduleLocalBot();const actions=el('actions'),trade=el('trade-actions');const previousLearning=actions.querySelector<HTMLElement>(':scope > .learn-action-panel');Array.from(actions.children).forEach(child=>{if(child!==previousLearning)child.remove();});trade.replaceChildren();actions.dataset.phase=s.phase;trade.dataset.phase=s.phase;const targets=el('targets');targets.replaceChildren();
  const actionPane=el('board-action-pane'),tradePane=el('board-trade-pane');
  actionPane.hidden=spectating;tradePane.hidden=spectating;
  el('harbor-panel').inert=isPaused();
- if(spectating||!actor||!availability||!base)return;
+ if(spectating||!actor||!availability||!base){previousLearning?.remove();return;}
  const reason=isPaused()?'Game paused':s.phase==='finished'?'Game over':viewer!==active.id?'Waiting for your turn':'Unavailable in this phase or with current resources';
  const apply=(b:HTMLButtonElement,a:{enabled:boolean},why=reason)=>setAvailability(b,a,why);
  if(targetMode){
@@ -799,12 +842,12 @@ function render(){document.querySelectorAll('.development-tooltip').forEach(node
   if(!legalTargets.length){const none=document.createElement('p');none.textContent='No legal targets are available.';targets.append(none);}
  }
  const mode=(value:typeof targetMode)=>{targetMode=value;render();};
- const grid=document.createElement('div');grid.className='action-grid';actions.append(grid);
+ const grid=document.createElement('div');grid.className='action-grid';actions.insertBefore(grid,previousLearning);
  const add=(label:string,symbol:ActionIcon,run:()=>void,a:{visible:boolean;enabled:boolean},cost?:Partial<Record<Resource,number>>)=>{
   if(!a.visible||!a.enabled)return null;const b=action(grid,label,symbol,run,cost);const detail=reason==='Unavailable in this phase or with current resources'?(label.startsWith('Build')||label.startsWith('Place')||label==='Upgrade city'?'No legal target or insufficient resources':label==='Roll dice'?'Roll at the start of your turn':label==='End turn'?'End your turn during the action phase':label==='Move robber'?'Move the robber when required':label==='Finish free roads'?'Available during free road placement':label==='Claim victory'?'Need enough victory points':label==='Buy development card'?'Need resources and cards in the deck':label==='Steal'?'Choose an eligible victim':label==='Discard'?'Select the required number of cards':reason):reason;apply(b,a,detail);return b;
  };
  add('Roll dice','dice',()=>commit(applyTurnCommand(s,{type:'roll',playerId:viewer}),`${viewer} rolled.`),base.roll);
-  const learning=document.createElement('section');learning.className='learn-action-panel';const learningTitle=document.createElement('h2');learningTitle.textContent=usesDevelopmentCards(s)?'Build & Development · Resource costs':'Build · Resource costs';const learningGrid=document.createElement('div');learningGrid.className='learn-action-grid';learning.append(learningTitle,learningGrid);actions.append(learning);
+  const learning=document.createElement('section');learning.className='learn-action-panel';const learningTitle=document.createElement('h2');learningTitle.textContent=usesDevelopmentCards(s)?'Build & Development · Resource costs':'Build · Resource costs';const learningGrid=document.createElement('div');learningGrid.className='learn-action-grid';learning.append(learningTitle,learningGrid);
   const roadIsFree=s.phase==='setup-road'||s.phase==='free-road';
   const settlementIsFree=s.phase==='setup-settlement';
   const cityIsFree=s.phase==='setup-city';
@@ -820,6 +863,7 @@ function render(){document.querySelectorAll('.development-tooltip').forEach(node
    learningAction(shipActionLabel(s,viewer),'ship',()=>mode('ship'),base.ship,SHIP_COST,shipReason);
   }
   if(usesDevelopmentCards(s))learningAction('Buy development card','card',()=>commit(applyEconomyCommand(s,{type:'buy-card',playerId:viewer}),`${playerName(viewer)} bought a development card.`),base.buyDevelopment,{wool:1,grain:1,ore:1},'Need your turn, a card in the deck, 1 wool + 1 grain + 1 ore');
+  if(previousLearning){const handlers=Array.from(learning.querySelectorAll<HTMLButtonElement>('button[data-action]')).map(fresh=>({key:fresh.dataset.action,onclick:fresh.onclick}));syncDisplayChildren(previousLearning,learning);for(const handler of handlers){const mounted=previousLearning.querySelector<HTMLButtonElement>(`button[data-action="${handler.key}"]`);if(mounted)mounted.onclick=handler.onclick;}}else actions.append(learning);
  add('Build trade station','trade',()=>mode('station'),base.station,stationCost(s));
  add('End turn','end',()=>commit(applyTurnCommand(s,{type:'end-turn',playerId:viewer}),`${viewer} ended the turn.`),base.endTurn);
  add('Move pirate','pirate',()=>mode('pirate'),base.pirate);

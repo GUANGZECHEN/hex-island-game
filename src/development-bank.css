@@ -4,7 +4,6 @@
 #game .development-bank-tile{display:flex;align-items:center;gap:.2rem;min-width:0;padding:.18rem .25rem;border-radius:.3rem;background:#eee8f0;font-size:.68rem;line-height:1.15}
 #game .development-bank-tile .icon{width:1rem;height:1rem;flex:none}
 #game .development-bank-tile span{min-width:0;overflow-wrap:anywhere;flex:1}
-#game .development-bank-tile strong{font-variant-numeric:tabular-nums}
 #game .has-development-help:focus-visible{outline:2px solid #604074;outline-offset:2px}
  .development-tooltip{display:none}
 @media(min-width:1101px){

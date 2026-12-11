@@ -102,6 +102,9 @@ jobs:
         run: |
           npm ci --prefix signaling
           GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-room-restart-settings.mjs
+      - name: Verify render stability
+        if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true' && steps.scope.outputs.catchup_fixture != 'true'
+        run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-render-stability.mjs
       - name: Verify bot catch-up supplement timing
         if: steps.scope.outputs.e2e_fixture != 'true'
         run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-bot-catch-up.mjs

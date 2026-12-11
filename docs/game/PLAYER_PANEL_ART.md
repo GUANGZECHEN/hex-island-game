@@ -74,12 +74,16 @@ Desktop artwork, the 250px roster track, direct Longest road row and four-player
 
 ## Follow-up: development stock and card help (2026-12-11)
 
-Architect classification: `complex`, because the approved public stock display extends the host-authoritative public projection. D049 records this Product Owner-approved information change.
+Architect classification: `complex`, because the public stock display crosses the host-authoritative public projection. D049 records the original display; D052 supersedes its per-type disclosure following the Product Owner's 2026-12-12 privacy correction.
 
-The right command column places **Development cards left** directly below the current player's **Pieces left** area and above Actions. It lists Knight, Road Building, Year of Plenty, Monopoly and Victory Point with the number still in the authoritative deck, including zeroes. Buying a card reduces the corresponding count; playing an owned card does not return it to the bank. Players and spectators receive the same aggregate counts without the deck order or individual opponents' card arrays. An older host that does not provide the new aggregate shows unavailable counts rather than false zeroes. Modes without development cards omit this panel.
+The right command column places **Development cards left** directly below the current player's **Pieces left** area and above Actions. It shows only the total number still in the authoritative deck. A static reference lists all five ordinary Classic types or eleven Richman types for effect lookup, without individual remaining quantities, exhaustion styles or deck-dependent ordering. Buying a card reduces only the public total; playing an owned card does not return it to the bank. Players and spectators receive deckCount without a per-type breakdown, deck order or individual opponents' card arrays. Legacy breakdown fields are ignored. Modes without development cards omit this panel.
 
 The lower-left ledger now contains only Game log and How to play. The duplicate player/score, generic resource-bank and development-deck summaries are removed. Existing cooperative order controls keep their applicable behavior.
 
 On desktop, hovering or focusing a development card in the bank, private hand or play controls shows its effect and applicable timing restrictions. The description follows the actual Classic, archived Harbor and legacy Pirate rules. Tooltips stay within the viewport; compact mobile icons and counts remain available without a hover interaction or large card artwork.
 
-Verification covers stock purchases/exhaustion, public projection and private-hand boundaries, all five stock rows, desktop hover/focus, short desktop viewports, compact mobile widths and spectator visibility. Browser evidence is produced by the existing visual QA workflow.
+Verification covers the public total after purchases/exhaustion, identical other-player/spectator public data for different hidden draws, static mode-specific reference rows, desktop hover/focus, short desktop viewports, compact mobile widths and spectator visibility. Browser evidence is produced by the existing visual QA workflow.
+
+## Follow-up: stable interface updates (2026-12-12)
+
+D053 extends board/camera stability to the surrounding panels. Ordinary rolls and actions preserve unchanged resource icons, card artwork, player tiles and controls. Counters and enabled states update in place, while buttons use current action handlers. Applicable input values, focus, selection, scroll and help remain usable after updates. Explicit changes to the displayed items, a new game or a mode switch may change affected elements. This is a rendering correction; it does not alter game rules or the compact mobile layout.
