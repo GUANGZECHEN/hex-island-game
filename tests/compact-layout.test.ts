@@ -30,12 +30,13 @@ test('unmeasurable and hidden surfaces do not emit invalid CSS dimensions', () =
   assert.equal(compactBoardSize(500,500,10,10),null);
 });
 
-test('one existing private hand is directly before Actions inside the command column', () => {
+test('the public development bank sits between the private hand and Actions', () => {
   const html=readFileSync('index.html','utf8');
   const commands=html.indexOf('class="board-command-column"');
   const hand=html.indexOf('id="private-hand-card"');
+  const bank=html.indexOf('id="development-bank"');
   const actions=html.indexOf('id="board-action-pane"');
-  assert.ok(commands>=0&&hand>commands&&actions>hand);
+  assert.ok(commands>=0&&hand>commands&&bank>hand&&actions>bank);
   assert.equal(html.match(/id="private-hand-card"/g)?.length,1);
   assert.ok(html.includes('/src/game/ui/compact-layout.ts'));
   const css=readFileSync('src/compact-layout.css','utf8');

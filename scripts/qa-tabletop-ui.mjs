@@ -86,7 +86,11 @@ try{
  assert.equal(await page.locator('#page-controls #turn-clock-pause').count(),1,'pause control lives in the page header');
  assert.equal(await page.locator('#turn-action-clock #turn-clock-pause').count(),0,'board clock keeps its dimensions without the pause control');
  assert.equal(await page.locator('#turn-card #sound-toggle, #turn-card #game-restart, #turn-card #game-change-map, #turn-card #local-restart, #turn-card #local-change-map').count(),0,'management controls are removed from the turn card');
- assert.doesNotMatch((await page.locator('#players').textContent())??'',/\b(?:roads?|settlements?|cities?)\s+(?:left|remaining)/i,'left ledger does not duplicate private piece inventory');
+ assert.equal(await page.locator('#players, #bank, #bonuses').count(),0,'obsolete duplicate player, resource-bank, and bonus panels are not rendered');
+ assert.equal(await page.locator('#board-ledger').count(),1,'the left ledger remains available');
+ assert.equal(await page.locator('#board-ledger > summary').textContent(),'Log & how to play','the left ledger keeps its Log and how-to-play entry point');
+ assert.equal(await page.locator('#board-ledger #log').count(),1,'the left ledger retains the game log');
+ assert.equal(await page.locator('#board-ledger #classic-how-to-play').count(),1,'the left ledger retains How to play');
  check('Header controls retain their original IDs and single DOM ownership');
  assert.equal(await page.locator('#player-strip .player-summary').count(),6);
  await page.setViewportSize({width:390,height:844});await delay(200);
@@ -128,11 +132,11 @@ try{
    assert.equal(await seat.isVisible(),true,`seat ${i+1} reachable at ${width}`);
    const intersects=await seat.evaluate(card=>{const a=card.getBoundingClientRect(),b=card.closest('#player-strip').getBoundingClientRect();return a.right>b.left&&a.left<b.right&&a.bottom>b.top&&a.top<b.bottom;});
    assert.ok(intersects,`seat ${i+1} actually reaches the roster viewport at ${width}`);
-   const visibleHandArt=await seat.locator('.player-hand-count').evaluateAll(nodes=>nodes.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'&&node.querySelector('img')}).length);
-   assert.equal(visibleHandArt,1,'resource total uses one visible aggregate card-back illustration');
+   const visibleHandArt=await seat.locator('.player-hand-count').evaluateAll(nodes=>nodes.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'&&node.querySelector('img')&&getComputedStyle(node.querySelector('img')).display!=='none'}).length);
+   assert.equal(visibleHandArt,width>1100?1:0,'mobile keeps public resource totals on the compact vector treatment');
    const visibleStatValues=await seat.locator('.player-compact-overview .player-compact-public-stats .player-stat-value').evaluateAll(nodes=>nodes.filter(node=>{const box=node.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(node).display!=='none'}).map(node=>parseFloat(getComputedStyle(node).fontSize)));
    const sizes=width>1100?visibleStatValues:await seat.locator('.player-public-stats .player-stat-value').evaluateAll(nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)));
-   assert.equal(sizes.length,4);assert.ok(sizes.every(size=>size>=(width>1100?18:20)),`seat ${i+1} main counts: ${sizes}`);
+   assert.equal(sizes.length,4);assert.ok(sizes.every(size=>size>=(width>1100?18:10)),`seat ${i+1} main counts: ${sizes}`);
    assert.equal(await seat.locator('.resource-chip, .resource-icon').count(),0,'public roster never displays resource faces');
    const leftPieces=seat.locator('.player-road-left, .player-settlement-left, .player-city-left, .player-ship-count');
    assert.equal(await leftPieces.count(),4,'mobile and six-seat details retain all remaining piece counters');
@@ -158,11 +162,26 @@ try{
   }
   const metrics=await page.evaluate(()=>{
    const strip=document.querySelector('#player-strip');
-   const rosterScrollable=innerWidth>1100?strip.scrollHeight>strip.clientHeight:strip.scrollWidth>strip.clientWidth;
+   const rosterOverflow=innerWidth>1100?strip.scrollHeight>strip.clientHeight:strip.scrollWidth>strip.clientWidth;
+   const rosterStyle=getComputedStyle(strip);
    const row=document.querySelector('#hand'),bounds=row.getBoundingClientRect();
    const cards=[...row.querySelectorAll('.resource-chip')].map(card=>{
     const r=card.getBoundingClientRect(),name=card.querySelector('.resource-name'),n=name.getBoundingClientRect(),style=getComputedStyle(name);
-    return {name:name.textContent,visible:style.display!=='none'&&style.visibility==='visible',fits:r.left>=bounds.left-1&&r.right<=bounds.right+1&&n.left>=r.left-1&&n.right<=r.right+1&&n.top>=r.top-1&&n.bottom<=r.bottom+1};
+    const compact=style.display==='none'||style.visibility==='hidden';
+    const cardFits=r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top-1&&r.bottom<=bounds.bottom+1;
+    const nameFits=compact||(n.left>=r.left-1&&n.right<=r.right+1&&n.top>=r.top-1&&n.bottom<=r.bottom+1);
+    return {name:name.textContent,visible:!compact&&style.visibility==='visible',fits:cardFits&&nameFits,height:r.height};
+   });
+   const handStyle=getComputedStyle(row);
+   const handIcons=[...row.querySelectorAll('.resource-chip .tabletop-icon')].map(icon=>{
+    const box=icon.getBoundingClientRect(),vector=icon.querySelector('.icon'),vectorBox=vector?.getBoundingClientRect(),vectorStyle=vector?getComputedStyle(vector):null;
+    return {width:box.width,height:box.height,vectorWidth:vectorBox?.width??0,vectorHeight:vectorBox?.height??0,vectorVisible:!!vector&&vectorStyle?.visibility!=='hidden'&&vectorStyle?.display!=='none',overflow:icon.scrollWidth>icon.clientWidth+1||icon.scrollHeight>icon.clientHeight+1};
+   });
+   const markers=[...strip.querySelectorAll('.player-marker.with-emblem')].map(marker=>{
+    const box=marker.getBoundingClientRect(),emblem=marker.querySelector('[data-seat-emblem]'),emblemBox=emblem?.getBoundingClientRect(),seatText=marker.lastChild,range=document.createRange();
+    if(seatText)range.selectNode(seatText);const seatBox=seatText?range.getBoundingClientRect():null;
+    const inside=(child)=>!!child&&child.left>=box.left-1&&child.right<=box.right+1&&child.top>=box.top-1&&child.bottom<=box.bottom+1;
+    return {width:box.width,height:box.height,emblemVisible:inside(emblemBox)&&!!emblemBox&&emblemBox.width>=8&&emblemBox.height>=8,seatVisible:inside(seatBox),overflow:marker.scrollWidth>marker.clientWidth+1||marker.scrollHeight>marker.clientHeight+1};
    });
    const supply=document.querySelector('#piece-supply');
    const pieces=[...supply.querySelectorAll('.player-stat')].map(piece=>{
@@ -170,18 +189,29 @@ try{
     range.selectNodeContents(label);const labelRect=range.getBoundingClientRect(),iconRect=icon.getBoundingClientRect();
     return {label:label.textContent,valueSize:parseFloat(getComputedStyle(value).fontSize),labelSize:parseFloat(getComputedStyle(label).fontSize),iconWidth:iconRect.width,iconHeight:iconRect.height,top:box.top,width:box.width,labelLines:range.getClientRects().length,labelFits:labelRect.left>=box.left-1&&labelRect.right<=box.right+1};
    });
-   return {overflow:document.documentElement.scrollWidth>innerWidth+1,rosterScrollable,cards,pieces};
+    const rasterVisible=[...document.querySelectorAll('#game .tabletop-icon-image,#game .development-art-image')].filter(image=>{const box=image.getBoundingClientRect(),style=getComputedStyle(image);return box.width>0&&box.height>0&&style.display!=='none'&&style.visibility!=='hidden'}).length;
+    return {overflow:document.documentElement.scrollWidth>innerWidth+1,rosterOverflow,rosterColumns:rosterStyle.gridTemplateColumns.split(/\s+/).filter(Boolean).length,cards,pieces,handDirection:handStyle.flexDirection,handChipDirections:[...row.querySelectorAll('.resource-chip')].map(chip=>getComputedStyle(chip).flexDirection),handOverflow:row.scrollWidth>row.clientWidth+1,handChipHeights:cards.map(card=>card.height),handIcons,markers,rasterVisible};
   });
-  assert.equal(metrics.overflow,false,`no document overflow at ${width}`);if(width<=1100)assert.equal(metrics.rosterScrollable,true,`mobile roster scrolls at ${width}`);
+  assert.equal(metrics.overflow,false,`no document overflow at ${width}`);if(width<=1100)assert.equal(metrics.rosterOverflow,false,`mobile roster stays in the original two-column flow at ${width}`);
   assert.equal(metrics.cards.length,5);assert.deepEqual(metrics.cards.map(c=>c.name),['Wood','Brick','Wool','Wheat','Ore']);
-  assert.ok(metrics.cards.every(c=>c.visible&&c.fits),JSON.stringify(metrics));
+   assert.ok(metrics.cards.every(c=>c.fits&&c.visible===(width>1100)),JSON.stringify(metrics));
+  if(width<=1100){
+   assert.equal(metrics.rosterColumns,2,`mobile roster remains two columns at ${width}`);
+   assert.equal(metrics.handDirection,'row',`mobile private hand stays inline at ${width}`);
+   assert.ok(metrics.handChipDirections.every(direction=>direction==='row'),`mobile hand chips keep icon/count inline at ${width}: ${metrics.handChipDirections}`);
+   assert.equal(metrics.handOverflow,false,`mobile private hand does not overflow at ${width}`);
+   assert.ok(metrics.handChipHeights.every(height=>height<=40),`mobile hand chips stay compact at ${width}: ${metrics.handChipHeights}`);
+   assert.ok(metrics.handIcons.every(icon=>icon.width>=12&&icon.width<=20&&icon.height>=12&&icon.height<=20&&icon.vectorWidth>=10&&icon.vectorHeight>=10&&icon.vectorVisible&&!icon.overflow),`mobile hand keeps visible bounded SVG icons at ${width}: ${JSON.stringify(metrics.handIcons)}`);
+   assert.ok(metrics.markers.every(marker=>marker.emblemVisible&&marker.seatVisible&&!marker.overflow),`mobile seat markers retain emblem and number at ${width}: ${JSON.stringify(metrics.markers)}`);
+  }
   assert.deepEqual(metrics.pieces.map(p=>p.label),['Road','House','City','Ship']);
-  assert.ok(metrics.pieces.every(p=>p.valueSize>=20&&p.labelSize>=13&&p.iconWidth>=24&&p.iconHeight>=24&&p.labelLines===1&&p.labelFits),JSON.stringify(metrics.pieces));
-  assert.ok(metrics.pieces.every(p=>Math.abs(p.top-metrics.pieces[0].top)<1&&Math.abs(p.width-metrics.pieces[0].width)<1),'four equal supply columns');
+  assert.ok(metrics.pieces.every(p=>p.valueSize>=(width>1100?20:10)&&p.labelSize>=(width>1100?13:8)&&p.iconWidth>=(width>1100?24:12)&&p.iconHeight>=(width>1100?24:12)&&p.labelLines===1&&p.labelFits),JSON.stringify(metrics.pieces));
+  if(width>1100)assert.ok(metrics.pieces.every(p=>Math.abs(p.top-metrics.pieces[0].top)<1&&Math.abs(p.width-metrics.pieces[0].width)<1),'four equal desktop supply columns');
   await page.waitForFunction(()=>[...document.querySelectorAll('#game .tabletop-icon')].every(icon=>icon.classList.contains('art-loaded')&&icon.querySelector('img')?.naturalWidth>0),null,{timeout:15000});
   const loadedFiles=await page.locator('#game .tabletop-icon img').evaluateAll(images=>images.map(image=>new URL(image.currentSrc).pathname.split('/').pop()));
   for(const name of ['wood','brick','wool','wheat','ore','road','settlement','city','ship','cards','development','knight','victory'])assert.ok(loadedFiles.some(file=>file.startsWith(name+'-')&&file.endsWith('.webp')),`${name} illustration must load`);
-  check(`Six seats, readable numbers, loaded art and hand fit ${width}x${height}`,metrics);
+  if(width<=1100)assert.equal(metrics.rasterVisible,0,`no raster art is visible at ${width}`);
+  check(`Six seats, compact mobile or illustrated desktop hand fit ${width}x${height}`,metrics);
   if(width===1920||width===390){await page.locator('#player-strip').evaluate(e=>{e.scrollTop=0;e.scrollLeft=0;});await page.screenshot({path:`${evidence}/tabletop-${width}.png`,fullPage:true,animations:'disabled'});}
  }
 

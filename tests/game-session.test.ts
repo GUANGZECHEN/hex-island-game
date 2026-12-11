@@ -341,6 +341,15 @@ test('host abort returns to map selection with the original seats and spectator 
  assert.notEqual(host.recovery().authority.gameId,old);
  assert.equal(host.recovery().seats[1].token,credential);
  assert.equal(outgoing.get('viewer')!.filter(x=>x.type==='snapshot').at(-1).data.private,null);
+ host.abortToSetup();host.setGameMode('classic');host.setMapSelection('expanded-5-6',55);
+ assert.equal(host.lobby().length,2);assert.ok(host.lobby().every(seat=>!seat.ready));
+ assert.throws(()=>host.start(55),/ready players/);
+ send('friend',{type:'ready',ready:true});host.setHostReady(true);host.start(55);
+ assert.equal(outgoing.get('friend')!.filter(x=>x.type==='lobby').at(-1).data.mode,'classic');
+ assert.ok(!host.recovery().authority.state.harbor);
+ assert.equal(host.recovery().authority.state.board.layout,'expanded-5-6');
+ assert.equal(host.recovery().seats[1].token,credential);assert.equal(host.spectatorCount(),1);
+ assert.equal(outgoing.get('viewer')!.filter(x=>x.type==='snapshot').at(-1).data.private,null);
 });
 
 test('seven discards do not broadcast a refreshed game until all players submit',()=>{
@@ -500,4 +509,17 @@ test('remote dice deliver exact private resources and public per-seat counts to 
  assert.deepEqual(parseSessionRecovery(room.recovery()).authority.state.lastRollPayout,receipt);
  const invalid=room.recovery();invalid.authority.state.lastRollPayout!.gains[ids[0]]=-1;
  assert.throws(()=>parseSessionRecovery(invalid),/roll payout/);
+});
+
+test('same-room setup rejects capacity reductions without removing players',()=>{
+ const sent=new Map<string,any[]>();let serial=0;
+ const host=new HostSession((peer,text)=>sent.set(peer,[...(sent.get(peer)??[]),JSON.parse(text)]),()=>{},()=>String(++serial).padStart(43,'a'),()=>0,{boardLayout:'expanded-5-6'});
+ const send=(peer:string,message:object)=>host.receive(peer,JSON.stringify({protocol:1,...message}));
+ for(const peer of ['a','b','c','d']){send(peer,{type:'hello'});send(peer,{type:'ready',ready:true});}
+ host.setHostReady(true);host.start(7);host.abortToSetup();
+ assert.throws(()=>host.setGameMode('harbor-coop'),/exactly two seats/);
+ assert.throws(()=>host.setMapSelection('standard',9),/Too many seated players/);
+ assert.equal(host.lobby().length,5);assert.ok(host.lobby().every(seat=>!seat.ready));
+ host.setMapSelection('expanded-expanded',9);
+ assert.equal(sent.get('a')!.filter(message=>message.type==='lobby').at(-1).data.mapSeed,9);
 });

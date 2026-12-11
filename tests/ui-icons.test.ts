@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTION_PATHS, BOARD_BUILDING_PATHS, DESERT_PATH, DEVELOPMENT_PATHS, RESOURCE_PATHS, affordable, desertIcon, developmentChip, resourceChip } from '../src/game/ui/icons.ts';
+import { ACTION_PATHS, BOARD_BUILDING_PATHS, DESERT_PATH, DEVELOPMENT_PATHS, RESOURCE_PATHS, affordable, desertIcon, developmentChip, developmentHelp, resourceChip } from '../src/game/ui/icons.ts';
 
 test('the five resources and common actions have distinct local SVG paths',()=>{
  assert.deepEqual(Object.keys(RESOURCE_PATHS).sort(),['brick','grain','lumber','ore','wool']);
@@ -15,7 +15,7 @@ test('desert uses a local SVG icon',()=>{
  finally{Object.assign(globalThis,{document:previous});}
 });
 test('resource chips provide an accessible resource and count',()=>{
- class Element { attributes=new Map<string,string>();children:Element[]=[];textContent='';className='';tag:string;constructor(tag:string){this.tag=tag;}setAttribute(key:string,value:string){this.attributes.set(key,value);}append(...items:Element[]){this.children.push(...items);} }
+ class Element { attributes=new Map<string,string>();children:Element[]=[];textContent='';className='';classList={add:(_value:string)=>{}};tag:string;constructor(tag:string){this.tag=tag;}setAttribute(key:string,value:string){this.attributes.set(key,value);}append(...items:Element[]){this.children.push(...items);}addEventListener(_type:string,_handler:()=>void){} }
  const previous=globalThis.document;Object.assign(globalThis,{document:{createElement:(tag:string)=>new Element(tag),createElementNS:(_ns:string,tag:string)=>new Element(tag)}});
  try {const chip=resourceChip('lumber',3) as unknown as Element;assert.equal(chip.attributes.get('role'),'img');assert.equal(chip.attributes.get('aria-label'),'lumber: 3');assert.equal(chip.children[0].attributes.get('data-resource-icon'),'lumber');assert.equal(chip.children[1].textContent,'3');const unlimited=resourceChip('ore','∞') as unknown as Element;assert.equal(unlimited.attributes.get('aria-label'),'ore: unlimited');assert.equal(unlimited.children[1].textContent,'∞');}
  finally {Object.assign(globalThis,{document:previous});}
@@ -26,7 +26,7 @@ test('affordability checks all required resource quantities',()=>{
 });
 
 test('development chips expose card type, count and new-card state',()=>{
- class Element { attributes=new Map<string,string>();children:Element[]=[];textContent='';className='';tag:string;constructor(tag:string){this.tag=tag;}setAttribute(key:string,value:string){this.attributes.set(key,value);}append(...items:Element[]){this.children.push(...items);} }
+ class Element { attributes=new Map<string,string>();children:Element[]=[];textContent='';className='';classList={add:(_value:string)=>{}};tag:string;constructor(tag:string){this.tag=tag;}setAttribute(key:string,value:string){this.attributes.set(key,value);}append(...items:Element[]){this.children.push(...items);}addEventListener(_type:string,_handler:()=>void){} }
  const previous=globalThis.document;Object.assign(globalThis,{document:{createElement:(tag:string)=>new Element(tag),createElementNS:(_ns:string,tag:string)=>new Element(tag)}});
  try{const chip=developmentChip('knight',2,1) as unknown as Element;assert.equal(chip.attributes.get('role'),'img');assert.match(chip.attributes.get('aria-label')??'',/Knight: 2/);assert.equal(chip.children[0].attributes.get('data-development-icon'),'knight');assert.equal(chip.children[1].textContent,'2');assert.equal(chip.children[2].textContent,'1 new');}
  finally{Object.assign(globalThis,{document:previous});}
@@ -46,4 +46,15 @@ test('wool uses an outline-only fleece glyph and B3 settlement/city artwork stay
   assert.ok(BOARD_BUILDING_PATHS[kind].detail.length>5);
  }
  assert.notEqual(BOARD_BUILDING_PATHS.settlement.shell,BOARD_BUILDING_PATHS.city.shell);
+});
+
+
+test('development help describes timing and variant-specific card effects',()=>{
+ for(const card of ['knight','road-building','invention','monopoly'] as const){const help=developmentHelp(card);assert.match(help,/roll or action phase/);assert.match(help,/bought this turn/);assert.match(help,/one non-Victory Point/);}
+ assert.match(developmentHelp('knight',true),/close that port’s trade rate/);
+ assert.doesNotMatch(developmentHelp('knight',true),/steal/);
+ assert.doesNotMatch(developmentHelp('knight',false,true),/steal/);
+ assert.match(developmentHelp('victory-point'),/claim victory/);
+ assert.doesNotMatch(developmentHelp('victory-point'),/roll or action phase/);
+ assert.match(developmentHelp('monopoly',false,true),/two from the bank/);
 });

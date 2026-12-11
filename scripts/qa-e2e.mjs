@@ -104,6 +104,29 @@ async function assertRoomWorkspaceLayout(page,label){
  await page.setViewportSize({width:1280,height:900});
 }
 
+async function applyLocalRestart(page){
+  await page.locator('#local-restart').click();
+  await page.locator('#local-map-dialog').waitFor({state:'visible'});
+  await page.locator('#local-map-apply').click();
+}
+
+async function clickConfirming(page,selector){
+  let seen=false;
+  const handler=dialog=>{seen=true;void dialog.accept();};
+  page.on('dialog',handler);
+  try{await page.locator(selector).click();}
+  finally{page.off('dialog',handler);}
+  if(!seen)throw new Error(`Expected confirmation dialog for ${selector}.`);
+}
+
+async function restartRoomRound(host,players){
+  await clickConfirming(host,'#game-restart');
+  await Promise.all(players.map(page=>page.waitForFunction(()=>document.body.classList.contains('room-configuring')&&document.querySelector('#room-map-lobby')?.getClientRects().length>0,null,{timeout:15000})));
+  for(const page of players)await page.locator('#room-ready').click();
+  await host.waitForFunction(()=>!document.querySelector('#room-start')?.disabled,null,{timeout:15000});
+  await host.locator('#room-start').click();
+}
+
 try{
   // Expanded is playable at each smaller table size as an explicit choice.
   for(const count of ['2','3','4']){
@@ -141,8 +164,7 @@ try{
   if(await host.locator('#board [data-hex-id]').count()!==24)throw new Error('Five-bot mode did not use the selected expanded board.');
   if(!(await host.locator('#connection-summary').textContent())?.includes('5 test bots enabled'))throw new Error('Five-bot mode status was missing.');
   if(!(await host.locator('#local-restart').isVisible()))throw new Error('Local restart was not available during an active bot game.');
-  host.once('dialog',dialog=>dialog.accept());
-  await host.locator('#local-restart').click();
+  await applyLocalRestart(host);
   await host.locator('#game').waitFor({state:'visible'});
   if(await host.locator('#player-strip .player-summary').count()!==6)throw new Error('Local restart lost the five bots.');
   if(!(await host.locator('#game-status').textContent())?.includes('Seed 86420'))throw new Error('Local restart lost the selected room map.');
@@ -429,8 +451,7 @@ try{
   if(!Number.isFinite(running.seconds)||!Number.isFinite(runningAfter.seconds)||runningAfter.seconds>running.seconds-elapsed+2||runningAfter.status!==running.status||runningAfter.commands!==running.commands)throw new Error(`Heartbeat refreshed the running action clock or changed the game: ${JSON.stringify({before:running,after:runningAfter})}`);
   if(reliabilityErrors.length)throw new Error(`Browser errors during host reconnect/heartbeat: ${reliabilityErrors.join(' | ')}`);
   for(const {page,pageError,consoleError} of errorListeners){page.off('pageerror',pageError);page.off('console',consoleError);}
-  host.once('dialog',dialog=>dialog.accept());
-  await host.locator('#game-change-map').click();
+  await clickConfirming(host,'#game-change-map');
   for(const page of reliabilityPages)await page.waitForFunction(()=>document.body.classList.contains('room-configuring')&&document.querySelector('#room-map-lobby')?.getClientRects().length>0,null,{timeout:15000});
 
   await spectator.locator('#room-role').selectOption('spectator');
@@ -470,6 +491,8 @@ try{
   await spectator.locator('#game').waitFor({state:'visible',timeout:20000});
   await spectator.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Revision 0'),null,{timeout:20000});
   if(!(await spectator.locator('#private-hand-card').getAttribute('hidden'))&&await spectator.locator('#private-hand-card').isVisible())throw new Error('Spectator private hand was visible.');
+  if(!await spectator.locator('#development-bank').isVisible())throw new Error('Classic spectator could not see the public development bank.');
+  if(await spectator.locator('#development-bank .development-bank-tile').count()!==5)throw new Error('Classic spectator received an incomplete public development bank.');
   if(await spectator.locator('#board-action-pane').isVisible()||await spectator.locator('#board-trade-pane').isVisible())throw new Error('Spectator was offered gameplay controls.');
   if(await spectator.locator('#room-ready').isVisible())throw new Error('Spectator ready control was visible.');
   if(await spectator.locator('#player-strip .player-summary').count()!==2)throw new Error('Spectator did not receive public player state.');
@@ -795,15 +818,14 @@ try{
     if(await row.locator('.stepper-count').textContent()!=='1')throw new Error('Resuming cleared the trade draft selection: '+label);
   }
 
-  hostRecovered.once('dialog',dialog=>dialog.accept());
-  await hostRecovered.locator('#game-restart').click();
+  await restartRoomRound(hostRecovered,recoveredPages);
   await hostRecovered.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Revision 0'),null,{timeout:15000});
   await guestRecovered.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Revision 0'),null,{timeout:15000});
   if(await guestRecovered.locator('#player-strip .player-summary').count()!==2)throw new Error('Same-room restart did not preserve player seats.');
+  if(await hostRecovered.locator('#board [data-hex-id]').count()!==19||await guestRecovered.locator('#board [data-hex-id]').count()!==19)throw new Error('Same-room restart changed the selected board.');
   // Host can abort to the same board workspace, change mode and seed, and start again.
   if(await guestRecovered.locator('#game-change-map').isVisible())throw new Error('Non-host can abort or reconfigure.');
-  hostRecovered.once('dialog',dialog=>dialog.accept());
-  await hostRecovered.locator('#game-change-map').click();
+  await clickConfirming(hostRecovered,'#game-change-map');
   await hostRecovered.waitForFunction(()=>document.body.classList.contains('room-configuring')&&document.querySelector('#room-map-lobby')?.getClientRects().length>0,null,{timeout:15000});
   await guestRecovered.waitForFunction(()=>document.body.classList.contains('room-configuring')&&document.querySelectorAll('#board [data-hex-id]').length===19,null,{timeout:15000});
   if(await guestRecovered.locator('#room-game-mode').isEnabled())throw new Error('Guest can change mode after an abort.');
@@ -819,8 +841,7 @@ try{
   await hostRecovered.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Seed 67890')&&document.querySelector('#turn-banner')?.textContent?.includes('Harbor Co-op'),null,{timeout:15000});
   await guestRecovered.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Seed 67890')&&document.querySelector('#turn-banner')?.textContent?.includes('Harbor Co-op'),null,{timeout:15000});
   // Reconfigure the same two-seat room to Expanded Classic and verify both clients.
-  hostRecovered.once('dialog',dialog=>dialog.accept());
-  await hostRecovered.locator('#game-change-map').click();
+  await clickConfirming(hostRecovered,'#game-change-map');
   for(const page of recoveredPages)await page.waitForFunction(()=>document.body.classList.contains('room-configuring')&&document.querySelector('#room-map-lobby')?.getClientRects().length>0,null,{timeout:15000});
   await hostRecovered.locator('#room-game-mode').selectOption('classic');
   await hostRecovered.locator('#room-board-version').selectOption('expanded-5-6');
@@ -833,7 +854,7 @@ try{
   await hostRecovered.locator('#room-start').click();
   for(const page of recoveredPages)await page.waitForFunction(()=>document.querySelector('#game-status')?.textContent?.includes('Seed 13579')&&document.querySelector('#game-status')?.textContent?.includes('phase: setup-settlement')&&document.querySelectorAll('#board [data-hex-id]').length===24&&document.querySelectorAll('#player-strip .player-summary').length===2,null,{timeout:15000});
   // The new 29-hex map must synchronize and survive a genuine checkpoint recovery.
-  hostRecovered.once('dialog',dialog=>dialog.accept());await hostRecovered.locator('#game-change-map').click();
+  await clickConfirming(hostRecovered,'#game-change-map');
   for(const page of recoveredPages)await page.waitForFunction(()=>document.body.classList.contains('room-configuring'),null,{timeout:15000});
   await hostRecovered.locator('#room-board-version').selectOption('expanded-expanded');
   await hostRecovered.locator('#room-seed').fill('24681');await hostRecovered.locator('#room-seed').dispatchEvent('change');

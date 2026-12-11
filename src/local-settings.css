@@ -1,0 +1,2 @@
+/* Keep optional-rule checkboxes compact inside the full-width setup form. */
+#local-map-dialog #local-map-draft-rules input[type="checkbox"] { width: auto; }

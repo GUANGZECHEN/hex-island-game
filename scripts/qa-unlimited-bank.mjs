@@ -45,16 +45,6 @@ import {projectState as unlimitedProject} from './game/network/authority.ts';
 
 const phone={viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1};
 let server,browser,active; const errors=[];
-async function checkBank(page){
- const ledger=page.locator('#board-ledger');
- if(await ledger.getAttribute('open')===null)await ledger.locator(':scope > summary').click();
- const chips=page.locator('#bank .resource-chip'); assert.equal(await chips.count(),5);
- for(const chip of await chips.all()){
-  assert.equal(await chip.locator('.resource-count').textContent(),'∞');
-  assert.match(await chip.getAttribute('aria-label'),/unlimited/i);
- }
- assert.doesNotMatch(await page.locator('#bank').innerText(),/-\d/);
-}
 async function hand(page){return page.locator('#hand .resource-chip').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.dataset.resource,Number(n.querySelector('.resource-count').textContent)])));}
 async function receipt(page,id,counts){
  const item=page.locator('#log li[data-roll-turn="9"]');assert.equal(await item.count(),1);
@@ -79,7 +69,7 @@ try{
   // Avoid running two concurrent software-rendered 3D scenes in CI.
   const guest=await browser.newPage(phone);guest.on('pageerror',e=>errors.push(String(e)));await guest.goto(url+'&renderer=2d',{waitUntil:'networkidle'});
   const deliver=async revision=>{const packet=await active.evaluate(revision=>window.__unlimitedFixture.snapshot(revision,'Player 2'),revision);await guest.evaluate(({packet,id})=>window.__unlimitedDeliver(packet,id),packet);};
-  await deliver(0);await checkBank(active);await checkBank(guest);
+  await deliver(0);
   const before=[await hand(active),await hand(guest)];
   // The guest was opened after the host. Keep the host visible and wait for its
   // renderer before rolling, as the 3D animation is shortened in a hidden tab.
@@ -116,14 +106,13 @@ try{
   await deliver(1);await deliver(1);
   const guestHand=await hand(guest);assert.equal(guestHand[plan.resource]-before[1][plan.resource],1);
   await receipt(active,'Player 1',{'Player 1':2,'Player 2':1});await receipt(guest,'Player 2',{'Player 1':2,'Player 2':1});
-  await checkBank(active);await checkBank(guest);
   await active.evaluate(()=>window.__unlimitedFixture.trade());
   const trade=active.getByRole('button',{name:'Trade 4 lumber for 1 brick',exact:true});assert.equal(await trade.count(),1);assert.equal(await trade.isEnabled(),true);
   assert.equal(await active.getByRole('button',{name:'Trade 4 ore for 1 brick',exact:true}).count(),0,'unaffordable trade is unavailable');
   await trade.click();const traded=await active.evaluate(()=>window.__unlimitedFixture.data());
   assert.equal(traded.players[0].hand.lumber,0);assert.equal(traded.players[0].hand.brick,1);assert.equal(traded.bank.brick,-4);
-  await checkBank(active);await active.screenshot({path:join(evidence,mode+'-trade.png')});
-  console.log('PASS '+mode+' full production at zero stock, guest receipts, accessible unlimited bank, and affordable trade');
+  await active.screenshot({path:join(evidence,mode+'-trade.png')});
+  console.log('PASS '+mode+' full production at zero stock, guest receipts, and affordable trade');
   await browser.close();browser=null;active=null;
  }
  assert.deepEqual(errors,[]);

@@ -177,9 +177,9 @@ try{
  await page.evaluate(()=>window.__persistentFixture.phase('action'));
  assert.equal(await button(page,'Build road').isEnabled(),true,'returning to action restores legal build');
  await page.evaluate(()=>window.__persistentFixture.cards('new'));
- assert.equal(await page.locator('[data-development="knight"]').count(),0,'new development card is not playable');
+ assert.equal(await page.locator('#actions [data-development="knight"]').count(),0,'new development card is not playable');
  await page.evaluate(()=>window.__persistentFixture.cards('old'));
- assert.equal(await page.locator('[data-development="knight"]').isEnabled(),true,'old owned card is shown when playable');
+ assert.equal(await page.locator('#actions [data-development="knight"]').isEnabled(),true,'old owned card is shown when playable');
  await page.locator('.domestic-trade-card summary').click();
  assert.equal(await button(page,'Make offer').isDisabled(),true,'empty offer is invalid');
  await page.locator('.domestic-trade-card fieldset').nth(0).getByRole('button',{name:'Add one lumber'}).click();

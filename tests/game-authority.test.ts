@@ -8,7 +8,7 @@ import { createIslandBoard } from '../src/game/board/geometry.ts';
 
 test('projections hide other hands, shuffled deck and random state',()=>{
  const state=createGame(9,['a','b','c'],()=>123456);state.players[0].hand.brick=7;state.players[0].cards=[{type:'monopoly',boughtTurn:1}];
- const other=projectState(state,'b',0,'game1');const text=JSON.stringify(other);assert.ok(!text.includes('monopoly'));assert.ok(!text.includes('randomState'));assert.ok(!('deck' in other.public));assert.equal(other.public.players[0].resources,7);
+ const other=projectState(state,'b',0,'game1');const text=JSON.stringify(other);assert.deepEqual(other.private.cards,[]);assert.ok(!text.includes('randomState'));assert.ok(!('deck' in other.public));assert.equal(other.public.players[0].resources,7);
  assert.equal(projectState(state,'a',0,'game1').private.cards[0].type,'monopoly');
  assert.notDeepEqual(createGame(9,['a','b','c'],()=>123456).deck,createGame(9,['a','b','c'],()=>123457).deck);
 });
@@ -60,7 +60,7 @@ test('spectator projection is public-only and hides private trade details',()=>{
  assert.equal(view.public.offer,null);
  assert.equal(view.public.players[0].resources,2);
  const text=JSON.stringify(view);
- assert.ok(!text.includes('monopoly'));
+ assert.ok(view.public.players.every(player=>!('cards' in player)));
  assert.ok(!text.includes('randomState'));
  assert.ok(!text.includes('"brick":2'));
 });

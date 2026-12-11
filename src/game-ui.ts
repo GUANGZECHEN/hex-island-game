@@ -1,5 +1,8 @@
+import './development-bank.css';
+import { DEVELOPMENT_TYPES, developmentStock } from './game/rules/development-stock.ts';
 import { usesTradeStations, stationCost } from './game/rules/trade-stations';
 import './style.css';
+import './local-settings.css';
 import { HULL_STRIPE, playerMarker, playerSailSvg } from './game/ui/player-emblem.ts';
 import { renderHarborPanel } from './game/ui/harbor';
 import { applyHarborCommand as localHarbor, isHarbor, partnersConnected, type GameMode, type HarborCommand } from './game/rules/harbor';
@@ -20,7 +23,7 @@ import { SHIP_COST, shipsRemaining, usesHarborShips } from './game/rules/build.t
 import { describeRoll, isNewRoll, type RollPresentation } from './game/board/three/roll-presentation';
 import { stableBoardFitHeight } from './game/ui/board-fit';
 import type { BoardCameraView } from './game/board/three/renderer';
-import { ACTION_PATHS, DEVELOPMENT_LABELS, DEVELOPMENT_PATHS, developmentChip, developmentIcon, icon, resourceChip, resourceIcon, type ActionIcon } from './game/ui/icons';
+import { ACTION_PATHS, DEVELOPMENT_LABELS, DEVELOPMENT_PATHS, attachDevelopmentHelp, developmentChip, developmentIcon, icon, resourceChip, resourceIcon, type ActionIcon } from './game/ui/icons';
 import { illustratedDevelopmentIcon } from './game/ui/development-art.ts';
 import { adjacentPlacementHexes, type PlacementKind } from './game/board/target-feedback';
 import type { TargetMode } from './game/ui/targets';
@@ -58,7 +61,7 @@ function syncControlPlacement():void {
   turnCard.insertBefore(el('sound-toggle'),reconnect);
   for(const id of pageControlIds.slice(1))turnCard.append(el(id));
   clock.append(el('turn-clock-pause'));pageControls.hidden=true;
-  const map=el<HTMLButtonElement>('game-change-map');map.textContent=map.title||map.getAttribute('aria-label')||'Change map';el<HTMLButtonElement>('game-restart').textContent='Restart game · keep room';el<HTMLButtonElement>('local-restart').textContent='Restart local game · keep settings';el<HTMLButtonElement>('local-change-map').textContent='Change map';const pause=el<HTMLButtonElement>('turn-clock-pause');pause.textContent=pause.dataset.paused==='true'?'Resume':'Pause';
+  const map=el<HTMLButtonElement>('game-change-map');map.textContent=map.title||map.getAttribute('aria-label')||'Change map';el<HTMLButtonElement>('game-restart').textContent='Restart game · keep room';el<HTMLButtonElement>('local-restart').textContent='Restart local game · change settings';el<HTMLButtonElement>('local-change-map').textContent='Change map';const pause=el<HTMLButtonElement>('turn-clock-pause');pause.textContent=pause.dataset.paused==='true'?'Resume':'Pause';
  }
 }
 desktopControlsQuery.addEventListener?.('change',syncControlPlacement);
@@ -361,10 +364,10 @@ function counts(parent:HTMLElement,label:string,max?:Hand,onChange:()=>void=()=>
  parent.append(field);return ()=>({...values});
 }
 function developmentAction(parent:HTMLElement,label:string,card:Exclude<Development,'victory-point'>,run:()=>void){
- const b=button(parent,'',run);b.className=`action-button development-action-button development-${card}`;b.dataset.development=card;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);b.append(illustratedDevelopmentIcon(card,developmentIcon(card)),text);return b;
+ const b=button(parent,'',run);b.className=`action-button development-action-button development-${card}`;b.dataset.development=card;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);b.append(illustratedDevelopmentIcon(card,developmentIcon(card)),text);attachDevelopmentHelp(b,card,!!state&&usesHarborPirate(state),!!state&&isHarbor(state));return b;
 }
 function renderDevelopmentCards(parent:HTMLElement,cards:GameState['players'][number]['cards'],turn:number){
- parent.replaceChildren();for(const type of Object.keys(DEVELOPMENT_LABELS) as Development[]){const owned=cards.filter(card=>card.type===type);if(!owned.length)continue;parent.append(developmentChip(type,owned.length,owned.filter(card=>card.boughtTurn===turn).length));}
+ parent.replaceChildren();for(const type of Object.keys(DEVELOPMENT_LABELS) as Development[]){const owned=cards.filter(card=>card.type===type);if(!owned.length)continue;parent.append(developmentChip(type,owned.length,owned.filter(card=>card.boughtTurn===turn).length,!!state&&usesHarborPirate(state),!!state&&isHarbor(state)));}
 }
 function playerStat(path:string,count:number|string,title:string,className:string,label?:string){
  const item=document.createElement('span');item.className=`player-stat ${className}`;item.title=title;item.setAttribute('aria-label',`${title}: ${count}`);
@@ -418,6 +421,7 @@ function renderRoomMapPreview(){
  }
 }
 function enterNetworkRoom(){
+ el('development-bank').hidden=true;
  setPageControlsVisible(false);
  document.body.classList.add('playing','room-table','room-configuring');
  document.body.classList.remove('room-running');
@@ -457,7 +461,7 @@ function renderNetworkLobby(view:RoomTableLobby){
   const readiness=document.createElement('span');readiness.className='room-seat-readiness';readiness.textContent=seat.connected?(seat.ready?'✓ Ready':'Not ready'):'Disconnected';
   row.append(marker,name,readiness);strip.append(row);
  }
- el('turn-card').hidden=true;el('private-hand-card').hidden=true;el('board-action-pane').hidden=true;el('board-trade-pane').hidden=true;
+ el('turn-card').hidden=true;el('private-hand-card').hidden=true;el('development-bank').hidden=true;el('board-action-pane').hidden=true;el('board-trade-pane').hidden=true;
  el('board-ledger').hidden=true;el('harbor-panel').hidden=true;
  el('game').querySelector<HTMLElement>('.board-view-toolbar')!.hidden=true;
  el('turn-banner').textContent=view.recovering?'Recovering saved room':view.started?'Resuming game':view.mode==='harbor-coop'?'Harbor Co-op · room setup':'Classic · room setup';
@@ -728,7 +732,7 @@ function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement)
   return ghost;
  };
 }
-function render(){if(!state)return;const s=state,active=s.players[s.currentSeat],actor=s.players.find(player=>player.id===viewer)??null,spectating=remote!==null&&!actor;
+function render(){document.querySelectorAll('.development-tooltip').forEach(node=>node.remove());if(!state)return;const s=state,active=s.players[s.currentSeat],actor=s.players.find(player=>player.id===viewer)??null,spectating=remote!==null&&!actor;
  // A shared hot-seat device celebrates the table winner. A solo player with bots hears their own result.
  const musicListener=remote?(actor?.id??null):(activeLocalRoom?.humanId??s.winner??viewer);
  roomMusic.setScene(matchMusicScene(s,musicListener),projection?`online:${projection.gameId}`:`local:${localMusicRound}`);
@@ -742,8 +746,16 @@ function render(){if(!state)return;const s=state,active=s.players[s.currentSeat]
  renderPlayerStrip(s,active.id);
  const handCard=el('private-hand-card');handCard.hidden=spectating;handCard.classList.toggle('active-hand',!spectating&&viewer===active.id);
  if(actor)renderPieceSupply(actor);else el('piece-supply').replaceChildren();
- el('players').textContent=s.players.map(p=>`${playerName(p.id)}: ${publicVictoryPoints(s,p.id)} public VP${usesDevelopmentCards(s)&&p.id===viewer?` (${publicVictoryPoints(s,p.id)+p.cards.filter(c=>c.type==='victory-point').length} total)`:''}${usesDevelopmentCards(s)?`, ${p.knights} knights played${s.armyHolder===p.id?' (Largest Army)':''}`:''}, longest road ${longestRoute(s,p.id)}, ${projection?.public.players.find(x=>x.id===p.id)?.resources ?? RESOURCES.reduce((n,r)=>n+p.hand[r],0)} resources${usesDevelopmentCards(s)?`, ${projection?.public.players.find(x=>x.id===p.id)?.developmentCards ?? p.cards.length} cards`:''}`).join(' | ');
- const bank=el('bank');bank.replaceChildren(document.createTextNode('Bank: '),...RESOURCES.map(r=>resourceChip(r,'∞')),...(usesDevelopmentCards(s)?[document.createTextNode(` · Deck: ${projection?.public.deckCount ?? s.deck.length}`)]:[]));el('bonuses').textContent=`Longest route: ${s.longestHolder?playerName(s.longestHolder):'none'}${usesDevelopmentCards(s)?`; largest army: ${s.armyHolder?playerName(s.armyHolder):'none'}`:''}.`;el('cards').hidden=!usesDevelopmentCards(s);
+ const stockPanel=el('development-bank');stockPanel.hidden=!usesDevelopmentCards(s);stockPanel.replaceChildren();
+ if(!stockPanel.hidden){
+  const heading=document.createElement('strong');heading.textContent='Development cards left';stockPanel.append(heading);
+  const grid=document.createElement('div');grid.className='development-bank-grid';
+  // An old remote host may omit the aggregate. Its reconstructed state has no deck.
+  const counts=projection ? projection.public.developmentStock : developmentStock(s.deck);
+  for(const card of DEVELOPMENT_TYPES){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.textContent=DEVELOPMENT_LABELS[card];const number=document.createElement('strong');const count=counts?.[card];number.textContent=Number.isInteger(count)&&count>=0?String(count):'—';tile.setAttribute('aria-label',`${DEVELOPMENT_LABELS[card]}: ${number.textContent==='—'?'unavailable':number.textContent} remaining`);tile.append(developmentIcon(card),label,number);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s));grid.append(tile);}
+  stockPanel.append(grid);
+ }
+ el('cards').hidden=!usesDevelopmentCards(s);
  if(actor){el('hand').replaceChildren(...RESOURCES.map(r=>resourceChip(r,actor.hand[r])));if(usesDevelopmentCards(s))renderDevelopmentCards(el('cards'),actor.cards,s.turn);else el('cards').replaceChildren();}else{el('hand').replaceChildren();el('cards').replaceChildren();}
  const payout=el('roll-payout'),receipt=s.lastRollPayout;
  payout.hidden=!actor||!receipt;
@@ -920,25 +932,21 @@ el('start').onclick=()=>attempt(()=>{
  const settings=createLocalRoomSettings(seed.valueAsNumber,Number(el<HTMLSelectElement>('seats').value),Number(el<HTMLSelectElement>('local-bot-count').value),localMode(),localOptionalRules(),localBoardChoice());
  activeLocalRoom=settings;startLocalRound(settings);
 });
-const restartLocal=()=>{
- if(remote||!activeLocalRoom||!state)return;
- if(!window.confirm('Restart this local game? All progress will be lost. The map, players and bots will stay the same.'))return;
- startLocalRound(activeLocalRoom);
-};
-el('local-restart').onclick=restartLocal;
-el('pass-local-restart').onclick=restartLocal;
 // The draft lives outside the game renderer, so opening/cancelling cannot alter
 // the board, targets, private hand, undo state or the current camera.
 const localMapDialog=el<HTMLDialogElement>('local-map-dialog');
 const draftBoard=el<HTMLSelectElement>('local-map-draft-board'),draftSeed=el<HTMLInputElement>('local-map-draft-seed');
+const draftMode=el<HTMLSelectElement>('local-map-draft-mode'),draftPlayers=el<HTMLSelectElement>('local-map-draft-players'),draftBots=el<HTMLSelectElement>('local-map-draft-bots');
+const draftCatchUp=el<HTMLInputElement>('local-map-draft-catch-up'),draftShips=el<HTMLInputElement>('local-map-draft-ships');
+let draftManualShips=false;
 let resumeAfterMapDialog=false;
 function localMapDraftSettings():LocalRoomSettings {
  if(!activeLocalRoom||!state||remote)throw new Error('No local game is active.');
  if(!draftSeed.value||!draftSeed.validity.valid)throw new Error('Enter a valid map seed.');
  if(!isBoardLayout(draftBoard.value))throw new Error('Choose a valid map.');
- const current=activeLocalRoom;
- return createLocalRoomSettings(draftSeed.valueAsNumber,current.totalPlayers,current.botCount,current.mode,
-  {catchUp:current.rules.catchUp,ships:current.mode==='classic'&&standardLocalShips},draftBoard.value);
+ const mode=draftMode.value as GameMode;
+ return createLocalRoomSettings(draftSeed.valueAsNumber,Number(draftPlayers.value),Number(draftBots.value),mode,
+  {catchUp:mode==='classic'&&draftCatchUp.checked,ships:mode==='classic'&&draftShips.checked},draftBoard.value);
 }
 function refreshLocalMapDraft(){
  const preview=el('local-map-draft-preview'),status=el('local-map-draft-status'),apply=el<HTMLButtonElement>('local-map-apply');
@@ -951,8 +959,10 @@ function refreshLocalMapDraft(){
 function openLocalMapDialog(){
  if(remote||!activeLocalRoom||!state||localMapDialog.open)return;
  const current=activeLocalRoom;
- draftBoard.value=state.board.layout;draftSeed.value=String(state.board.seed);draftBoard.disabled=current.mode==='harbor-coop';
- el('local-map-summary').textContent=`${current.mode==='harbor-coop'?'Harbor Co-op':'Classic'} · ${current.totalPlayers} players · ${current.botCount} bots · Catch-up ${current.rules.catchUp?'on':'off'}. Applying starts a new game.`;
+ draftBoard.value=state.board.layout;draftSeed.value=String(state.board.seed);
+ draftMode.value=current.mode;draftPlayers.value=String(current.totalPlayers);draftBots.value=String(current.botCount);
+ draftCatchUp.checked=current.rules.catchUp;draftManualShips=standardLocalShips;draftShips.checked=current.rules.ships;
+ updateLocalDraftControls();
  resumeAfterMapDialog=!localPaused;
  if(resumeAfterMapDialog){localPaused=true;localPauseAt=Date.now();clearBotTimer();}
  refreshLocalMapDraft();localMapDialog.showModal();
@@ -974,9 +984,24 @@ function closeLocalMapDialog(restore:boolean){
 // unexpected external close without disturbing a newly opened chooser.
 localMapDialog.addEventListener('close',()=>{if(!localMapDialog.open)restoreLocalMapPause();});
 localMapDialog.addEventListener('cancel',event=>{event.preventDefault();closeLocalMapDialog(true);});
+el('local-restart').onclick=openLocalMapDialog;el('pass-local-restart').onclick=openLocalMapDialog;
 el('local-change-map').onclick=openLocalMapDialog;el('pass-local-change-map').onclick=openLocalMapDialog;
 el('local-map-cancel').onclick=()=>closeLocalMapDialog(true);
-draftBoard.addEventListener('change',refreshLocalMapDraft);draftSeed.addEventListener('input',refreshLocalMapDraft);
+function updateLocalDraftControls(){
+ const coop=draftMode.value==='harbor-coop';
+ for(const option of Array.from(draftBots.options))option.disabled=coop&&Number(option.value)>1;
+ if(coop){draftPlayers.value='2';if(Number(draftBots.value)>1)draftBots.value='1';draftBoard.value='standard';}
+ if(Number(draftBots.value)>0)draftPlayers.value=String(Number(draftBots.value)+1);
+ draftPlayers.disabled=coop||Number(draftBots.value)>0;draftBoard.disabled=coop;
+ const forced=boardRequiresShips(draftBoard.value as BoardLayout);
+ draftShips.disabled=coop||forced;draftShips.checked=!coop&&(forced||draftManualShips);
+ draftCatchUp.disabled=coop;el('local-map-draft-rules').classList.toggle('optional-rules-disabled',coop);
+ refreshLocalMapDraft();
+}
+draftMode.addEventListener('change',updateLocalDraftControls);draftBoard.addEventListener('change',updateLocalDraftControls);
+draftBots.addEventListener('change',updateLocalDraftControls);draftPlayers.addEventListener('change',refreshLocalMapDraft);
+draftCatchUp.addEventListener('change',refreshLocalMapDraft);draftShips.addEventListener('change',()=>{draftManualShips=draftShips.checked;refreshLocalMapDraft();});
+draftSeed.addEventListener('input',refreshLocalMapDraft);
 el('local-map-draft-random').onclick=()=>{draftSeed.value=String(crypto.getRandomValues(new Uint32Array(1))[0]);refreshLocalMapDraft();};
 el('local-map-apply').onclick=()=>{
  try{
@@ -984,7 +1009,12 @@ el('local-map-apply').onclick=()=>{
   const differentLayout=state!.board.layout!==settings.boardLayout;
   // Prepare a complete new state before replacing the active match.
   createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout,mode:settings.mode,rules:settings.rules});
-  closeLocalMapDialog(false);activeLocalRoom=settings;startLocalRound(settings);
+  closeLocalMapDialog(false);activeLocalRoom=settings;
+  standardLocalShips=draftManualShips;
+  el<HTMLSelectElement>('local-game-mode').value=settings.mode;el<HTMLSelectElement>('local-board-version').value=settings.boardLayout;
+  el<HTMLSelectElement>('seats').value=String(settings.totalPlayers);el<HTMLSelectElement>('local-bot-count').value=String(settings.botCount);
+  el<HTMLInputElement>('seed').value=String(settings.seed);el<HTMLInputElement>('local-rule-catch-up').checked=draftCatchUp.checked;
+  updateLocalMode();startLocalRound(settings);
   if(differentLayout)boardRenderer?.resetCamera();
  }catch(error){el('local-map-draft-status').textContent=error instanceof Error?error.message:'Could not change the map.';}
 };
@@ -1027,7 +1057,7 @@ const network=initializeNetwork({status:connectionStatus,enterRoom:enterNetworkR
  discardPending:()=>{
  discardSubmitted=true;
  if(state?.phase==='discard')render();
-},reset:()=>{setPageControlsVisible(false);
+},reset:()=>{setPageControlsVisible(false);el('development-bank').hidden=true;
   clearSupplement();loggedSupplements.clear();remoteActionClock=null;localActionDeadlines.clear();localPaused=false;localPauseAt=0;pendingClockCommand=null;discardSubmitted=false;clearBotTimer();localBotIds=new Set();botTurnKey='';botActionCount=0;activeLocalRoom=null;localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;el('local-restart').hidden=true;el('pass-local-restart').hidden=true;renderedRoadOwners=new Map();renderedBuildings=new Map();renderedRobberHex='';projection=null;networkRevision=0;state=null;targetMode=null;log=[];publicActivity='';lastTurnCue='';pendingActivityAlert='';pendingRollPresentation=null;boardRenderer?.clearRoll();lastWinnerAlert='';if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}if(activityAlertTimer!==null){window.clearTimeout(activityAlertTimer);activityAlertTimer=null;}if(victoryAlertTimer!==null){window.clearTimeout(victoryAlertTimer);victoryAlertTimer=null;}document.querySelector('.turn-alert')?.remove();document.querySelector('.activity-alert')?.remove();document.querySelector('.victory-alert')?.remove();el('game').hidden=!document.body.classList.contains('room-table');
 },snapshot:(value,playerId)=>{
   if(projection&&value.gameId===projection.gameId&&value.revision<networkRevision)return;

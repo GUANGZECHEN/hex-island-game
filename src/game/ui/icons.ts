@@ -53,6 +53,27 @@ export const DEVELOPMENT_PATHS: Readonly<Record<Development,string>> = {
   monopoly:'M4 8l4 4 4-7 4 7 4-4-2 11H6L4 8Z',
   'victory-point':ACTION_PATHS.victory,
 };
+
+export function developmentHelp(card:Development, pirate=false, coop=false):string {
+ const effects:Record<Development,string> = {
+  knight: pirate ? 'Move the pirate to another harbor; close that port’s trade rate.' : coop ? 'Move the robber to another hex.' : 'Move the robber and steal from an eligible opponent.',
+  'road-building':'Place up to two free roads.',
+  invention:'Take any two resources from the bank.',
+  monopoly:coop ? 'Choose one resource and take two from the bank.' : 'Choose one resource and take all of it from every opponent.',
+  'victory-point':coop ? 'A hidden victory point; cooperative victory comes from completing orders.' : 'Worth one hidden victory point. It counts when you claim victory on your turn.',
+ };
+ return effects[card] + (card==='victory-point' ? '' : ' Play during your roll or action phase. You cannot play a card bought this turn; only one non-Victory Point development card may be played per turn.');
+}
+let helpId=0;
+if(typeof window!=='undefined'){const clearHelp=()=>document.querySelectorAll('.development-tooltip').forEach(node=>node.remove());window.addEventListener('resize',clearHelp);window.addEventListener('scroll',clearHelp,true);}
+export function attachDevelopmentHelp(element:HTMLElement,card:Development,pirate=false,coop=false) {
+ const help=document.createElement('span');help.className='development-tooltip';help.id=`development-help-${++helpId}`;help.setAttribute('role','tooltip');help.textContent=developmentHelp(card,pirate,coop);
+ element.classList.add('has-development-help');element.setAttribute('aria-describedby',help.id);
+ if(element.tagName!=='BUTTON')element.tabIndex=0;
+ const place=()=>{if(!window.matchMedia('(min-width:1101px)').matches)return;document.querySelectorAll('.development-tooltip').forEach(node=>node.remove());document.body.append(help);const rect=element.getBoundingClientRect();const width=Math.min(260,window.innerWidth-16);help.style.width=`${width}px`;help.style.left=`${Math.max(8,Math.min(window.innerWidth-width-8,rect.right-width))}px`;help.style.maxHeight=`${Math.max(0,window.innerHeight-16)}px`;help.style.overflowY='auto';const height=help.getBoundingClientRect().height;const preferred=rect.top>=height+8?rect.top-height-8:rect.bottom+8;help.style.top=`${Math.max(8,Math.min(window.innerHeight-height-8,preferred))}px`;help.dataset.placement='below';};
+ element.addEventListener('mouseenter',place);element.addEventListener('focus',place);element.addEventListener('mouseleave',()=>{if(!element.matches(':focus'))help.remove();});element.addEventListener('blur',()=>{if(!element.matches(':hover'))help.remove();});
+}
+
 const NS='http://www.w3.org/2000/svg';
 export function icon(path:string, className='icon'):SVGSVGElement {
   const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class',className);svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
@@ -61,14 +82,14 @@ export function icon(path:string, className='icon'):SVGSVGElement {
 export function resourceIcon(resource:Resource):SVGSVGElement {const svg=icon(RESOURCE_PATHS[resource],`icon resource-icon resource-${resource}`);svg.setAttribute('data-resource-icon',resource);return svg;}
 export function desertIcon():SVGSVGElement {const svg=icon(DESERT_PATH,'icon desert-icon');svg.setAttribute('data-terrain-icon','desert');return svg;}
 export function developmentIcon(card:Development):SVGSVGElement {const svg=icon(DEVELOPMENT_PATHS[card],`icon development-icon development-${card}`);svg.setAttribute('data-development-icon',card);return svg;}
-export function developmentChip(card:Development,count:number,newCount=0):HTMLElement {
+export function developmentChip(card:Development,count:number,newCount=0,pirate=false,coop=false):HTMLElement {
   const chip=document.createElement('span');chip.className='development-chip';chip.setAttribute('role','img');
   const accessibleLabel=`${DEVELOPMENT_LABELS[card]}: ${count}${newCount?`, ${newCount} new this turn`:''}`;chip.setAttribute('aria-label',accessibleLabel);chip.title=accessibleLabel;
   const number=document.createElement('span');number.className='development-count';number.textContent=String(count);
   const label=document.createElement('span');label.className='development-card-label';label.textContent=DEVELOPMENT_LABELS[card];
   chip.append(illustratedDevelopmentIcon(card,developmentIcon(card)),number);
   if(newCount){const badge=document.createElement('span');badge.className='development-new';badge.textContent=newCount===count?'new':`${newCount} new`;chip.append(badge);}
-  chip.append(label);
+  chip.append(label);attachDevelopmentHelp(chip,card,pirate,coop);
   return chip;
 }
 export function resourceChip(resource:Resource,count:number|'∞'):HTMLElement {

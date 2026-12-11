@@ -533,12 +533,12 @@ select{max-width:100%}button{min-height:44px}button:focus-visible,input:focus-vi
  font-variant-numeric:tabular-nums;
 }
 .island-number-red{fill:#a72b25}
-.island-token-blue{stroke:#7c9fc9}
-.island-token-rim-blue{stroke:#a7bfdf}
-.island-number-blue{fill:#2364b5}
+.island-token-blue{stroke:#88a6b4}
+.island-token-rim-blue{stroke:#b3c7d0}
+.island-number-blue{fill:#52748b}
 .island-token-pip{fill:#66553e;pointer-events:none}
 .island-token-pip-high{fill:#a72b25}
-.island-token-pip-blue{fill:#2364b5}
+.island-token-pip-blue{fill:#52748b}
 
 .robber-occupied>.island-cell,
 .robber-occupied>.island-cell-inset,

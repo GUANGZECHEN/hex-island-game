@@ -38,7 +38,7 @@ export class ArtAssets {
         ctx.beginPath(); ctx.arc(128, 128, 109, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         if (kind === 'robber') { ctx.beginPath(); ctx.moveTo(53, 53); ctx.lineTo(203, 203); ctx.stroke(); }
         else {
-          ctx.fillStyle = text === '6' || text === '8' ? '#b93b32' : text === '5' || text === '9' ? '#2364b5' : '#314b3f';
+          ctx.fillStyle = text === '6' || text === '8' ? '#b93b32' : text === '5' || text === '9' ? '#52748b' : '#314b3f';
           ctx.font = 'bold 102px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 128, 116);
           const count = 6 - Math.abs(7 - Number(text)); for (let i = 0; i < count; i++) { ctx.beginPath(); ctx.arc(128 + (i - (count - 1) / 2) * 20, 184, 6, 0, Math.PI * 2); ctx.fill(); }
         }

@@ -219,3 +219,264 @@
 #game #private-hand-card #piece-supply .tabletop-icon{width:1.5rem;height:1.5rem}
 #game #private-hand-card #piece-supply .player-stat-value{font-size:1.25rem;line-height:1;font-weight:850}
 #game #private-hand-card #piece-supply .player-stat-label{grid-column:1/-1;text-align:center;white-space:nowrap;font-size:.8125rem;line-height:1.1;letter-spacing:0;color:#5a665b}
+
+/*
+ * Narrow/mobile presentation deliberately stays with the original compact
+ * tabletop HUD.  The illustrated overview is a desktop treatment; keeping
+ * this reset here (after the art rules) makes the breakpoint authoritative
+ * without changing the shared player projection or its accessible details.
+ */
+@media(max-width:1100px){
+ /* Vector fallback is the complete mobile icon treatment; raster art must
+    never inflate a card or hand tile while it is loading. */
+ #game .tabletop-icon-image,
+ #game .development-art-image{display:none!important}
+ #game .tabletop-icon.art-loaded>.icon,
+ #game .development-art.art-loaded>.development-icon{visibility:visible!important}
+
+ /* Restore the original reachable two-column roster rather than a wide
+    horizontal card track. */
+ #game.board-workspace .board-stage #player-strip{
+  display:grid;
+  grid-auto-flow:row;
+  grid-auto-columns:auto;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  overflow-x:visible;
+  overflow-y:visible;
+  overscroll-behavior-inline:auto;
+  scroll-snap-type:none;
+  gap:.22rem;
+  padding:.1rem 0 .25rem;
+ }
+ #game.board-workspace .board-stage #player-strip .player-summary[data-seat]{
+  min-width:0;
+  width:auto;
+  padding:.26rem .32rem;
+  border:1px solid color-mix(in srgb,var(--player-color) 26%,#d5d9cf);
+  border-left:4px solid var(--player-color);
+  border-radius:.45rem;
+  background:#f8faf5;
+  box-shadow:none;
+  font-size:.67rem;
+  scroll-snap-align:none;
+ }
+ #game.board-workspace .board-stage #player-strip .player-summary.active-player{
+  background:#fff1bf;
+  box-shadow:inset 0 0 0 2px #d89b24;
+ }
+ #game.board-workspace .board-stage #player-strip .player-summary .player-summary-header{
+  min-height:1.35rem;
+  gap:.2rem;
+ }
+ #game.board-workspace .board-stage #player-strip .player-summary .player-marker,
+ #game .player-summary .player-marker.with-emblem{
+  width:1.25rem;
+  min-width:1.25rem;
+  height:1.25rem;
+  padding:0;
+  border-radius:50%;
+  font-size:.7rem;
+ }
+ #game.board-workspace .board-stage #player-strip .player-summary .player-marker.with-emblem{gap:.08rem}
+ #game.board-workspace .board-stage #player-strip .player-summary .player-marker.with-emblem{
+  width:auto;
+  min-width:1.8rem;
+  padding:0 .12rem;
+  border-radius:.55rem;
+ }
+ #game .player-summary .player-marker.with-emblem [data-seat-emblem]{width:.8rem;height:.8rem}
+ #game.board-workspace .board-stage #player-strip .player-summary .player-summary-name{
+  min-width:0;
+  white-space:nowrap;
+  overflow:hidden;
+  overflow-wrap:normal;
+  text-overflow:ellipsis;
+  font-size:.74rem;
+  font-weight:780;
+ }
+ #game .player-turn-badge{font-size:.55rem;padding:.12rem .28rem}
+
+ /* Public stats remain icon + live number, with no illustrated counter
+    tiles.  Details remain in the DOM for keyboard and assistive access. */
+ #game .player-public-stats{
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  flex-wrap:wrap;
+  gap:.16rem .28rem;
+  margin-top:.16rem;
+  padding:0;
+  background:none;
+ }
+ #game .player-public-stats .player-stat,
+ #game .player-piece-stats .player-stat,
+ #game .player-longest-road{
+  display:inline-flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:.1rem;
+  min-width:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  color:var(--player-color,#41574d);
+  font-size:.67rem;
+  line-height:1.1;
+ }
+ #game .player-public-stats .tabletop-icon,
+ #game .player-piece-stats .tabletop-icon,
+ #game .player-longest-road .tabletop-icon{width:.78rem;height:.78rem}
+ #game .player-public-stats .player-stat-value,
+ #game .player-piece-stats .player-stat-value,
+ #game .player-longest-road .player-stat-value{font-size:.72rem;line-height:1;font-weight:850}
+ #game .player-public-stats .player-stat-label,
+ #game .player-piece-stats .player-stat-label,
+ #game .player-longest-road .player-stat-label{
+  display:inline;
+  width:auto;
+  flex:none;
+  overflow:visible;
+  white-space:nowrap;
+  font-size:.5rem;
+  line-height:1;
+  letter-spacing:0;
+  color:#718277;
+  font-weight:900;
+  text-align:left;
+ }
+ #game .player-public-stats .player-vp-count .player-stat-value{font-size:.78rem;color:#7a5c00}
+ #game .player-public-stats .player-stat[data-award],
+ #game .player-piece-stats .player-stat[data-award]{border:0;background:transparent;box-shadow:none}
+ #game .player-public-stats .player-stat[data-award]::after,
+ #game .player-piece-stats .player-stat[data-award]::after{display:none}
+
+ #game .player-details{
+  margin-top:.16rem;
+  border-top:1px solid #dfe5da;
+  padding-top:.12rem;
+ }
+ #game .player-details summary{
+  min-height:1.35rem;
+  gap:.2rem;
+  font-size:.62rem;
+  font-weight:700;
+ }
+ #game .player-details summary::before{font-size:.75rem}
+ #game .player-details-heading{font-size:.62rem;margin:.12rem 0}
+ #game .player-piece-stats{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:.14rem .28rem;
+  padding:0;
+  border:0;
+ }
+ #game .player-piece-stats .player-stat-label{font-size:.5rem}
+ #game .player-awards{gap:.15rem}
+ #game .player-award{font-size:.52rem;padding:.1rem .22rem}
+ #game .player-compact-overview{display:none!important}
+ #game.board-workspace .board-player-column::before{display:none}
+
+ /* Five resources stay a small inline private hand; names and raster faces
+    are intentionally absent while the numeric counts remain live text. */
+ #game.board-workspace .board-command-column #private-hand-card #hand{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:.24rem;
+ }
+ #game.board-workspace .board-command-column #private-hand-card #hand .resource-chip{
+  display:inline-flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:center;
+  flex:1 1 2.65rem;
+  width:auto;
+  min-width:2.65rem;
+  min-height:28px;
+  height:auto;
+  padding:.15rem .3rem;
+  border-radius:.5rem;
+  box-shadow:none;
+  font-size:.8rem;
+ }
+ #game.board-workspace .board-command-column #private-hand-card #hand .tabletop-icon{
+  width:1.05rem;height:1.05rem
+ }
+ #game.board-workspace .board-command-column #private-hand-card #hand .resource-count{font-size:.82rem;line-height:1}
+ #game.board-workspace .board-command-column #private-hand-card #hand .resource-name{display:none}
+
+ /* The right-side private supply is compact too, while remaining in its
+    existing hand card and hidden for spectators by the existing DOM state. */
+ #game #private-hand-card #piece-supply{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:.18rem .28rem;
+ }
+ #game #private-hand-card #piece-supply>strong{width:100%;font-size:.7rem}
+ #game #private-hand-card #piece-supply .player-stat{
+  display:inline-flex;
+  align-items:center;
+  gap:.08rem;
+  min-width:0;
+  padding:.08rem .16rem;
+  border:1px solid #d6ded4;
+  border-radius:.35rem;
+  background:#fafbf7;
+ }
+ #game #private-hand-card #piece-supply .tabletop-icon{width:.9rem;height:.9rem}
+ #game #private-hand-card #piece-supply .player-stat-value{font-size:.8rem}
+ #game #private-hand-card #piece-supply .player-stat-label{font-size:.55rem}
+
+ /* Development inventory and play controls use the pre-art inline chips. */
+ #game .development-row{display:flex;gap:.24rem;flex-wrap:wrap;margin:.25rem 0}
+ #game .development-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:.2rem;
+  min-width:0;
+  min-height:32px;
+  padding:.2rem .34rem;
+  border:1px solid #d4ddd0;
+  border-radius:.5rem;
+  background:#f6f8f1;
+  box-shadow:none;
+  font-size:.7rem;
+ }
+ #game .development-art,
+ #game .development-actions-inline .development-action-button>.development-art{
+  width:1.05rem;height:1.05rem;border:0;border-radius:0;background:transparent
+ }
+ #game .development-art>.development-icon{padding:0}
+ #game .development-count{position:static;padding:0;border:0;background:transparent;font-size:inherit}
+ #game .development-new{position:static;max-width:100%;padding:.12rem .22rem;font-size:.56rem}
+ #game .development-actions-inline{margin:.4rem 0 0;padding:.4rem 0 0;background:transparent}
+ #game .development-actions-inline h2{margin:.05rem 0 .35rem;font-size:.75rem}
+ #game .development-actions-inline .development-action-button>.development-art{width:1rem;height:1rem}
+
+ /* Keep action surfaces touchable but visually compact, including costs. */
+ #game.board-workspace .board-command-pane .action-button{
+  min-height:42px;
+  padding:.31rem .28rem;
+  font-size:.7rem;
+  gap:.2rem;
+ }
+ #game.board-workspace .board-command-pane .action-button>.tabletop-icon{width:1.06rem;height:1.06rem}
+ #game.board-workspace .board-command-pane .action-cost .resource-chip{
+  min-height:18px;
+  padding:.02rem .08rem;
+  font-size:.62rem;
+  box-shadow:none;
+ }
+}
+
+@media(max-width:420px){
+ #game.board-workspace .board-stage #player-strip{gap:.16rem}
+ #game.board-workspace .board-stage #player-strip .player-summary[data-seat]{padding:.24rem .28rem}
+ #game.board-workspace .board-command-column #private-hand-card #hand{gap:.2rem}
+ #game.board-workspace .board-command-column #private-hand-card #hand .resource-chip{min-width:2.4rem;padding:.13rem .24rem;font-size:.75rem}
+ #game.board-workspace .board-command-column #private-hand-card #hand .tabletop-icon{width:.95rem;height:.95rem}
+}

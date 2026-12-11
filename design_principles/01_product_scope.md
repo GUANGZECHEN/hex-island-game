@@ -90,3 +90,15 @@ The Product Owner approved unlimited bank resources for every Classic map and Ha
 The bank panel shows infinity for all five resources. Players must still own the resources they spend or exchange. Trade rates, development-card supply, robber blocking, Classic discards, Catch-up eligibility, distinct reward types and other mode-specific rules remain in force.
 
 The amendment also applies to future actions in recovered older matches. Existing hands, cargo, board versions, random state and recorded rewards are preserved. Previously missed payouts are not replayed. Bank transfers remain a serializable accounting ledger; its values may be negative and never represent an availability limit.
+
+## Complete restart settings (2026-12-11)
+
+The Product Owner approved making restart a complete new-game configuration flow. Local Restart and Change Map open the same draft settings dialog with the current selections, allowing mode, map, seed, player count, local Bot count and applicable optional rules to be changed. Cancel or Escape retains the current match, board, camera and exact remaining action-clock time, including an already-paused state. Only a valid explicit Start new game replaces the match. The existing two-player standard-board Harbor Co-op constraints, Classic map capacities, forced-ship maps and local-only Bot rules remain in force.
+
+Online Restart and Change Map return the host and participants to setup in the existing room after confirmation when a match is ongoing. Room identity, invitation and player identities remain intact. Only the host changes mode, map, seed and optional rules; every seated player must ready again before the host starts. A smaller map or two-player mode cannot silently remove seated players. No new rule, service, transport, persistence format or authority boundary is introduced.
+
+## Public development-card stock and help (2026-12-11)
+
+The Product Owner approved publicly displaying the number of unpurchased development cards remaining in each of the five types. The right-hand command column places this compact stock display after Pieces left and before Actions. Counts come from the authoritative remaining deck, include exhausted types as zero, and update after purchases and new games. Players and spectators receive the aggregate counts; deck order and per-player card-face lists are not added to the public projection. Older snapshots without the breakdown show unavailable counts rather than guessed stock. Game modes without development cards omit the display.
+
+The lower-left information area retains Log and How to play, without duplicate bank and player-score summaries. Required cooperative order controls remain available. On desktop, development-card inventory, stock and play controls offer an accessible hover/focus description of the corresponding card's existing effect and applicable timing. Mobile uses compact vector icons and counts without large card art or persistent tooltip panels. Card costs, effects, supply and purchase/play rules are unchanged.

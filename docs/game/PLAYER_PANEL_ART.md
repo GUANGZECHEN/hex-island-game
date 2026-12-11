@@ -61,3 +61,25 @@ The board legend now states `6 / 8: red · 5 / 9: blue · Ports: 3:1 or resource
 Architect classification: `simple`. This is a localized desktop presentation adjustment with no rules, privacy, network, persistence or board/camera changes.
 
 At desktop widths (`min-width: 1101px`), every 2–6 player roster uses the same compact public card: public counters are followed directly by a visible `Longest road` counter and award marker. The desktop disclosure row is not presented, so `Pieces & route` and `Pieces left` do not add height; remaining-piece counters stay private/right-side and remain in the accessible disclosure DOM for the unchanged mobile layout. Desktop compact values target 18px, names 14px, public labels 11–12px and illustrations 20px, with ellipsis/tooltips for long names. Four-player geometry remains checked at 1280×640/720, 1366×650/768, 1440×900 and 1920×1080; ordinary 2/3/5/6 desktop cards are checked for the same direct route/summary presentation and reachability. Mobile widths retain the existing disclosure, typography and horizontal roster behavior.
+
+## Follow-up: muted blue tokens and simple mobile controls (2026-12-11)
+
+Architect classification: `simple` for each localized presentation adjustment. The Product Owner requested lower saturation for 5/9 blue tokens and reaffirmed the original simple mobile appearance.
+
+The 5/9 numeral and probability-pip ink is now the muted blue `#52748b` in both SVG and Three.js, including map previews. SVG token borders use coordinated muted blue-gray shades. Red 6/8 tokens, other numbers, dice colors and player colors keep their existing treatment.
+
+At widths up to 1100px, the player roster returns to the original compact two-column flow. Small vector glyphs and live counts replace illustrated counter tiles, and the private hand and development inventory use inline compact chips without visible raster card faces or decorative resource names. The six player emblems and seat numbers remain visible; public details stay keyboard-accessible, remaining pieces retain their existing availability, and private information remains private. The former horizontal-roster swipe hint is removed. Mobile control locations and ordinary gameplay interactions stay unchanged. This follow-up supersedes the prior illustrated horizontal-roster mobile presentation described above.
+
+Desktop artwork, the 250px roster track, direct Longest road row and four-player no-scroll layout retain their existing sizes and behavior. Responsive browser checks cover 320, 360 and 390px mobile widths alongside the established desktop targets, asserting compact geometry, vector visibility, no document/roster overflow and full player reachability.
+
+## Follow-up: development stock and card help (2026-12-11)
+
+Architect classification: `complex`, because the approved public stock display extends the host-authoritative public projection. D049 records this Product Owner-approved information change.
+
+The right command column places **Development cards left** directly below the current player's **Pieces left** area and above Actions. It lists Knight, Road Building, Year of Plenty, Monopoly and Victory Point with the number still in the authoritative deck, including zeroes. Buying a card reduces the corresponding count; playing an owned card does not return it to the bank. Players and spectators receive the same aggregate counts without the deck order or individual opponents' card arrays. An older host that does not provide the new aggregate shows unavailable counts rather than false zeroes. Modes without development cards omit this panel.
+
+The lower-left ledger now contains only Game log and How to play. The duplicate player/score, generic resource-bank and development-deck summaries are removed. Existing cooperative order controls keep their applicable behavior.
+
+On desktop, hovering or focusing a development card in the bank, private hand or play controls shows its effect and applicable timing restrictions. The description follows the actual Classic, archived Harbor and legacy Pirate rules. Tooltips stay within the viewport; compact mobile icons and counts remain available without a hover interaction or large card artwork.
+
+Verification covers stock purchases/exhaustion, public projection and private-hand boundaries, all five stock rows, desktop hover/focus, short desktop viewports, compact mobile widths and spectator visibility. Browser evidence is produced by the existing visual QA workflow.

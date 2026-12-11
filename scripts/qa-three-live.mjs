@@ -32,6 +32,26 @@ let current;
 const watch = p => { p.on('pageerror', e => report.errors.push(String(e))); p.on('console', m => { if (m.type() === 'error' && /THREE|WebGL|shader/i.test(m.text())) report.errors.push(m.text()); }); return p; };
 async function ready(page) { await page.waitForFunction(() => window.__hex3D?.inspect().mode === '3d' && window.__hex3D.inspect().frames > 0, null, { timeout: 15000 }); await settle(page); }
 async function reveal(page) { if (await page.locator('#pass').isVisible()) await page.locator('#reveal').click(); }
+async function applyLocalRestart(page) {
+  await page.locator('#local-restart').click();
+  await page.locator('#local-map-dialog').waitFor({ state: 'visible' });
+  await page.locator('#local-map-apply').click();
+}
+async function clickConfirming(page, selector) {
+  let seen = false;
+  const handler = dialog => { seen = true; void dialog.accept(); };
+  page.on('dialog', handler);
+  try { await page.locator(selector).click(); }
+  finally { page.off('dialog', handler); }
+  if (!seen) throw new Error(`Expected confirmation dialog for ${selector}.`);
+}
+async function restartRoomRound(host, players) {
+  await clickConfirming(host, '#game-restart');
+  await Promise.all(players.map(page => page.waitForFunction(() => document.body.classList.contains('room-configuring') && document.querySelector('#room-map-lobby')?.getClientRects().length > 0, null, { timeout: 15000 })));
+  for (const page of players) await page.locator('#room-ready').click();
+  await host.waitForFunction(() => !document.querySelector('#room-start')?.disabled, null, { timeout: 15000 });
+  await host.locator('#room-start').click();
+}
 async function startLocal(page, count, seed = '24680') {
   await page.goto(url.href, { waitUntil: 'networkidle' });
   await page.locator('#local-room-create').click(); if(count>4) await page.locator('#local-board-version').selectOption('expanded-5-6'); await page.locator('#seats').selectOption(String(count)); await page.locator('#seed').fill(seed);
@@ -209,8 +229,7 @@ async function checkMusic(browser) {
 
     const previousMatchSource = await audio.getAttribute('src');
     await summary.click();
-    page.once('dialog', dialog => dialog.accept());
-    await page.locator('#local-restart').click();
+    await applyLocalRestart(page);
     await reveal(page);
     const restartedFirst = await waitForPlaying(matchTracks);
     assert.notEqual(await audio.getAttribute('src'), previousMatchSource, 'restarting a match begins a fresh playback pass');
@@ -709,16 +728,27 @@ try {
   for (const [width, height] of [[1280, 720], [1920, 720], [2560, 900], [1101, 700], [375, 812], [320, 700]]) {
     await page.setViewportSize({ width, height }); await settle(page); await delay(120);
     const fit = await page.evaluate(() => {
-      const b = document.querySelector('#board canvas').getBoundingClientRect(), h = document.querySelector('#private-hand-card').getBoundingClientRect(), a = document.querySelector('#board-action-pane').getBoundingClientRect();
-      return { bottom: b.bottom, width: b.width, gap: a.top - h.bottom, overflow: document.documentElement.scrollWidth > innerWidth + 1 };
+      const box = selector => document.querySelector(selector)?.getBoundingClientRect();
+      const b = box('#board canvas'), h = box('#private-hand-card'), bankNode = document.querySelector('#development-bank');
+      const bankVisible = !!bankNode && !bankNode.hasAttribute('hidden') && !!bankNode.getClientRects().length;
+      const bank = bankVisible ? bankNode.getBoundingClientRect() : null;
+      const a = box('#board-action-pane');
+      return {
+        bottom: b?.bottom, width: b?.width, overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        bankVisible, handToBank: bank ? bank.top - h.bottom : null, bankToActions: bank ? a.top - bank.bottom : null,
+        handToActions: a.top - h.bottom,
+      };
     });
     assert.ok(fit.width > 130 && !fit.overflow, JSON.stringify(fit)); if (width > 1100) assert.ok(fit.bottom <= height + 1, JSON.stringify(fit));
-    assert.ok(fit.gap >= 0 && fit.gap < 12, JSON.stringify(fit));
+    if(fit.bankVisible){
+      assert.ok(fit.handToBank >= 0 && fit.handToBank < 12, JSON.stringify(fit));
+      assert.ok(fit.bankToActions >= 0 && fit.bankToActions < 12, JSON.stringify(fit));
+    }else assert.ok(fit.handToActions >= 0 && fit.handToActions < 12, JSON.stringify(fit));
     if (width === 375) await page.screenshot({ path: `${evidence}/three-live-mobile.png`, fullPage: true });
-    check(`Integrated layout ${width}x${height} fits with hand adjacent to Actions`, fit);
+    check(`Integrated layout ${width}x${height} fits with hand, optional development bank, and Actions`, fit);
   }
   await page.setViewportSize({ width: 1920, height: 900 }); await settle(page);
-  page.once('dialog', dialog => dialog.accept()); await page.locator('#local-restart').click(); await reveal(page); await ready(page);
+  await applyLocalRestart(page); await reveal(page); await ready(page);
   assert.equal((await inspect(page)).buildings.length, 0); assert.equal((await inspect(page)).roads.length, 0);
   check('Same-room local restart clears 3D pieces');
   await page.getByRole('button', { name: 'Build settlement', exact: true }).click();
@@ -828,7 +858,7 @@ try {
     assert.ok(moved(beforeReconnect, (await inspect(guest)).camera) < .001);
     check('A real guest connection loss/rejoin does not reset the 3D camera');
     const beforeSameRoomRestart=await inspect(guest);
-    host.once('dialog', dialog => dialog.accept()); await host.locator('#game-restart').click();
+    await restartRoomRound(host, [host, guest]);
     await guest.waitForFunction(() => document.querySelector('#game-status')?.textContent.includes('Revision 0')); await ready(guest);
     assert.equal((await inspect(guest)).buildings.length, 0); assert.equal((await inspect(spectator)).targets.length, 0);
     assertCameraUnchanged(beforeSameRoomRestart,await inspect(guest),'Same-room restart');
@@ -837,8 +867,7 @@ try {
     // Exit to the shared board's setup overlay, change the map, then start with
     // the original seats. Both clients retain their own 3D camera settings.
     const beforeAbort=await inspect(guest);
-    host.once('dialog',dialog=>dialog.accept());
-    await host.locator('#game-change-map').click();
+    await clickConfirming(host,'#game-change-map');
     await guest.waitForFunction(()=>document.body.classList.contains('room-configuring'),null,{timeout:15000});
     await host.locator('#room-seed').fill('13579');
     await host.locator('#room-seed').dispatchEvent('change');

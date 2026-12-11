@@ -66,6 +66,26 @@ let server,browser,browser2d,page;
 const base=new URL(process.env.QA_URL||'http://127.0.0.1:4180/hex-island-game/');base.searchParams.set('qa3d','1');base.searchParams.set('qaPlayers','2');
 const ready=async p=>{await p.waitForFunction(allow=>window.__hex3D?.inspect().mode==='3d'||(allow&&document.querySelector('#board')?.dataset.renderer==='2d'),process.env.HARBOR_ALLOW_2D==='1');};
 const reveal=async p=>{if(await p.locator('#pass').isVisible())await p.locator('#reveal').click();};
+async function applyLocalRestart(page){
+ await page.locator('#local-restart').click();
+ await page.locator('#local-map-dialog').waitFor({state:'visible'});
+ await page.locator('#local-map-apply').click();
+}
+async function clickConfirming(page,selector){
+ let seen=false;
+ const handler=dialog=>{seen=true;void dialog.accept();};
+ page.on('dialog',handler);
+ try{await page.locator(selector).click();}
+ finally{page.off('dialog',handler);}
+ if(!seen)throw new Error(`Expected confirmation dialog for ${selector}.`);
+}
+async function restartRoomRound(host,players){
+ await clickConfirming(host,'#game-restart');
+ await Promise.all(players.map(page=>page.waitForFunction(()=>document.body.classList.contains('room-configuring')&&document.querySelector('#room-map-lobby')?.getClientRects().length>0,null,{timeout:15000})));
+ for(const page of players)await page.locator('#room-ready').click();
+ await host.waitForFunction(()=>!document.querySelector('#room-start')?.disabled,null,{timeout:15000});
+ await host.locator('#room-start').click();
+}
 const watch=p=>{p.on('pageerror',e=>report.errors.push(String(e)));return p;};
 async function setupPair(p){
  if(await p.locator('#actions [data-action=city]').isEnabled()){
@@ -101,10 +121,10 @@ try{
  assert.equal(await page.locator('.harbor-order').count(),1);assert.match(await page.locator('.harbor-progress').textContent(),/Ships 0\/10/);
  assert.equal(await page.locator('#targets select').count(),0);check('Hot-seat co-op selects two players and asymmetric setup preserves the first order and its seven-round deadline');
  for(const [width,height] of [[1280,900],[375,812]]){await page.setViewportSize({width,height});await delay(150);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);await page.locator('#harbor-panel').scrollIntoViewIfNeeded();await page.screenshot({path:`${evidence}/harbor-${width}.png`,fullPage:true});}check('Co-op orders fit desktop and mobile without horizontal overflow');
- page.once('dialog',d=>d.accept());await page.locator('#local-restart').click();await reveal(page);assert.match(await page.locator('#turn-banner').textContent(),/Harbor Co-op/);assert.equal(await page.locator('.harbor-order').count(),1);check('Same-room local restart retains cooperative mode and starts the first scheduled order');
+ await applyLocalRestart(page);await reveal(page);assert.match(await page.locator('#turn-banner').textContent(),/Harbor Co-op/);assert.equal(await page.locator('.harbor-order').count(),1);check('Same-room local restart retains cooperative mode and starts the first scheduled order');
  await page.setViewportSize({width:1280,height:900});await local(page,true);
  await setupHumanBot(page);check('Human places two cities and teammate Bot places two settlements without hot-seat prompts');
- page.once('dialog',d=>d.accept());await page.locator('#local-restart').click();
+ await applyLocalRestart(page);
  await setupHumanBot(page);check('Restart retains human city and Bot settlement roles');
  if(!process.env.QA_URL){
   const fixtureURL=new URL('__harbor-fixture.html?qa3d=1',base);await page.goto(fixtureURL.href,{waitUntil:'networkidle'});await page.evaluate(()=>window.__harborFixture.load());await ready(page);
@@ -296,7 +316,7 @@ try{
   assert.equal(await rh.locator('#turn-clock-pause').getAttribute('aria-pressed'),'true','saved paused state survives recovery');
   await rg.waitForFunction(()=>document.querySelector('#turn-hint')?.textContent.includes('Paused'));
   check('Host full-page shutdown and saved-game resume preserves cooperative mode, exact orders and pause');
-  rh.once('dialog',d=>d.accept());await rh.locator('#game-restart').click();await rg.waitForFunction(()=>document.querySelector('#game-status')?.textContent.includes('Revision 0'));assert.match(await rg.locator('#turn-banner').textContent(),/Harbor Co-op/);assert.equal(await rg.locator('.harbor-order').count(),1);
+ await restartRoomRound(rh,[rh,rg]);await rg.waitForFunction(()=>document.querySelector('#game-status')?.textContent.includes('Revision 0'));assert.match(await rg.locator('#turn-banner').textContent(),/Harbor Co-op/);assert.equal(await rg.locator('.harbor-order').count(),1);
   assert.equal(await rh.locator('#turn-clock-pause').getAttribute('aria-pressed'),'false','new game clears saved pause');
   const [minutes,seconds]=(await rh.locator('#turn-action-clock-seconds').textContent()).split(':').map(Number);
   const restartedSeconds=minutes*60+seconds;

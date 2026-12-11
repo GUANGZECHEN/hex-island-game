@@ -167,7 +167,8 @@ test('local test bot selector supports one through five bots and retains the sel
  assert.ok(html.includes('id="local-map-preview"'));
  assert.ok(html.includes('id="local-restart"'));
  assert.ok(ui.includes('function refreshLocalMapPreview()'));
- assert.ok(ui.includes('startLocalRound(activeLocalRoom)'));
+ assert.ok(ui.includes("el('local-restart').onclick=openLocalMapDialog"));
+ assert.ok(ui.includes('activeLocalRoom=settings;'));
  assert.ok(ui.includes("localSeats.value=String(count+1);localSeats.disabled=true"));
  assert.ok(ui.includes("choice==='expanded-5-6'?'expanded 24-hex board':'standard 19-hex board'"));
  assert.ok(ui.includes("if(old.currentSeat!==next.currentSeat&&localBotIds.size===0&&next.phase!=='finished')handoff"));
@@ -184,7 +185,7 @@ test('player cards show played knight counts and highlight the largest army hold
  assert.ok(ui.includes("playerStat(DEVELOPMENT_PATHS.knight,player.knights,'Knights played','player-knight-count','Knights')"));
  assert.ok(ui.includes("if(s.armyHolder===player.id)publicStats.lastElementChild?.classList.add('largest-army-holder')"));
  assert.ok(ui.includes("knights played"));
- assert.ok(ui.includes("(Largest Army)"));
+ assert.ok(ui.includes("Largest Army holder"));
  assert.ok(css.includes('.player-knight-count.largest-army-holder'));
 });
 
@@ -353,9 +354,9 @@ test('number tokens use blue accents for 5 and 9 while keeping 6 and 8 red',()=>
  for(const className of ['island-token-blue','island-token-rim-blue','island-number-blue','island-token-pip-blue'])assert.ok(render.includes(className),className+' SVG token class');
  assert.ok(render.includes("high?' island-token-high':blue?' island-token-blue':''"));
  assert.ok(render.includes("high?' island-number-red':blue?' island-number-blue':''"));
- assert.ok(three.includes("text === '6' || text === '8' ? '#b93b32' : text === '5' || text === '9' ? '#2364b5'"));
+ assert.ok(three.includes("text === '6' || text === '8' ? '#b93b32' : text === '5' || text === '9' ? '#52748b'"));
  assert.ok(css.includes('.island-number-red{fill:#a72b25}'));
- for(const rule of ['.island-token-blue{','.island-token-rim-blue{','.island-number-blue{fill:#2364b5}','.island-token-pip-blue{fill:#2364b5}'])assert.ok(css.includes(rule),rule+' CSS token rule');
+ for(const rule of ['.island-token-blue{','.island-token-rim-blue{','.island-number-blue{fill:#52748b}','.island-token-pip-blue{fill:#52748b}'])assert.ok(css.includes(rule),rule+' CSS token rule');
 });
 
 test('all six player UI colors match the authoritative board-piece palette',()=>{

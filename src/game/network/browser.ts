@@ -377,18 +377,13 @@ export function initializeNetwork(callbacks:Callbacks):BrowserGame {
  };
  const restartInRoom=()=>{
   if(role!=='host'||!host||recoveryMode)return;
-  if(!window.confirm('Restart the game for every player in this room? Current progress will be replaced.'))return;
-  try{callbacks.reset?.();acceptedGameId='';acceptedRevision=-1;host.restart();status('New game started in the same room.');}
-  catch(e){status(e instanceof Error?e.message:'Could not restart the game.');}
+  if(!gameFinished&&!window.confirm('End this game for everyone and choose new settings? Players will stay in the room.'))return;
+  try{host.abortToSetup();status('Game ended. Choose new settings; all players must ready up again.');}
+  catch(e){status(e instanceof Error?e.message:'Could not return to game setup.');}
  };
  el('room-restart').onclick=restartInRoom;
  el('game-restart').onclick=restartInRoom;
- el('game-change-map').onclick=()=>{
-  if(role!=='host'||!host||recoveryMode)return;
-  if(!gameFinished&&!window.confirm('Abort this game for everyone? Players will stay in the room to select a new mode or map.'))return;
-  try{host.abortToSetup();status('Game ended. Choose another map or mode; all players must ready up again.');}
-  catch(e){status(e instanceof Error?e.message:'Could not return to map selection.');}
- };
+ el('game-change-map').onclick=restartInRoom;
  el<HTMLButtonElement>('room-create').disabled=!allowed;
  el('room-create').onclick=async()=>{
   try{
