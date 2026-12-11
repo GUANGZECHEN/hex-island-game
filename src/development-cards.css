@@ -1,0 +1,120 @@
+/* Small physical development-card faces for the private hand and Actions. */
+#game .development-row[hidden]{display:none!important}
+@media(min-width:1101px){
+#game .development-row{
+ display:grid;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:.3rem;
+ margin:.35rem 0 0;
+}
+#game .development-chip{
+ position:relative;
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ grid-template-rows:4.6rem auto;
+ align-items:center;
+ min-width:0;
+ min-height:7rem;
+ padding:.25rem;
+ gap:.2rem;
+ border:1px solid #b7a8c4;
+ border-radius:.5rem;
+ background:linear-gradient(145deg,#fffafd,#ece3f0);
+ color:#493a56;
+ box-shadow:0 2px 4px #382b3c20,inset 0 1px #fff;
+}
+#game .development-art{
+ position:relative;
+ display:inline-grid;
+ place-items:center;
+ flex:none;
+ width:100%;
+ height:4.6rem;
+ overflow:hidden;
+ border:1px solid #86758f;
+ border-radius:.32rem;
+ background:linear-gradient(145deg,#fffafd,#ded1e5);
+}
+#game .development-chip>.development-art{grid-column:1;grid-row:1}
+#game .development-art>.development-icon,
+#game .development-art-image{
+ grid-area:1/1;
+ width:100%;
+ height:100%;
+ object-fit:cover;
+}
+#game .development-art>.development-icon{padding:.3rem;color:#695574}
+#game .development-art-image{opacity:0;pointer-events:none}
+#game .development-art.art-loaded>.development-art-image{opacity:1}
+#game .development-art.art-loaded>.development-icon{visibility:hidden}
+#game .development-card-label{
+ grid-column:1;
+ grid-row:2;
+ min-width:0;
+ min-height:1.9rem;
+ display:-webkit-box;
+ -webkit-box-orient:vertical;
+ -webkit-line-clamp:2;
+ overflow:hidden;
+ overflow-wrap:anywhere;
+ font-size:.8125rem;
+ line-height:1.15;
+ font-weight:800;
+ text-align:center;
+}
+#game .development-count{
+ position:absolute;
+ top:.28rem;
+ right:.28rem;
+ z-index:1;
+ min-width:0;
+ padding:.1rem .28rem;
+ border:1px solid #8b7595;
+ border-radius:999px;
+ background:#fffafdE8;
+ font-size:1.125rem;
+ line-height:1;
+ font-weight:900;
+ font-variant-numeric:tabular-nums;
+}
+#game .development-new{
+ position:absolute;
+ top:.28rem;
+ left:.28rem;
+ z-index:1;
+ max-width:calc(100% - .56rem);
+ padding:.08rem .22rem;
+ border:1px solid #b48c2f;
+ border-radius:999px;
+ background:#fff1b8;
+ color:#5b4300;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+ font-size:.75rem;
+ line-height:1;
+}
+#game .development-actions-inline .development-action-button>.development-art{
+ width:1.35rem;
+ height:1.7rem;
+ border-radius:.25rem;
+}
+#game .development-actions-inline .development-action-button>.development-art>.development-icon{padding:.16rem}
+#game .development-actions-inline .development-action-button>.development-art-image{object-fit:cover}
+
+}
+@media(max-width:1100px){
+ #game .development-row{display:flex;grid-template-columns:none;flex-wrap:wrap;gap:.38rem;margin:.35rem 0}
+ #game .development-chip{position:relative;display:inline-flex;align-items:center;gap:.25rem;min-width:0;min-height:40px;padding:.32rem .48rem;border:1px solid #c7c0b5;border-radius:.62rem;background:linear-gradient(145deg,#fffdf7,#eee7da);color:#24483a;box-shadow:0 2px 5px #463b2d16,inset 0 1px 0 #fff}
+ #game .development-art{position:relative;display:inline-grid;place-items:center;flex:none;width:1.2rem;height:1.2rem;overflow:hidden;border:0;border-radius:0;background:transparent}
+ #game .development-art>.development-icon,#game .development-art-image{grid-area:1/1;width:100%;height:100%;object-fit:contain}
+ #game .development-art-image{opacity:0;pointer-events:none}
+ #game .development-art.art-loaded>.development-art-image{opacity:1}
+ #game .development-art.art-loaded>.development-icon{visibility:hidden}
+ #game .development-art>.development-icon{padding:0}
+ #game .development-card-label{display:none}
+ #game .development-count{position:static;min-width:0;padding:0;border:0;border-radius:0;background:transparent;font-size:inherit;line-height:inherit;font-weight:850}
+ #game .development-new{position:static;max-width:100%;padding:.15rem .28rem;border:0;border-radius:999px;background:#e4bd51;color:#4c3500;font-size:.58rem;line-height:1}
+ #game .development-actions-inline .development-action-button>.development-art{width:1.2rem;height:1.2rem;border:0;border-radius:0;background:transparent}
+ #game .development-actions-inline .development-action-button>.development-art>.development-icon{padding:0}
+}

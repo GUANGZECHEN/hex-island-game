@@ -1,0 +1,27 @@
+# Tabletop UI illustrations
+
+These thirteen original illustrations implement the Product Owner-approved player-panel concept. Their production files are the `.webp` images in this directory; the `.png` names in the generation records identify the original generation inputs, not runtime files.
+
+| Runtime file | Meaning |
+| --- | --- |
+| `wood.webp` | Lumber / wood |
+| `brick.webp` | Brick |
+| `wool.webp` | Wool |
+| `wheat.webp` | Grain / wheat |
+| `ore.webp` | Ore |
+| `road.webp` | Road piece |
+| `settlement.webp` | Settlement piece |
+| `city.webp` | City piece |
+| `ship.webp` | Harbor ship |
+| `cards.webp` | Aggregate resource-card backs |
+| `development.webp` | Aggregate development-card backs |
+| `knight.webp` | Played knight count |
+| `victory.webp` | Public victory points |
+
+The images were generated with built-in imagegen from the approved original art concept. [Resource prompts](RESOURCE_ASSETS.md) and [piece prompts](PIECE_ASSETS.md) preserve the full final prompts and reference descriptions. The generated PNG originals were retained separately; the application ships compact 512 × 512 WebP derivatives (quality 88, alpha quality 100) with transparency, for a combined 615,982 bytes. Conversion resamples and encodes the generated artwork; it adds no labels, counts or new drawn content.
+
+All quantities and labels remain live HTML. Player ownership uses the existing seat-color frame and emblem; these neutral UI illustrations do not recolor or replace the player's 3D board pieces. Resource and action SVGs provide the load/error fallback. Runtime URLs are defined by literal `new URL(..., import.meta.url)` expressions in `src/game/ui/tabletop-art.ts`, allowing Vite to fingerprint them and respect the deployment base path.
+
+## Development card faces
+
+The `dev-*.webp` files are square 640 × 640 full-bleed development-card illustrations. Production prompts, original output names, delivery sizes and checksums are documented in [Development Card Art](../../../docs/game/DEVELOPMENT_CARD_ART.md) for the five original types and [Richman Card Art](../../../docs/game/RICHMAN_CARD_ART.md) for the six optional types. Card names, counts, availability and desktop hover help remain live UI; mobile retains its compact controls.
