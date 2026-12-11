@@ -1,3 +1,4 @@
+import { effectiveTurnActor } from '../rules/turn.ts';
 import { createIslandBoard } from '../board/geometry.ts';
 import { bankTradeRate, legalTargetIds, type TargetMode } from '../rules/legal.ts';
 import { usesDevelopmentCards } from '../rules/economy.ts';
@@ -46,7 +47,7 @@ export function createActionAvailabilityReader(state:GameState, playerId:string,
  const targetIds=(mode:TargetMode):readonly string[]=>{
   const cached=cachedTargets.get(mode);
   if(cached)return cached;
-  if(!turn||!player)return [];
+  if(!player||!ready||(!turn&&!(mode==='robber'&&effectiveTurnActor(state)===playerId)))return [];
   // Skip expensive reducer/geometry scans when the phase, pieces or cost alone
   // already rule out every target. Geometry remains the reducer's decision.
   if(mode==='road'&&(!['setup-road','free-road','action'].includes(state.phase)||!player.roads||(state.phase==='action'&&!canPay({lumber:1,brick:1}))))return [];
@@ -54,7 +55,7 @@ export function createActionAvailabilityReader(state:GameState, playerId:string,
   if(mode==='city'&&(!['setup-city','action'].includes(state.phase)||!player.cities||(state.phase==='action'&&!canPay({grain:2,ore:3}))))return [];
   if(mode==='station'&&(!stations||state.phase!=='action'||!canPay(stationCost(state))))return [];
   if(mode==='ship'&&(!ships||state.phase!=='action'||!canPay(SHIP_COST)))return [];
-  if(mode==='robber'&&(pirate||!seven||state.phase!=='robber'))return [];
+  if(mode==='robber'&&(pirate||!seven||state.phase!=='robber'||effectiveTurnActor(state)!==playerId))return [];
   if(mode==='pirate'&&(!pirate||state.phase!=='pirate'))return [];
   const ids=mode==='robber'
    ?createIslandBoard(state.board.layout,state.board.version).hexes.filter(hex=>hex.id!==state.board.robberHexId).map(hex=>hex.id)
@@ -63,7 +64,7 @@ export function createActionAvailabilityReader(state:GameState, playerId:string,
   return ids;
  };
  const targets=(mode:TargetMode)=>targetIds(mode).length>0;
- const card=(type:'knight'|'road-building'|'monopoly'|'invention')=>dev&&turn&&(state.phase==='roll'||state.phase==='action')&&!state.playedDevelopment&&!!player?.cards.some(c=>c.type===type&&c.boughtTurn<state.turn);
+ const card=(type:'knight'|'road-building'|'monopoly'|'invention')=>dev&&turn&&!state.sleepMarks?.[playerId]&&(state.phase==='roll'||state.phase==='action')&&!state.playedDevelopment&&!!player?.cards.some(c=>c.type===type&&c.boughtTurn<state.turn);
  const incoming=!!state.offer&&state.phase==='action'&&state.offer.proposer===state.players[state.currentSeat]?.id&&state.offer.targets.includes(playerId)&&(!isHarbor(state)||partnersConnected(safeState,playerId,state.offer.proposer));
  const result={
   roll:availability(true,turn&&state.phase==='roll'),

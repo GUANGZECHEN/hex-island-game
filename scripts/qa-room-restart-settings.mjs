@@ -35,20 +35,27 @@ try{
   for(const page of [host,guest])assert.equal(await page.locator('#development-bank').isHidden(),true,'development stock is hidden in the lobby');
   assert.equal(await host.locator('#room-start').isDisabled(),true);
   assert.equal(await host.locator('#room-ready').textContent(),'Mark ready');assert.equal(await guest.locator('#room-ready').textContent(),'Mark ready');
-  for(const id of ['room-game-mode','room-board-version','room-seed','room-rule-catch-up','room-rule-ships'])assert.equal(await guest.locator('#'+id).isDisabled(),true);
+  for(const id of ['room-game-mode','room-board-version','room-seed','room-rule-catch-up','room-rule-ships','room-rule-richman'])assert.equal(await guest.locator('#'+id).isDisabled(),true);
   assert.equal(await guest.locator('#game-restart').isVisible(),false);assert.equal(await guest.locator('#room-restart').isVisible(),false);
   assert.ok((await host.locator('#room-invite').inputValue())===invite,'room invitation is unchanged');
   assert.ok((await guest.evaluate(room=>localStorage.getItem(`hex-seat:${room}`),room))===credential,'player seat is unchanged');
  }
- await start(1,true);await restart();
+ assert.equal(await host.locator('#room-rule-richman').isChecked(),false);assert.equal(await guest.locator('#room-rule-richman').isDisabled(),true);
+ await host.locator('#room-ready').click();await guest.locator('#room-ready').click();await host.waitForFunction(()=>!document.querySelector('#room-start').disabled,null,{timeout:15000});
+ await host.locator('#room-rule-richman').check();await guest.waitForFunction(()=>document.querySelector('#room-rule-richman').checked,null,{timeout:15000});
+ for(const page of [host,guest])await page.waitForFunction(()=>document.querySelector('#room-ready').textContent==='Mark ready',null,{timeout:15000});assert.equal(await host.locator('#room-start').isDisabled(),true);
+ await start(1,true);
+ for(const page of [host,guest]){assert.equal(await page.locator('#development-bank .development-bank-tile').count(),11);const counts=await page.locator('#development-bank .development-bank-tile strong').allTextContents();assert.equal(counts.reduce((sum,n)=>sum+Number(n),0),25);}
+ await restart();assert.equal(await host.locator('#room-rule-richman').isChecked(),true);assert.equal(await guest.locator('#room-rule-richman').isChecked(),true);
  await host.locator('#room-game-mode').selectOption('harbor-coop');await host.locator('#room-seed').fill('67890');await host.locator('#room-seed').dispatchEvent('change');
+ for(const page of [host,guest]){await page.waitForFunction(()=>document.querySelector('#room-game-mode').value==='harbor-coop'&&document.querySelector('#room-rule-richman').disabled,null,{timeout:15000});assert.equal(await page.locator('#room-rule-richman').isChecked(),false);}
  await guest.waitForFunction(()=>document.querySelector('#room-game-mode').value==='harbor-coop'&&document.querySelector('#room-board-version').value==='standard'&&document.querySelector('#room-seed').value==='67890',null,{timeout:15000});
  await start(67890,false);await restart();
  await host.locator('#room-game-mode').selectOption('classic');await host.locator('#room-board-version').selectOption('expanded-5-6');
  await host.locator('#room-seed').fill('13579');await host.locator('#room-seed').dispatchEvent('change');
- await host.locator('#room-rule-catch-up').check();await host.locator('#room-rule-ships').check();
- await guest.waitForFunction(()=>document.querySelector('#room-game-mode').value==='classic'&&document.querySelector('#room-board-version').value==='expanded-5-6'&&document.querySelector('#room-seed').value==='13579'&&document.querySelector('#room-rule-catch-up').checked&&document.querySelector('#room-rule-ships').checked,null,{timeout:15000});
- await start(13579,true);assert.ok((await guest.evaluate(room=>localStorage.getItem(`hex-seat:${room}`),room))===credential,'player seat is unchanged');
+ await host.locator('#room-rule-catch-up').check();await host.locator('#room-rule-ships').check();await host.locator('#room-rule-richman').check();
+ await guest.waitForFunction(()=>document.querySelector('#room-game-mode').value==='classic'&&document.querySelector('#room-board-version').value==='expanded-5-6'&&document.querySelector('#room-seed').value==='13579'&&document.querySelector('#room-rule-catch-up').checked&&document.querySelector('#room-rule-ships').checked&&document.querySelector('#room-rule-richman').checked,null,{timeout:15000});
+ await start(13579,true);for(const page of [host,guest])assert.equal(await page.locator('#development-bank .development-bank-tile').count(),11);assert.ok((await guest.evaluate(room=>localStorage.getItem(`hex-seat:${room}`),room))===credential,'player seat is unchanged');
  console.log('PASS same-room restart, mode and settings synchronization, readiness and guest permissions');
 }catch(error){console.error(String(error?.stack||error).replace(/[A-Za-z0-9_-]{43}/g,'[redacted]'));process.exitCode=1;}
 finally{await guestContext?.close();await hostContext?.close();await browser?.close();for(const child of [vite,worker])if(child?.pid)try{process.kill(-child.pid,'SIGTERM');}catch{}}

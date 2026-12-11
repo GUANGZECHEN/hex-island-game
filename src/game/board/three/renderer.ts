@@ -255,7 +255,20 @@ export class ThreeBoardRenderer {
       || (this.down.target !== null && !view.legalTargets.includes(this.down.target)))) {
       this.leaveTarget();
     }
+    const previousBoard=this.view.board;
     this.view = view;
+    if (key === this.key) {
+      for (const hex of view.board.hexes) {
+        const old=previousBoard.hexes.find(h=>h.hexId===hex.hexId);
+        if (!old || (old.terrain===hex.terrain && old.resource===hex.resource)) continue;
+        const previous=this.tiles.get(hex.hexId);
+        if(previous){this.fields=this.fields.filter(root=>root!==previous.root);this.decorations=this.decorations.filter(item=>{let node:THREE.Object3D|null=item;while(node){if(node===previous.root)return false;node=node.parent;}return true;});disposeArtInstances(previous.root);previous.root.removeFromParent();}
+        const terrain=makeTerrain(this.assets,hex,this.geometry.hexes.get(hex.hexId)!);refineTerrain(this.assets,hex,terrain.root,terrain.token);this.tiles.set(hex.hexId,terrain);this.map.add(terrain.root);
+        if(hex.terrain==='fields')this.fields.push(terrain.root);terrain.root.traverse(object=>{if(object instanceof THREE.Group&&['tree','sheep','rock','brick','wheat'].includes(object.userData.decorative))this.decorations.push(object);});
+        this.wheatDirty=true;this.describe();
+        if(this.robberId===hex.hexId){this.robberId='';}
+      }
+    }
     if (key !== this.key) { this.key = key; this.rebuildMap(); }
     const structureKey = JSON.stringify([view.roads, view.buildings, view.players, view.stations]);
     if (structureKey !== this.structureKey) {

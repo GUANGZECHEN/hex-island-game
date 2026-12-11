@@ -1,3 +1,5 @@
+import { controlledTotal, earthquakeHex, terrainSwap } from './richman.ts';
+import { effectiveTurnActor } from '../rules/turn.ts';
 import { chooseHarborBot } from './harbor.ts';
 import type { HarborCommand } from '../rules/harbor.ts';
 import { publicVictoryPoints, type GameState, type SetupCommand } from '../rules/state.ts';
@@ -30,7 +32,7 @@ export function chooseBotCommand(state:GameState,botId:string):BotCommand|null {
  const required=state.discards[botId];
  if(required&&state.phase==='discard')return {type:'discard',playerId:botId,cards:chooseDiscard(state,botId,required)};
 
- if(state.players[state.currentSeat]?.id!==botId)return null;
+ if(effectiveTurnActor(state)!==botId)return null;
 
  if(state.phase==='setup-settlement'){
   const vertexId=bestSettlement(state,botId,true);return vertexId?{type:'place-settlement',playerId:botId,vertexId}:null;
@@ -38,7 +40,7 @@ export function chooseBotCommand(state:GameState,botId:string):BotCommand|null {
  if(state.phase==='setup-road'){
   const edgeId=bestRoad(state,botId,true);return edgeId?{type:'place-road',playerId:botId,edgeId}:null;
  }
- if(state.phase==='roll')return {type:'roll',playerId:botId};
+ if(state.phase==='roll'){const total=state.rules?.richmanCards&&!state.sleepMarks?.[botId]&&!state.playedDevelopment&&player.cards.some(c=>c.type==='controlled-roll'&&c.boughtTurn<state.turn)?controlledTotal(state,botId):null;if(total!==null)return {type:'play-card',playerId:botId,card:'controlled-roll',total};return {type:'roll',playerId:botId};}
  if(state.phase==='robber'){
   const hexId=bestRobberHex(state,botId);return hexId?{type:'move-robber',playerId:botId,hexId}:null;
  }
@@ -56,6 +58,15 @@ export function chooseBotCommand(state:GameState,botId:string):BotCommand|null {
 
  if(publicVictoryPoints(state,botId)+player.cards.filter(card=>card.type==='victory-point').length>=10)return {type:'claim-victory',playerId:botId};
 
+ if(state.rules?.richmanCards&&!state.playedDevelopment){
+  const has=(type:string)=>player.cards.some(c=>c.type===type&&c.boughtTurn<state.turn);
+  const sizes=state.players.map(p=>Object.values(p.hand).reduce((a,b)=>a+b,0)),own=Object.values(player.hand).reduce((a,b)=>a+b,0);
+  const max=Math.max(...sizes),min=Math.min(...sizes),otherSizes=sizes.filter((_,i)=>state.players[i].id!==botId);
+  if(max-own<=4){if(has('equalize-rich')&&max-own>0&&max-own>Math.max(0,...otherSizes.map(n=>max-n)))return {type:'play-card',playerId:botId,card:'equalize-rich'};if(has('equalize-poor')&&otherSizes.some(n=>n-min>own-min))return {type:'play-card',playerId:botId,card:'equalize-poor'};}
+  const other=state.players.filter(p=>p.id!==botId&&!state.sleepMarks?.[p.id]).sort((a,b)=>publicVictoryPoints(state,b.id)-publicVictoryPoints(state,a.id)||a.seat-b.seat)[0];if(other&&has('hibernate'))return {type:'play-card',playerId:botId,card:'hibernate',targetPlayerId:other.id};
+  const hex=has('earthquake')?earthquakeHex(state,botId):null;if(hex)return {type:'play-card',playerId:botId,card:'earthquake',hexId:hex};
+  const hexes=has('swap-terrain')?terrainSwap(state,botId):null;if(hexes)return {type:'play-card',playerId:botId,card:'swap-terrain',hexIds:hexes};
+ }
  const playable=playableCards(state,botId);
  if(playable.includes('knight')&&shouldPlayKnight(state,botId))return {type:'play-card',playerId:botId,card:'knight'};
  if(playable.includes('invention')){

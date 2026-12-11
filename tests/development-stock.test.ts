@@ -29,7 +29,7 @@ test('bank is public, compact, and missing older host aggregates are unavailable
  const html=readFileSync('index.html','utf8'),ui=readFileSync('src/game-ui.ts','utf8'),css=readFileSync('src/development-bank.css','utf8');
  assert.ok(html.indexOf('id="private-hand-card"')<html.indexOf('id="development-bank"'));
  assert.ok(html.indexOf('id="development-bank"')<html.indexOf('id="board-action-pane"'));
- assert.match(ui,/projection \? projection\.public\.developmentStock : developmentStock\(s\.deck\)/);
+ assert.match(ui,/projection \? projection\.public\.developmentStock : developmentStock\(s\.deck,!!s\.rules\?\.richmanCards\)/);
  assert.match(ui,/unavailable/);assert.match(css,/@media\(max-width:1100px\)/);assert.match(ui,/attachDevelopmentHelp/);
 });
 

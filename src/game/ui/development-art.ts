@@ -7,6 +7,12 @@ const developmentArt = {
   monopoly: new URL('../../assets/tabletop/dev-monopoly.webp', import.meta.url).href,
   'road-building': new URL('../../assets/tabletop/dev-road-building.webp', import.meta.url).href,
   invention: new URL('../../assets/tabletop/dev-plenty.webp', import.meta.url).href,
+  'equalize-rich': new URL('../../assets/tabletop/dev-equalize-rich.webp', import.meta.url).href,
+  'equalize-poor': new URL('../../assets/tabletop/dev-equalize-poor.webp', import.meta.url).href,
+  'swap-terrain': new URL('../../assets/tabletop/dev-swap-terrain.webp', import.meta.url).href,
+  earthquake: new URL('../../assets/tabletop/dev-earthquake.webp', import.meta.url).href,
+  hibernate: new URL('../../assets/tabletop/dev-hibernate.webp', import.meta.url).href,
+  'controlled-roll': new URL('../../assets/tabletop/dev-controlled-roll.webp', import.meta.url).href,
   'victory-point': new URL('../../assets/tabletop/dev-victory.webp', import.meta.url).href,
 } as const satisfies Record<Development, string>;
 

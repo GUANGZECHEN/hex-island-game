@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/game/rules/state.ts';
 import { HostAuthority } from '../src/game/network/authority.ts';
-import { ACTION_WINDOW_MS, clockParticipants, effectiveActionResetActors, formatClockSeconds, remainingClockSeconds, timeoutCommand } from '../src/game/rules/turn-clock.ts';
+import { ACTION_WINDOW_MS, SETUP_BUILDING_WINDOW_MS, actionWindowMs, clockParticipants, effectiveActionResetActors, formatClockSeconds, remainingClockSeconds, timeoutCommand } from '../src/game/rules/turn-clock.ts';
 
 function send(host:HostAuthority,gameId:string,playerId:string,revision:number,id:string,command:Record<string,unknown>){
  return host.receive(playerId,JSON.stringify({protocol:1,gameId,revision,commandId:id,sender:playerId,command:{...command,playerId}}));
@@ -97,5 +97,43 @@ test('successful setup placement resets time, undo restores time before placemen
  let now=0;const state=createGame(8,['Player 1','Player 2']);state.currentSeat=0;state.phase='setup-settlement';
  const host=new HostAuthority('setup-clock',state,()=>0,0,()=>now),command=timeoutCommand(state,'Player 1');assert.ok(command&&'vertexId' in command);
  now=10_000;assert.equal(send(host,'setup-clock','Player 1',0,'build',command).ok,true);assert.equal(host.clockStatus()?.remainingMs,60_000);
- now=20_000;assert.equal(send(host,'setup-clock','Player 1',1,'undo',{type:'undo'}).ok,true);assert.equal(host.clockStatus()?.remainingMs,40_000);
+ now=20_000;assert.equal(send(host,'setup-clock','Player 1',1,'undo',{type:'undo'}).ok,true);assert.equal(host.clockStatus()?.remainingMs,70_000);
+});
+
+
+test('setup building deadlines use 90 seconds, while roads and regular turns use 60',()=>{
+ for(const phase of ['setup-settlement','setup-city'] as const){
+  let now=0;const state=createGame(8,['Player 1','Player 2'],undefined,phase==='setup-city'?{mode:'harbor-coop'}:undefined);state.currentSeat=phase==='setup-city'?1:0;state.phase=phase;
+  const host=new HostAuthority(`clock-${phase}`,state,()=>0,0,()=>now);
+  assert.equal(actionWindowMs(state),SETUP_BUILDING_WINDOW_MS);
+  assert.equal(host.clockStatus()?.remainingMs,90_000);
+  now=89_999;assert.equal(host.clockStatus()?.remainingMs,1);assert.equal(host.advanceTimeout().handled,false);
+  now=90_000;assert.equal(host.advanceTimeout().handled,true);
+ }
+ for(const phase of ['setup-road','roll'] as const){
+  let now=0;const state=createGame(8,['Player 1','Player 2']);state.currentSeat=0;state.phase=phase;
+  if(phase==='setup-road'){
+   state.phase='setup-settlement';const command=timeoutCommand(state,'Player 1');assert.ok(command&&'vertexId' in command);
+   state.pendingSettlement=command.vertexId;state.buildings[command.vertexId]={playerId:'Player 1',kind:'settlement'};state.phase=phase;
+  }
+  const host=new HostAuthority(`clock-${phase}`,state,()=>0,0,()=>now);
+  assert.equal(actionWindowMs(state),ACTION_WINDOW_MS);now=59_999;assert.equal(host.advanceTimeout().handled,false);
+  now=60_000;assert.equal(host.advanceTimeout().handled,true);
+ }
+ assert.equal(formatClockSeconds(remainingClockSeconds(90_000,SETUP_BUILDING_WINDOW_MS)),'01:30');
+ assert.equal(remainingClockSeconds(99_000,SETUP_BUILDING_WINDOW_MS),90);
+});
+
+test('setup building pause and recovery retain the exact remaining duration',()=>{
+ let now=0;const state=createGame(8,['Player 1','Player 2']);state.currentSeat=0;state.phase='setup-settlement';
+ const host=new HostAuthority('setup-recovery',state,()=>0,0,()=>now);
+ now=5_000;assert.equal(host.setPaused(true),true);now=200_000;
+ const saved=host.checkpoint();assert.equal(saved.clock!.remaining['Player 1'],85_000);
+ const recovered=HostAuthority.fromRecovery(saved,()=>0,()=>now);
+ assert.equal(recovered.clockStatus()?.remainingMs,85_000);assert.equal(recovered.setPaused(false),true);
+ now+=84_999;assert.equal(recovered.advanceTimeout().handled,false);now++;assert.equal(recovered.advanceTimeout().handled,true);
+ const invalid=structuredClone(saved);invalid.clock!.remaining['Player 1']=90_001;
+ assert.throws(()=>HostAuthority.fromRecovery(invalid,()=>0,()=>now),/Invalid saved clock/);
+ const normal=structuredClone(saved);normal.state.phase='roll';normal.clock!.remaining['Player 1']=60_001;
+ assert.throws(()=>HostAuthority.fromRecovery(normal,()=>0,()=>now),/Invalid saved clock/);
 });

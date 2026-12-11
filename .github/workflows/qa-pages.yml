@@ -58,6 +58,22 @@ jobs:
           npm test
           (cd signaling && npm ci && npm run typecheck && npm test)
 
+      - name: Run local browser acceptance before deployment
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.0 pngjs@7.0.0
+          npx playwright install --with-deps chromium >/dev/null
+          GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-richman-cards.mjs
+          GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-room-restart-settings.mjs
+
+      - name: Save pre-deployment browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pre-deployment-richman-evidence
+          path: richman-evidence
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Select QA signaling mode
         id: signaling_mode
         env:

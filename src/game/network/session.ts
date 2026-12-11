@@ -232,8 +232,8 @@ export class HostSession {
    if(this.authority||this.recovering)throw new Error('Optional rules can only be changed before the game starts.');
    const requested=validateOptionalRules(value);
    const rules=boardRequiresShips(this.boardLayout)?{...requested,ships:this.rules.ships}:requested;
-   if(this.mode!=='classic'&&(rules.catchUp||rules.ships))throw new Error('Optional rules are available in Classic mode.');
-   if(rules.catchUp===this.rules.catchUp&&rules.ships===this.rules.ships)return;
+   if(this.mode!=='classic'&&(rules.catchUp||rules.ships||rules.richmanCards))throw new Error('Optional rules are available in Classic mode.');
+   if(rules.catchUp===this.rules.catchUp&&rules.ships===this.rules.ships&&!!rules.richmanCards===!!this.rules.richmanCards)return;
    this.rules=rules;for(const seat of this.seats)seat.ready=false;this.announce();
  }
  setMapSelection(layout:BoardLayout,seed:number){

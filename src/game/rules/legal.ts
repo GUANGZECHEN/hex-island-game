@@ -1,6 +1,6 @@
 import { createIslandBoard } from '../board/geometry.ts';
 import { applySetupCommand, type GameState } from './state.ts';
-import { applyTurnCommand } from './turn.ts';
+import { applyTurnCommand, effectiveTurnActor } from './turn.ts';
 import { applyBuildCommand } from './build.ts';
 import { applyHarborCommand } from './harbor.ts';
 import { applyEconomyCommand } from './economy.ts';
@@ -10,7 +10,7 @@ export type TargetMode = 'settlement'|'road'|'city'|'robber'|'pirate'|'station'|
 
 /** Compute legal board targets with the same deterministic reducers used by gameplay. */
 export function legalTargetIds(state:GameState,playerId:string,mode:TargetMode):string[]{
-  if(state.players[state.currentSeat]?.id!==playerId)return [];
+  if((mode==='robber'?effectiveTurnActor(state):state.players[state.currentSeat]?.id)!==playerId)return [];
   const board=createIslandBoard(state.board.layout, state.board.version);
   const ids=mode==='pirate'?state.board.ports.map(port=>port.edgeId):mode==='road'?board.edges.map(edge=>edge.id):mode==='robber'?board.hexes.map(hex=>hex.id):board.vertices.map(vertex=>vertex.id);
   return ids.filter(id=>{

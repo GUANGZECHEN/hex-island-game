@@ -1,3 +1,11 @@
+import { DEVELOPMENT_LABELS } from './icons.ts';
+import type { Development } from '../rules/state.ts';
+
+export function playedDevelopment(message:string):Development|null {
+ for(const [card,label] of Object.entries(DEVELOPMENT_LABELS) as [Development,string][])if(card!=='victory-point'&&(message.toLowerCase().includes(`played ${label.toLowerCase()}`)||message.toLowerCase().includes(`played ${card.replaceAll('-',' ')}`)))return card;
+ return null;
+}
+
 export interface PublicActivityPlayer {
   id: string;
   name?: string;

@@ -91,6 +91,9 @@ jobs:
       - name: Verify development stock and help
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true' && steps.scope.outputs.catchup_fixture != 'true'
         run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-development-stock.mjs
+      - name: Verify optional development cards and setup clock
+        if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true' && steps.scope.outputs.catchup_fixture != 'true'
+        run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-richman-cards.mjs
       - name: Verify complete local restart settings
         if: steps.scope.outputs.e2e_fixture != 'true' && steps.scope.outputs.focus != 'true' && steps.scope.outputs.supplemental != 'true' && steps.scope.outputs.catchup_fixture != 'true'
         run: GAME_SOURCE_ROOT="$GITHUB_WORKSPACE" node scripts/qa-restart-settings.mjs
@@ -151,6 +154,7 @@ jobs:
         with:
           name: visual-game-evidence
           path: |
+            richman-evidence
             dice-evidence
             unlimited-bank-evidence
             discard-map-evidence

@@ -54,8 +54,10 @@ export function validateSavedBoard(state:GameState, declared?:unknown):BoardLayo
   const expected=generateBoardSetup(board.seed,layout,board.version);
   const sameHexes=Array.isArray(board.hexes)&&board.hexes.length===expected.hexes.length&&expected.hexes.every((hex,index)=>{
     const saved=board.hexes[index];
-    return saved?.hexId===hex.hexId&&saved.terrain===hex.terrain&&saved.resource===hex.resource&&saved.token===hex.token;
+    return saved?.hexId===hex.hexId&&saved.token===hex.token&&(state.rules?.richmanCards ? (hex.resource===null ? saved.terrain===hex.terrain&&saved.resource===null : saved.resource!==null) : saved.terrain===hex.terrain&&saved.resource===hex.resource);
   });
+  const terrainPairs=(hexes:typeof expected.hexes)=>hexes.map(h=>`${h.terrain}:${h.resource}`).sort().join('|');
+  if(state.rules?.richmanCards&&terrainPairs(board.hexes)!==terrainPairs(expected.hexes))throw new Error(`Invalid saved ${boardName} terrain.`);
   const samePorts=Array.isArray(board.ports)&&board.ports.length===expected.ports.length&&expected.ports.every((port,index)=>{
     const saved=board.ports[index];
     return saved?.edgeId===port.edgeId&&saved.type===port.type&&Array.isArray(saved.vertexIds)&&saved.vertexIds.length===2&&
@@ -73,6 +75,17 @@ export function validateSavedBoard(state:GameState, declared?:unknown):BoardLayo
       throw new Error(`Invalid saved ${boardName} robber victims.`);
   }
   return layout;
+}
+
+/** Reject corrupted pending effects before restoring an authority checkpoint. */
+export function validateRichmanState(state:GameState):void {
+ const marks=state.sleepMarks;
+ if(marks!==undefined){
+  if(!marks||typeof marks!=='object'||Array.isArray(marks))throw new Error('Invalid saved hibernation marks.');
+  const ids=new Set(state.players.map(p=>p.id));
+  for(const [target,caster] of Object.entries(marks))if(!state.rules?.richmanCards||state.mode==='harbor-coop'||!ids.has(target)||typeof caster!=='string'||!ids.has(caster)||target===caster)throw new Error('Invalid saved hibernation marks.');
+ }
+ if(state.pendingControlledRoll!==undefined&&(!state.rules?.richmanCards||state.mode==='harbor-coop'||state.phase!=='roll'||!state.playedDevelopment||!!marks?.[state.players[state.currentSeat]?.id]||![2,3,4,5,9,10,11,12].includes(state.pendingControlledRoll)))throw new Error('Invalid saved controlled roll.');
 }
 
 /** A reconnect may replay aggregate gains, but never another player's hand or resource types. */
@@ -96,17 +109,17 @@ export function parseSessionRecovery(value:unknown):SessionRecovery {
   const state=authority.state as GameState;validateHarborState(state);
   const boardLayout=validateSavedBoard(state,x.boardLayout);
   validateSavedRollPayout(state);
+  validateRichmanState(state);
   if(x.mainlandShips!==undefined&&(!boardRequiresShips(boardLayout)||typeof x.mainlandShips!=='boolean'))throw new Error('Invalid saved board ship preference.');
   const rules=validateOptionalRules(state.rules);
-  if(state.mode==='harbor-coop'&&(rules.catchUp||rules.ships))throw new Error('Optional Classic rules conflict with Harbor mode.');
+  if(state.mode==='harbor-coop'&&(rules.catchUp||rules.ships||rules.richmanCards))throw new Error('Optional Classic rules conflict with Harbor mode.');
   if(Object.values(state.buildings).some(b=>b.kind==='ship')&&!rules.ships)throw new Error('Saved ships rule is disabled.');
   const reward=state.catchUpReward;
   if(reward){
     const gains=reward.gains;
-    if(!rules.catchUp||!Number.isSafeInteger(reward.turn)||reward.turn!==state.turn||
-       state.players[state.currentSeat]?.id!==reward.playerId||
+    if(!rules.catchUp||!Number.isSafeInteger(reward.turn)||!(reward.turn===state.turn&&state.players[state.currentSeat]?.id===reward.playerId || reward.turn===state.turn-1&&state.lastRollPayout?.turn===reward.turn&&state.lastRollPayout.playerId===reward.playerId)||
        !Array.isArray(state.dice)||state.dice.length!==2||state.dice.some(d=>!Number.isInteger(d)||d<1||d>6)||
-       !['discard','robber','pirate','steal','action','free-road','finished'].includes(state.phase)||
+       !(state.phase==='roll'&&reward.turn===state.turn-1)&&!['discard','robber','pirate','steal','action','free-road','finished'].includes(state.phase)||
        !gains||typeof gains!=='object'||Array.isArray(gains)||
        Object.keys(gains).sort().join(',')!==[...RESOURCES].sort().join(',')||
        RESOURCES.some(r=>!Number.isSafeInteger(gains[r])||gains[r]<0||gains[r]>1)||

@@ -171,7 +171,7 @@ test('local test bot selector supports one through five bots and retains the sel
  assert.ok(ui.includes('activeLocalRoom=settings;'));
  assert.ok(ui.includes("localSeats.value=String(count+1);localSeats.disabled=true"));
  assert.ok(ui.includes("choice==='expanded-5-6'?'expanded 24-hex board':'standard 19-hex board'"));
- assert.ok(ui.includes("if(old.currentSeat!==next.currentSeat&&localBotIds.size===0&&next.phase!=='finished')handoff"));
+ assert.ok(ui.includes("if(localBotIds.size===0&&next.phase!=='finished'&&effectiveTurnActor(old)!==effectiveTurnActor(next))handoff"));
  assert.ok(ui.includes('pendingLocalBot'));
  assert.ok(ui.includes('scheduleLocalBot()'));
  assert.ok(targets.includes("from '../rules/legal.ts'"));
@@ -299,7 +299,7 @@ test('ART-C01 keeps card animation but renders dice on the board',()=>{
  assert.ok(ui.includes("type ActivityMotionKind='development'|'card-buy'|'build'|'robber'|'pirate'|'trade'|'generic'"));
  assert.ok(ui.includes('pendingRollPresentation=describeRoll('));
  assert.ok(readFileSync('src/game/board/three/roll-scene.ts','utf8').includes('RoundedBoxGeometry'));
- assert.ok(ui.includes('function playedDevelopment'));
+ assert.ok(readFileSync('src/game/ui/activity.ts','utf8').includes('function playedDevelopment'));assert.ok(ui.includes('if(playedDevelopment(message))'));
  assert.ok(ui.includes('function motionCard'));
  assert.ok(ui.includes('activity-alert activity-${kind}'));
  assert.ok(ui.includes('const event=pendingRollPresentation,generation=rollGeneration;'));

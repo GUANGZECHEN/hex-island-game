@@ -4,7 +4,7 @@ The Product Owner approved the effective action clock on 2026-11-21 and extended
 
 ## Operation window
 
-The active player receives **60 seconds** to complete an effective gameplay action. The countdown remains at the upper-right of the existing 3D or 2D board, showing the player's public nickname and the remaining time as minutes and seconds. It becomes more prominent at ten seconds. Each successful effective action grants a new 60-second window to the relevant timed player, so a turn can contain multiple actions.
+The active player receives **60 seconds** to complete an effective gameplay action. During initial settlement and city placement (`setup-settlement` and `setup-city`), the window is **90 seconds**. Initial road placement (`setup-road`) remains 60 seconds. The countdown remains at the upper-right of the existing 3D or 2D board, showing the player's public nickname and the remaining time as minutes and seconds. It becomes more prominent at ten seconds. Each successful effective action grants a new window for the resulting phase to the relevant timed player, so a turn can contain multiple actions.
 
 | Operation | Refreshes the clock |
 | --- | --- |
@@ -26,7 +26,7 @@ For simultaneous seven discards, each obligated player has an independent 60-sec
 
 The **room host** may use Pause/Resume during a game, including another player's turn or simultaneous discards. Every outstanding clock freezes at its current remaining milliseconds. Paused games reject gameplay commands and do not execute timeout fallback actions. Guests and spectators see the paused state but have no pause/resume control. Existing camera and viewing controls may remain usable because they do not affect game state or time.
 
-Resume continues the stored remaining time. Repeated pause/resume does not grant another 60 seconds. Paused state is included in synchronized public state and saved recovery metadata, so guest rejoin and restoring a paused checkpoint preserve it. The pre-existing requirement that original players reconnect before the host resumes a saved session remains in place. Starting or restarting a match clears pause and initializes fresh clocks.
+Resume continues the stored remaining time. Repeated pause/resume does not grant a fresh window. Paused state is included in synchronized public state and saved recovery metadata, so guest rejoin and restoring a paused checkpoint preserve it. The pre-existing requirement that original players reconnect before the host resumes a saved session remains in place. Starting or restarting a match clears pause and initializes fresh clocks.
 
 Local hot-seat and Bot games expose an equivalent Pause/Resume control. Both the action timer and bot execution stop while paused; pending gameplay inputs are checked again at execution time.
 
@@ -40,7 +40,7 @@ The host browser must remain alive and connected for live authority. Background 
 
 ## Acceptance checks
 
-- Fake-time tests cover the 60-second boundary, effective actions, rejected commands, offer/cancel/reject/Undo, accepted guest trades and independent discard windows.
+- Fake-time tests cover the 90-second initial building placement boundary, the 60-second setup-road and normal-action boundaries, effective actions, rejected commands, offer/cancel/reject/Undo, accepted guest trades and independent discard windows.
 - Pause tests cover exact remaining time, multiple pause/resume cycles, blocked gameplay and timeouts, host-only authorization, rejoin and saved recovery.
 - Real Chromium tests cover local and multiplayer visible countdowns, non-resetting camera/input actions, successful construction, pause/resume, guest and spectator displays, and responsive 3D/2D board controls.
 - Existing build, privacy, recovery, trade, Harbor and visual suites continue to run before the approved `game/mvp` publication.

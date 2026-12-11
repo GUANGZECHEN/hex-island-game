@@ -1,9 +1,15 @@
 import { legalTargetIds } from './legal.ts';
 import { RESOURCES, type GameState, type SetupCommand, type Hand } from './state.ts';
-import type { TurnCommand } from './turn.ts';
+import { effectiveTurnActor, type TurnCommand } from './turn.ts';
 import type { EconomyCommand } from './economy.ts';
 
 export const ACTION_WINDOW_MS=60_000;
+export const SETUP_BUILDING_WINDOW_MS=90_000;
+
+/** Setup buildings receive extra thinking time; setup roads use the normal clock. */
+export function actionWindowMs(state:Pick<GameState,'phase'>):number {
+ return state.phase==='setup-settlement'||state.phase==='setup-city'?SETUP_BUILDING_WINDOW_MS:ACTION_WINDOW_MS;
+}
 export type TurnClockSnapshot={playerId:string;remainingMs:number;paused:boolean};
 
 /** Only the active player is timed, except during simultaneous seven discards,
@@ -11,8 +17,8 @@ export type TurnClockSnapshot={playerId:string;remainingMs:number;paused:boolean
 export function clockParticipants(state:GameState,pendingDiscards:Record<string,Hand>={}):string[]{
  if(state.phase==='finished')return [];
  if(state.phase==='discard')return state.players.filter(p=>state.discards[p.id]&&!pendingDiscards[p.id]).map(p=>p.id);
- const active=state.players[state.currentSeat];
- return active?[active.id]:[];
+ const active=effectiveTurnActor(state);
+ return active?[active]:[];
 }
 
 /** Call only after the command succeeds, using the state before it was applied. */
@@ -33,7 +39,7 @@ export function timeoutCommand(state:GameState,playerId:string):SetupCommand|Tur
   const cards=Object.fromEntries(RESOURCES.map(r=>{const count=Math.min(left,hand[r]);left-=count;return [r,count];})) as Hand;
   return left===0?{type:'discard',playerId,cards}:null;
  }
- if(state.players[state.currentSeat]?.id!==playerId)return null;
+ if(effectiveTurnActor(state)!==playerId)return null;
  if(state.phase==='setup-city'){
   const vertexId=legalTargetIds(state,playerId,'city')[0];
   return vertexId?{type:'place-city',playerId,vertexId}:null;
@@ -61,8 +67,8 @@ export function timeoutCommand(state:GameState,playerId:string):SetupCommand|Tur
  return null;
 }
 
-export function remainingClockSeconds(ms:number):number {
- return Math.max(0,Math.min(ACTION_WINDOW_MS/1000,Math.ceil(ms/1000)));
+export function remainingClockSeconds(ms:number,windowMs=ACTION_WINDOW_MS):number {
+ return Math.max(0,Math.min(windowMs/1000,Math.ceil(ms/1000)));
 }
 
 export function formatClockSeconds(seconds:number):string {

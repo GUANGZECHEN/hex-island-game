@@ -45,6 +45,7 @@ export const DEVELOPMENT_LABELS: Readonly<Record<Development,string>> = {
   invention:'Year of Plenty',
   monopoly:'Monopoly',
   'victory-point':'Victory Point',
+  'equalize-rich':'Equalize Rich', 'equalize-poor':'Equalize Poor', 'swap-terrain':'Swap Terrain', earthquake:'Earthquake', hibernate:'Hibernate', 'controlled-roll':'Controlled Roll',
 };
 export const DEVELOPMENT_PATHS: Readonly<Record<Development,string>> = {
   knight:'M7 21h10M8 18h8l-1-7 3-3-4-5-6 3-2 5 3 3-1 7Z',
@@ -52,6 +53,7 @@ export const DEVELOPMENT_PATHS: Readonly<Record<Development,string>> = {
   invention:'M9 18h6m-5 3h4m-6-9a4 4 0 1 1 8 0c0 2-2 3-2 5h-4c0-2-2-3-2-5Z',
   monopoly:'M4 8l4 4 4-7 4 7 4-4-2 11H6L4 8Z',
   'victory-point':ACTION_PATHS.victory,
+  'equalize-rich':'M3 18h18M6 15V9m6 6V5m6 10v-4', 'equalize-poor':'M3 18h18M6 15v-3m6 3V9m6 6V5', 'swap-terrain':'M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4', earthquake:'M4 20 9 5l3 6 3-4 5 13M3 20h18', hibernate:'M5 17V8m0 6h14v3M8 14v-4h5a6 6 0 0 1 6 4M16 5h5l-5 4h5', 'controlled-roll':ACTION_PATHS.dice,
 };
 
 export function developmentHelp(card:Development, pirate=false, coop=false):string {
@@ -60,9 +62,15 @@ export function developmentHelp(card:Development, pirate=false, coop=false):stri
   'road-building':'Place up to two free roads.',
   invention:'Take any two resources from the bank.',
   monopoly:coop ? 'Choose one resource and take two from the bank.' : 'Choose one resource and take all of it from every opponent.',
+  'equalize-rich':'If the largest hand is at most four cards larger than yours, every player draws random resources up to that largest hand.',
+  'equalize-poor':'If the largest hand is at most four cards larger than yours, every player randomly discards down to the smallest hand.',
+  'swap-terrain':'Swap the resource kinds of two productive terrain hexes. Number tokens and geometry remain in place.',
+  earthquake:'Destroy all roads bordering a chosen land hex. Each destroyed road refunds its owner one random lumber or brick.',
+  hibernate:'Choose another player to skip the actions of their next turn after rolling and producing. On seven, you move the robber.',
+  'controlled-roll':'Before your roll, choose 2, 3, 4, 5, 9, 10, 11 or 12. Roll normally to resolve that total.',
   'victory-point':coop ? 'A hidden victory point; cooperative victory comes from completing orders.' : 'Worth one hidden victory point. It counts when you claim victory on your turn.',
  };
- return effects[card] + (card==='victory-point' ? '' : ' Play during your roll or action phase. You cannot play a card bought this turn; only one non-Victory Point development card may be played per turn.');
+ return effects[card] + (card==='victory-point' ? '' : card==='controlled-roll' ? ' Only before your own roll; it cannot be played in the turn it was bought or after another card.' : card==='equalize-rich'||card==='equalize-poor'||card==='swap-terrain'||card==='earthquake'||card==='hibernate' ? ' Play during your roll or action phase; it cannot be played in the turn it was bought or after another card.' : ' Play during your roll or action phase. You cannot play a card bought this turn; only one non-Victory Point development card may be played per turn.');
 }
 let helpId=0;
 if(typeof window!=='undefined'){const clearHelp=()=>document.querySelectorAll('.development-tooltip').forEach(node=>node.remove());window.addEventListener('resize',clearHelp);window.addEventListener('scroll',clearHelp,true);}

@@ -272,6 +272,15 @@ export function syncIslandBoard(container:HTMLElement, setup:BoardSetup, existin
   if(!existingSvg){renderIslandBoard(container,setup);return container.querySelector<SVGSVGElement>('svg.island-board')!;}
   const currentRobber=existingSvg.querySelector<SVGGElement>('[data-hex-id][data-robber="true"]')?.dataset.hexId??'';
   const currentPirate=existingSvg.querySelector<SVGGElement>('[data-port-edge][data-port-closed="true"]')?.dataset.portEdge;
+  const changed=setup.hexes.filter(h=>{const group=existingSvg.querySelector<SVGGElement>(`[data-hex-id="${h.hexId}"]`);return group&&(group.dataset.terrain!==h.terrain||group.dataset.resource!==(h.resource??'none'));});
+  if(changed.length){
+    const temp=document.createElement('div');renderIslandBoard(temp,setup);
+    const fresh=temp.querySelector<SVGSVGElement>('svg.island-board')!;
+    const oldPrefix=existingSvg.querySelector('defs [id]')?.id.replace(/-board-ocean-gradient$/,'');
+    const newPrefix=fresh.querySelector('defs [id]')?.id.replace(/-board-ocean-gradient$/,'');
+    const details=container.querySelector<HTMLElement>('ul[aria-label="Island terrain and number tokens"]'),freshDetails=temp.querySelector<HTMLElement>('ul[aria-label="Island terrain and number tokens"]');if(details&&freshDetails)details.replaceChildren(...Array.from(freshDetails.children));
+    for(const h of changed){const old=existingSvg.querySelector<SVGGElement>(`[data-hex-id="${h.hexId}"]`),replacement=fresh.querySelector<SVGGElement>(`[data-hex-id="${h.hexId}"]`);if(!old||!replacement)continue;if(oldPrefix&&newPrefix)for(const node of Array.from(replacement.querySelectorAll<SVGElement>('[style]'))){const style=node.getAttribute('style');if(style)node.setAttribute('style',style.replaceAll(newPrefix,oldPrefix));}old.replaceWith(replacement);}
+  }
   if(currentRobber===setup.robberHexId&&currentPirate===setup.piratePortEdgeId)return existingSvg;
   const board=createIslandBoard(setup.layout,setup.version),view=createSetupView(board,setup);
   const hexData=new Map(view.hexes.map(hex=>[hex.id,hex]));

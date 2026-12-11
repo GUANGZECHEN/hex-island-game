@@ -94,14 +94,39 @@ export function produce(state:GameState,total:number):void {
   }
  }
 }
+export function effectiveTurnActor(state: GameState): string {
+  const active = state.players[state.currentSeat].id;
+  return state.phase === 'robber' ? state.sleepMarks?.[active] ?? active : active;
+}
+function finishSleepingTurn(state: GameState): void {
+  const active = state.players[state.currentSeat];
+  if (!state.sleepMarks?.[active.id]) return;
+  delete state.sleepMarks[active.id];
+  state.currentSeat = (state.currentSeat + 1) % state.players.length;
+  state.turn++; state.playedDevelopment = false; state.offer = null;
+  state.phase = 'roll'; state.resumePhase = null; state.victims = [];
+  advanceHarbor(state);
+}
+/** Resolve a staged controlled roll through the ordinary roll command. */
 export function applyTurnCommand(original: GameState, command: TurnCommand, secureRandom?: () => number): GameState {
   const state = structuredClone(original), active = state.players[state.currentSeat];
-  const blockingPhase=usesHarborPirate(state)?'pirate':'robber';
+  const sleeping=!!state.sleepMarks?.[active.id];
+  const blockingPhase=sleeping?'robber':usesHarborPirate(state)?'pirate':'robber';
   if(state.mode==='harbor-coop'&&state.harbor?.version===3&&['discard','move-robber','steal'].includes(command?.type))throw new Error('Discard and robber actions are unavailable in Harbor v3.');
-  if (!command || (!state.discards[command.playerId] && active.id !== command.playerId)) throw new Error('Not an authorized player.');
+  if (!command || (!(state.phase==='discard' && state.discards[command.playerId]) && effectiveTurnActor(state) !== command.playerId)) throw new Error('Not an authorized player.');
   if (command.type === 'roll' && state.phase === 'roll' && active.id === command.playerId) {
-    const first = secureRandom ? secureIndex(secureRandom, 6) : drawIndex(state.randomState, 6), second = secureRandom ? secureIndex(secureRandom, 6) : drawIndex(first.state!, 6);
-    state.randomState = second.state ?? state.randomState; state.dice = [first.index + 1, second.index + 1];
+    const forcedTotal=state.pendingControlledRoll;
+    delete state.pendingControlledRoll;
+    if(forcedTotal!==undefined){
+      if(![2,3,4,5,9,10,11,12].includes(forcedTotal)||sleeping)throw new Error('Invalid controlled roll.');
+      const pairs: [number,number][]=[];
+      for(let a=1;a<=6;a++)for(let b=1;b<=6;b++)if(a+b===forcedTotal)pairs.push([a,b]);
+      const draw=secureRandom?secureIndex(secureRandom,pairs.length):drawIndex(state.randomState,pairs.length);
+      state.randomState=draw.state??state.randomState;state.dice=pairs[draw.index];
+    }else{
+      const first = secureRandom ? secureIndex(secureRandom, 6) : drawIndex(state.randomState, 6), second = secureRandom ? secureIndex(secureRandom, 6) : drawIndex(first.state!, 6);
+      state.randomState = second.state ?? state.randomState; state.dice = [first.index + 1, second.index + 1];
+    }
     if(state.harbor)delete state.harbor.sevenReward;
     if (state.dice[0] + state.dice[1] === 7) {
       if(usesTradeStations(state)){
@@ -124,6 +149,7 @@ export function applyTurnCommand(original: GameState, command: TurnCommand, secu
         player.id, size(player.hand) - size(original.players[seat].hand),
       ])),
     };
+    if(sleeping && state.phase==='action')finishSleepingTurn(state);
   } else if (command.type === 'discard' && state.phase === 'discard') {
     const required = state.discards[command.playerId], player = state.players.find(p => p.id === command.playerId);
     if (!required || !player || !command.cards || Object.keys(command.cards).sort().join(',') !== [...RESOURCES].sort().join(',') || RESOURCES.some(r => !Number.isInteger(command.cards[r]) || command.cards[r] < 0 || command.cards[r] > player.hand[r]) || size(command.cards) !== required) throw new Error('Invalid discard.');
@@ -134,12 +160,22 @@ export function applyTurnCommand(original: GameState, command: TurnCommand, secu
       throw new Error('Pirate must move to a different harbor.');
     state.board={...state.board,piratePortEdgeId:command.edgeId};
     state.victims=[];state.phase=state.resumePhase??'action';state.resumePhase=null;
-  } else if (command.type === 'move-robber' && blockingPhase==='robber' && state.phase === 'robber' && active.id === command.playerId) {
+  } else if (command.type === 'move-robber' && blockingPhase==='robber' && state.phase === 'robber' && effectiveTurnActor(state) === command.playerId) {
     if (command.hexId === state.board.robberHexId || !state.board.hexes.some(tile => tile.hexId === command.hexId))
       throw new Error('Robber must move to a different hex.');
     state.board = { ...state.board, robberHexId: command.hexId };
     state.victims = robberVictims(state, command.hexId);
-    state.phase = state.victims.length ? 'steal' : state.resumePhase ?? 'action'; if (!state.victims.length) state.resumePhase = null;
+    if(sleeping){
+      if(state.victims.length){
+        const pick=secureRandom?secureIndex(secureRandom,state.victims.length):drawIndex(state.randomState,state.victims.length);
+        state.randomState=pick.state??state.randomState;
+        const victim=state.players.find(p=>p.id===state.victims[pick.index])!;
+        const draw=secureRandom?secureIndex(secureRandom,size(victim.hand)):drawIndex(state.randomState,size(victim.hand));
+        state.randomState=draw.state??state.randomState;let index=draw.index;
+        for(const resource of RESOURCES){if(index<victim.hand[resource]){victim.hand[resource]--;active.hand[resource]++;break;}index-=victim.hand[resource];}
+      }
+      finishSleepingTurn(state);
+    }else {state.phase = state.victims.length ? 'steal' : state.resumePhase ?? 'action'; if (!state.victims.length) state.resumePhase = null;}
   } else if (command.type === 'steal' && blockingPhase==='robber' && state.phase === 'steal' && active.id === command.playerId) {
     if (!state.victims.includes(command.victimId)) throw new Error('Invalid victim.');
     const victim = state.players.find(player => player.id === command.victimId)!;

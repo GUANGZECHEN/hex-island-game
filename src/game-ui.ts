@@ -1,3 +1,5 @@
+import { specialTargetValid, type SpecialTarget } from './game/ui/special-target.ts';
+import { effectiveTurnActor } from './game/rules/turn.ts';
 import './development-bank.css';
 import { DEVELOPMENT_TYPES, developmentStock } from './game/rules/development-stock.ts';
 import { usesTradeStations, stationCost } from './game/rules/trade-stations';
@@ -17,7 +19,7 @@ import { DiceSound } from './game/ui/dice-sound.ts';
 import { matchMusicScene } from './game/music-outcome.ts';
 import { GameMusic } from './game/ui/music.ts';
 import { RoomMusicControls } from './game/ui/room-music-controls.ts';
-import { ACTION_WINDOW_MS, clockParticipants, effectiveActionResetActors, formatClockSeconds, remainingClockSeconds, timeoutCommand } from './game/rules/turn-clock.ts';
+import { SETUP_BUILDING_WINDOW_MS, actionWindowMs, clockParticipants, effectiveActionResetActors, formatClockSeconds, remainingClockSeconds, timeoutCommand } from './game/rules/turn-clock.ts';
 import { shipActionAvailability, shipActionLabel } from './game/ui/ship-action.ts';
 import { SHIP_COST, shipsRemaining, usesHarborShips } from './game/rules/build.ts';
 import { describeRoll, isNewRoll, type RollPresentation } from './game/board/three/roll-presentation';
@@ -42,7 +44,7 @@ import { createGame, usesHarborPirate, publicVictoryPoints, RESOURCES, type Game
 import { applySetupCommand as localSetup } from './game/rules/state';
 import { applyTurnCommand as localTurn } from './game/rules/turn';
 import { applyBuildCommand as localBuild, longestRoute } from './game/rules/build';
-import { derivePublicActivity, turnAnnouncement, type PublicActivityState } from './game/ui/activity';
+import { derivePublicActivity, playedDevelopment, turnAnnouncement, type PublicActivityState } from './game/ui/activity';
 import { usesDevelopmentCards, applyEconomyCommand as localEconomy } from './game/rules/economy';
 import { chooseBotCommand } from './game/bot/policy';
 import { applyBotCommand } from './game/bot/runner';
@@ -125,7 +127,7 @@ function syncLocalActionClock(resetActors:string[]=[]):void {
  if(!state||remote){localActionDeadlines.clear();return;}
  const participants=clockParticipants(state);
  for(const id of localActionDeadlines.keys())if(!participants.includes(id))localActionDeadlines.delete(id);
- for(const id of participants)if(!localActionDeadlines.has(id)||resetActors.includes(id))localActionDeadlines.set(id,Date.now()+ACTION_WINDOW_MS);
+ for(const id of participants)if(!localActionDeadlines.has(id)||resetActors.includes(id))localActionDeadlines.set(id,Date.now()+actionWindowMs(state));
 }
 function actionClockDisplay():void {
  const tag=el<HTMLElement>('turn-action-clock');
@@ -137,7 +139,7 @@ function actionClockDisplay():void {
   :[...localActionDeadlines].sort((a,b)=>a[1]-b[1]).map(([playerId,deadlineAt])=>({playerId,deadlineAt}))[0]??null;
  if(!clock){tag.hidden=true;pauseButton.hidden=true;return;}
  const remaining=remote&&remoteActionClock?.paused?remoteActionClock.remainingMs:clock.deadlineAt-(localPaused&&!remote?localPauseAt:now);
- const seconds=remainingClockSeconds(remaining),player=state.players.find(p=>p.id===clock.playerId);
+ const seconds=remainingClockSeconds(remaining,actionWindowMs(state)),player=state.players.find(p=>p.id===clock.playerId);
  const name=playerName(clock.playerId);
  tag.hidden=false;
  el('turn-action-clock-player').textContent=isPaused()?`Paused · ${name}`:name;
@@ -153,18 +155,19 @@ function localTimedAction():void {
  const closest=[...localActionDeadlines].sort((a,b)=>a[1]-b[1])[0];
  if(!closest||closest[1]>Date.now())return;
  const [playerId]=closest,command=timeoutCommand(state,playerId);
- if(!command){localActionDeadlines.set(playerId,Date.now()+ACTION_WINDOW_MS);return;}
+ if(!command){localActionDeadlines.set(playerId,Date.now()+actionWindowMs(state));return;}
  try{
   const next=command.type==='place-settlement'||command.type==='place-city'||command.type==='place-road'
    ?localSetup(state,command):command.type==='stop-free-roads'?localEconomy(state,command):localTurn(state,command as Parameters<typeof localTurn>[1]);
   pendingLocalUndo=null;pendingClockCommand=command;
   commit(next,`${playerName(playerId)} ran out of time; automatic ${command.type}.`);
  }catch(error){
-  localActionDeadlines.set(playerId,Date.now()+ACTION_WINDOW_MS);
+  localActionDeadlines.set(playerId,Date.now()+actionWindowMs(state));
   el('game-error').textContent=error instanceof Error?error.message:'Automatic action failed.';
  }
 }
 
+let specialTarget:SpecialTarget|null=null;
 let renderedRoadOwners=new Map<string,string>(),renderedBuildings=new Map<string,string>(),renderedRobberHex='';
 const BOT_DELAY_MS=2000,BOT_ACTION_LIMIT=20;
 const PLAYER_PIECE_PALETTE=[{body:'#2868b2',edge:'#174679'},{body:'#c74a42',edge:'#8f2b27'},{body:'#f27ebd',edge:'#993a70'},{body:'#8b55a1',edge:'#633675'},{body:'#d48826',edge:'#9a5d12'},{body:'#2b9295',edge:'#176b70'}] as const;
@@ -186,7 +189,7 @@ const applyHarborCommand=(s:GameState,c:HarborCommand)=>applyWithLocalUndo(s,c,l
 const localBoardChoice=(): BoardLayout => {const value=el<HTMLSelectElement>('local-board-version').value;return isBoardLayout(value)?value:'standard';};
 const localMode=()=>el<HTMLSelectElement>('local-game-mode').value as GameMode;
 const localOptionalRules=()=>({catchUp:localMode()==='classic'&&el<HTMLInputElement>('local-rule-catch-up').checked,
- ships:localMode()==='classic'&&el<HTMLInputElement>('local-rule-ships').checked});
+ ships:localMode()==='classic'&&el<HTMLInputElement>('local-rule-ships').checked,richmanCards:localMode()==='classic'&&el<HTMLInputElement>('local-rule-richman').checked});
 const byId=(id:string)=>state!.players.find(p=>p.id===id)!;
 const playerName=(id:string)=>projection?.public.players.find(p=>p.id===id)?.name||id;
 function activityState(s:GameState):PublicActivityState {
@@ -203,7 +206,7 @@ el('pass').addEventListener('click',event=>{
 },{capture:true});
 function handoff(id:string){viewer=id;setPageControlsVisible(false);el('game').hidden=true;el('pass').hidden=false;el('pass-message').textContent=`Pass the device to ${id}.`;}
 function centralActivity(message:string){return /built a ship|built a road|built a settlement|upgraded a settlement|bought a development card|moved the robber|moved the pirate|stole 1 card|played |traded /i.test(message);}
-function commit(next:GameState | null, description:string){if(!next)return;const commandActor=pendingClockCommand?.playerId;if(!remote){localUndoState=pendingLocalUndo?.state??null;localUndoPlayerId=pendingLocalUndo?.playerId??'';localUndoDeadlines=pendingLocalUndo?.deadlines??null;pendingLocalUndo=null;}const old=state!,beforeActivity=activityState(old);state=next;if(!remote){syncLocalActionClock(pendingClockCommand?effectiveActionResetActors(old,pendingClockCommand):[]);pendingClockCommand=null;}const afterActivity=activityState(next),message=(next.harbor&&next.harbor.event!==old.harbor?.event?next.harbor.event:null)??derivePublicActivity(beforeActivity,afterActivity)??description;if(message){log.unshift(message);publicActivity=message;if(centralActivity(message))pendingActivityAlert=message;}if(next.lastRollPayout?.turn!==old.lastRollPayout?.turn)logRollPayout(log,next.lastRollPayout,next.players,playerName);if(isNewRoll(old,next)&&next.dice){clearSupplement();pendingRollPresentation=describeRoll(old,next.dice,next);logSupplement(`local:${next.turn}`,next.catchUpReward,playerName);}if(!commandActor||commandActor===viewer)targetMode=null;if(old.currentSeat!==next.currentSeat&&localBotIds.size===0&&next.phase!=='finished')handoff(next.players[next.currentSeat].id);if(isHarbor(next)&&!localBotIds.size&&next.phase!=='finished'){const nextViewer=next.phase==='discard'?Object.keys(next.discards)[0]:old.phase==='discard'?next.players[next.currentSeat].id:null;if(nextViewer&&nextViewer!==viewer)handoff(nextViewer);}render();}
+function commit(next:GameState | null, description:string){if(!next)return;const commandActor=pendingClockCommand?.playerId;if(!remote){localUndoState=pendingLocalUndo?.state??null;localUndoPlayerId=pendingLocalUndo?.playerId??'';localUndoDeadlines=pendingLocalUndo?.deadlines??null;pendingLocalUndo=null;}const old=state!,beforeActivity=activityState(old);state=next;if(!remote){syncLocalActionClock(pendingClockCommand?effectiveActionResetActors(old,pendingClockCommand):[]);pendingClockCommand=null;}const afterActivity=activityState(next),message=(next.harbor&&next.harbor.event!==old.harbor?.event?next.harbor.event:null)??derivePublicActivity(beforeActivity,afterActivity)??description;if(message){log.unshift(message);publicActivity=message;if(centralActivity(message))pendingActivityAlert=message;}if(next.lastRollPayout?.turn!==old.lastRollPayout?.turn)logRollPayout(log,next.lastRollPayout,next.players,playerName);if(isNewRoll(old,next)&&next.dice){clearSupplement();pendingRollPresentation=describeRoll(old,next.dice,next);logSupplement(`local:${next.turn}`,next.catchUpReward,playerName);}if((!commandActor||commandActor===viewer)&&!specialTarget)targetMode=null;if(localBotIds.size===0&&next.phase!=='finished'&&effectiveTurnActor(old)!==effectiveTurnActor(next))handoff(effectiveTurnActor(next));if(isHarbor(next)&&!localBotIds.size&&next.phase!=='finished'){const nextViewer=next.phase==='discard'?Object.keys(next.discards)[0]:old.phase==='discard'?next.players[next.currentSeat].id:null;if(nextViewer&&nextViewer!==viewer)handoff(nextViewer);}render();}
 function attempt(f:()=>void){try{f();el('game-error').textContent='';}catch(error){el('game-error').textContent=error instanceof Error?error.message:'Action failed.';}}
 function clearBotTimer(){if(botTimer!==null){window.clearTimeout(botTimer);botTimer=null;}}
 function botDescription(command:ReturnType<typeof chooseBotCommand>,before:GameState){if(!command)return 'Bot acted.';if(command.type==='accept-offer'&&before.offer)return domesticTradeMessage(before.offer,command.playerId);if(command.type==='reject-offer')return `${playerName(command.playerId)} rejected a trade.`;return `${playerName(command.playerId)} acted.`;}
@@ -211,7 +214,7 @@ function pendingLocalBot(s:GameState):string|null{
  if(isHarbor(s)&&s.phase==='discard'&&s.discards[viewer])return null;
  for(const botId of localBotIds)if(s.discards[botId])return botId;
  if(s.phase==='action'){const tradeBot=[...localBotIds].find(botId=>s.offer?.targets.includes(botId));if(tradeBot)return tradeBot;}
- const active=s.players[s.currentSeat]?.id;return active&&localBotIds.has(active)?active:null;
+ const active=effectiveTurnActor(s);return active&&localBotIds.has(active)?active:null;
 }
 function botPresentationBlocked():boolean {
  return boardVisible()&&(rollPlaying||!!pendingSupplement||supplementTimer!==null);
@@ -465,12 +468,13 @@ function renderNetworkLobby(view:RoomTableLobby){
  el('board-ledger').hidden=true;el('harbor-panel').hidden=true;
  el('game').querySelector<HTMLElement>('.board-view-toolbar')!.hidden=true;
  el('turn-banner').textContent=view.recovering?'Recovering saved room':view.started?'Resuming game':view.mode==='harbor-coop'?'Harbor Co-op · room setup':'Classic · room setup';
- el('public-action').textContent=view.recovering?'Waiting for original players to reconnect.':`${view.seats.length} seated · ${view.spectators} spectating · Host chooses mode and map · Catch-up ${view.rules.catchUp?'ON':'OFF'} · ${boardRequiresShips(view.boardLayout)?'Unlimited ships':`Ships ${view.rules.ships?'ON':'OFF'}`}`;
+ el('public-action').textContent=view.recovering?'Waiting for original players to reconnect.':`${view.seats.length} seated · ${view.spectators} spectating · Host chooses mode and map · Catch-up ${view.rules.catchUp?'ON':'OFF'} · Richman ${view.rules.richmanCards?'ON':'OFF'} · ${boardRequiresShips(view.boardLayout)?'Unlimited ships':`Ships ${view.rules.ships?'ON':'OFF'}`}`;
  renderRoomMapPreview();
  scheduleDesktopBoardFit();
 }
 document.addEventListener('hex-room-map-updated',renderRoomMapPreview);
-function moveTarget(id:string){if(!state||isPaused())return;const current=state.players[state.currentSeat].id;if(viewer!==current)return;
+function moveTarget(id:string){if(!state||isPaused())return;const current=effectiveTurnActor(state);if(viewer!==current)return;
+ if(specialTarget){const selection=specialTarget;if(selection.card==='swap-terrain'&&!selection.first){selection.first=id;render();return;}specialTarget=null;targetMode=null;commit(applyEconomyCommand(state,selection.card==='swap-terrain'?{type:'play-card',playerId:viewer,card:'swap-terrain',hexIds:[selection.first!,id]}:{type:'play-card',playerId:viewer,card:'earthquake',hexId:id}),`${viewer} played ${DEVELOPMENT_LABELS[selection.card]}.`);return;}
  if(targetMode==='settlement')commit(state.phase==='setup-settlement'?applySetupCommand(state,{type:'place-settlement',playerId:viewer,vertexId:id}):applyBuildCommand(state,{type:'build-settlement',playerId:viewer,vertexId:id}),`${viewer} placed a settlement.`);
  else if(targetMode==='city')commit(state.phase==='setup-city'?applySetupCommand(state,{type:'place-city',playerId:viewer,vertexId:id}):applyBuildCommand(state,{type:'build-city',playerId:viewer,vertexId:id}),`${viewer} upgraded a city.`);
  else if(targetMode==='road')commit(state.phase==='setup-road'?applySetupCommand(state,{type:'place-road',playerId:viewer,edgeId:id}):state.phase==='free-road'?applyEconomyCommand(state,{type:'free-road',playerId:viewer,edgeId:id}):applyBuildCommand(state,{type:'build-road',playerId:viewer,edgeId:id}),`${viewer} placed a road.`);
@@ -488,17 +492,13 @@ function flashTurnCue(s:GameState){const game=el('game');if(game.hidden||s.phase
 }
 type ActivityMotionKind='development'|'card-buy'|'build'|'robber'|'pirate'|'trade'|'generic';
 function activityMotionKind(message:string):ActivityMotionKind {
- if(/played (Knight|Road Building|Year of Plenty|Monopoly)/i.test(message))return 'development';
+ if(playedDevelopment(message))return 'development';
  if(/bought a development card/i.test(message))return 'card-buy';
  if(/built a road|built a settlement|upgraded a settlement/i.test(message))return 'build';
  if(/moved the pirate/i.test(message))return 'pirate';
  if(/moved the robber|stole 1 card/i.test(message))return 'robber';
  if(/traded /i.test(message))return 'trade';
  return 'generic';
-}
-function playedDevelopment(message:string):Development|null {
- for(const [card,label] of Object.entries(DEVELOPMENT_LABELS) as [Development,string][])if(card!=='victory-point'&&message.toLowerCase().includes(`played ${label.toLowerCase()}`))return card;
- return null;
 }
 function motionCard(card:Development|null,label:string){
  const visual=document.createElement('span');visual.className=`motion-card${card?` motion-card-${card}`:' motion-card-hidden'}`;visual.setAttribute('aria-hidden','true');
@@ -751,8 +751,8 @@ function render(){document.querySelectorAll('.development-tooltip').forEach(node
   const heading=document.createElement('strong');heading.textContent='Development cards left';stockPanel.append(heading);
   const grid=document.createElement('div');grid.className='development-bank-grid';
   // An old remote host may omit the aggregate. Its reconstructed state has no deck.
-  const counts=projection ? projection.public.developmentStock : developmentStock(s.deck);
-  for(const card of DEVELOPMENT_TYPES){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.textContent=DEVELOPMENT_LABELS[card];const number=document.createElement('strong');const count=counts?.[card];number.textContent=Number.isInteger(count)&&count>=0?String(count):'—';tile.setAttribute('aria-label',`${DEVELOPMENT_LABELS[card]}: ${number.textContent==='—'?'unavailable':number.textContent} remaining`);tile.append(developmentIcon(card),label,number);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s));grid.append(tile);}
+  const counts=projection ? projection.public.developmentStock : developmentStock(s.deck,!!s.rules?.richmanCards);
+  for(const card of DEVELOPMENT_TYPES.filter(card=>s.rules?.richmanCards||!['equalize-rich','equalize-poor','swap-terrain','earthquake','hibernate','controlled-roll'].includes(card))){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.textContent=DEVELOPMENT_LABELS[card];const number=document.createElement('strong');const count=counts?.[card];number.textContent=Number.isInteger(count)&&count>=0?String(count):'—';tile.setAttribute('aria-label',`${DEVELOPMENT_LABELS[card]}: ${number.textContent==='—'?'unavailable':number.textContent} remaining`);tile.append(developmentIcon(card),label,number);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s));grid.append(tile);}
   stockPanel.append(grid);
  }
  el('cards').hidden=!usesDevelopmentCards(s);
@@ -770,13 +770,15 @@ function render(){document.querySelectorAll('.development-tooltip').forEach(node
   return li;
  }));
  el('turn-hint').textContent=isPaused()?(remote?'Paused by host.':'Game paused.'):spectating?'Spectator mode · live public view.':s.phase==='finished'?'Game over.':s.discards[viewer]&&s.phase==='discard'?(discardSubmitted?'Your discard is submitted. Waiting for everyone else.':'Choose cards to discard.'):s.offer?.targets.includes(viewer)?'A trade offer needs your response.':s.phase==='discard'?'Waiting for players to discard.':viewer===active.id?'Your turn · choose an action.':localBotIds.has(active.id)?`${playerName(active.id)} is acting…`:`Waiting for ${playerName(active.id)}.`;
+ if(s.sleepMarks?.[active.id])el('turn-hint').textContent=s.phase==='robber'?`${playerName(s.sleepMarks[active.id])} chooses the robber for sleeping ${playerName(active.id)}.`:`${playerName(active.id)} is hibernating: roll and production still happen, then the turn ends.`;
  if(!isPaused()&&viewer===active.id&&s.phase==='pirate')el('turn-hint').textContent='Choose a harbor for the pirate.';
  if(!isPaused()&&usesTradeStations(s)&&s.phase.startsWith('setup'))el('turn-hint').textContent=active.seat===0?`${playerName(active.id)}: settlement + 2 roads${s.phase==='setup-road'?` · ${2-(s.setupRoadEdges?.length??0)} road(s) left`:''}.`:`${playerName(active.id)}: city only · no starting roads.`;
  const canUndo=remote?projection?.public.undoPlayerId===viewer:localUndoState!==null&&localUndoPlayerId===viewer;
  const context={paused:isPaused(),canUndo,deckCount:projection?.public.deckCount ?? s.deck.length,discardSubmitted};
  const availability=actor?createActionAvailabilityReader(s,viewer,context):null,base=availability?.();
- if(targetMode&&(!base||!base[targetMode].enabled))targetMode=null;
- const legalTargets=targetMode&&availability?availability.targetIds(targetMode):[];
+ if(specialTarget&&!specialTargetValid(s,viewer,specialTarget)){specialTarget=null;targetMode=null;}
+ if(targetMode&&!specialTarget&&(!base||!base[targetMode].enabled))targetMode=null;
+ const legalTargets=specialTarget?s.board.hexes.filter(h=>specialTarget!.card==='earthquake'||(!!h.resource&&h.hexId!==specialTarget!.first)).map(h=>h.hexId):targetMode&&availability?availability.targetIds(targetMode):[];
  drawBoard(legalTargets);actionClockDisplay();if(!boardFitReady)scheduleDesktopBoardFit();flashTurnCue(s);
  if(pendingRollPresentation&&!el('game').hidden){
   if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}
@@ -792,8 +794,8 @@ function render(){document.querySelectorAll('.development-tooltip').forEach(node
  const reason=isPaused()?'Game paused':s.phase==='finished'?'Game over':viewer!==active.id?'Waiting for your turn':'Unavailable in this phase or with current resources';
  const apply=(b:HTMLButtonElement,a:{enabled:boolean},why=reason)=>setAvailability(b,a,why);
  if(targetMode){
-  const description=document.createElement('p');description.textContent=targetMode==='pirate'?'Choose an open harbor. Its trade rate closes until the pirate moves again.':`Click or tap a highlighted ${targetMode} target on the board.`;targets.append(description);
-  const cancel=button(targets,'Cancel selection',()=>{targetMode=null;render();});cancel.className='target-cancel';
+  const description=document.createElement('p');description.textContent=specialTarget?(specialTarget.card==='earthquake'?'Choose a land hex for Earthquake.':specialTarget.first?'Choose the second productive terrain hex.':'Choose the first productive terrain hex.'):targetMode==='pirate'?'Choose an open harbor. Its trade rate closes until the pirate moves again.':`Click or tap a highlighted ${targetMode} target on the board.`;targets.append(description);
+  const cancel=button(targets,'Cancel selection',()=>{targetMode=null;specialTarget=null;render();});cancel.className='target-cancel';
   if(!legalTargets.length){const none=document.createElement('p');none.textContent='No legal targets are available.';targets.append(none);}
  }
  const mode=(value:typeof targetMode)=>{targetMode=value;render();};
@@ -869,13 +871,21 @@ function render(){document.querySelectorAll('.development-tooltip').forEach(node
  if(s.offer?.proposer===viewer&&s.offer.targets.length>1){const note=document.createElement('p');note.className='trade-broadcast-status';note.textContent=`Offer sent to ${s.offer.targets.length} players · first valid acceptance wins.`;trade.append(note);}
  if(base.cancelOffer.enabled){const b=action(trade,'Cancel offer','end',()=>commit(applyEconomyCommand(s,{type:'cancel-offer',playerId:viewer,id:s.offer!.id}),`${viewer} cancelled a trade.`));apply(b,base.cancelOffer);}
  if(usesDevelopmentCards(s)){
-  const play=(card:Exclude<Development,'victory-point'>,extra:Partial<{resource:Resource;resources:Resource[]}>= {})=>commit(applyEconomyCommand(s,{type:'play-card',playerId:viewer,card,...extra}),`${viewer} played ${DEVELOPMENT_LABELS[card]}.`);
+  const play=(card:Exclude<Development,'victory-point'>,extra:Partial<{resource:Resource;resources:Resource[];targetPlayerId:string;total:number}>= {})=>commit(applyEconomyCommand(s,{type:'play-card',playerId:viewer,card,...extra}),`${viewer} played ${DEVELOPMENT_LABELS[card]}.`);
   const section=document.createElement('section');section.className='development-actions-inline';const heading=document.createElement('h2');heading.textContent='Development cards';const cardGrid=document.createElement('div');cardGrid.className='action-grid development-action-grid';section.append(heading,cardGrid);
   for(const [label,card,a] of [['Play Knight','knight',base.knight],['Play Road Building','road-building',base.roadBuilding]] as const){if(a.enabled){const b=developmentAction(cardGrid,label,card,()=>play(card));apply(b,a);}}
   if(base.monopoly.enabled){const box=document.createElement('div');box.className='development-effect';const resource=resourceChoice(box,'Choose Monopoly resource');const b=developmentAction(box,'Play Monopoly','monopoly',()=>play('monopoly',{resource:resource()}));apply(b,base.monopoly);box.querySelectorAll('fieldset').forEach(field=>field.disabled=!base.monopoly.enabled);section.append(box);}
   const bankSelection:Resource[]=[RESOURCES[0],RESOURCES[0]];
   if(bankSelection.length===2&&availability({invention:bankSelection}).yearOfPlenty.enabled){const box=document.createElement('div');box.className='development-effect';let b:HTMLButtonElement;const refresh=()=>{if(b)apply(b,availability({invention:[first(),second()]}).yearOfPlenty,'Choose two resources');};const first=resourceChoice(box,'First resource',RESOURCES[0],refresh),second=resourceChoice(box,'Second resource',RESOURCES[0],refresh);b=developmentAction(box,'Play Year of Plenty','invention',()=>play('invention',{resources:[first(),second()]}));refresh();section.append(box);}
-  if(cardGrid.childElementCount||section.querySelector('.development-effect'))actions.append(section);
+  const specialPlayable=(card:Development,phase:'roll'|'action')=>!!s.rules?.richmanCards&&viewer===active.id&&!isPaused()&&(s.phase===phase||(phase==='action'&&s.phase==='roll'))&&!s.sleepMarks?.[viewer]&&!s.playedDevelopment&&actor.cards.some(c=>c.type===card&&c.boughtTurn<s.turn);
+  const size=(id:string)=>projection?.public.players.find(p=>p.id===id)?.resources??RESOURCES.reduce((n,r)=>n+(s.players.find(p=>p.id===id)?.hand[r]??0),0);
+  const withinFour=Math.max(...s.players.map(p=>size(p.id)))-size(viewer)<=4;
+  for(const card of ['equalize-rich','equalize-poor'] as const)if(specialPlayable(card,'action')&&withinFour)developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>play(card));
+  for(const card of ['swap-terrain','earthquake'] as const)if(specialPlayable(card,'action'))developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>{specialTarget={card,playerId:viewer,turn:s.turn};targetMode='robber';render();});
+  if(specialPlayable('hibernate','action')){const box=document.createElement('div');box.className='development-effect';const chosen=playerSelect(box,'Choose player to hibernate',s.players.filter(p=>p.id!==viewer).map(p=>p.id));developmentAction(box,'Play Hibernate','hibernate',()=>play('hibernate',{targetPlayerId:chosen.value}));section.append(box);}
+  if(specialPlayable('controlled-roll','roll')){const box=document.createElement('div');box.className='development-effect';const total=select(box,'Choose dice total',['2','3','4','5','9','10','11','12']);developmentAction(box,'Play Controlled Roll','controlled-roll',()=>play('controlled-roll',{total:Number(total.value)}));section.append(box);}
+  if(s.pendingControlledRoll&&viewer===active.id){const hint=document.createElement('p');hint.textContent=`Controlled roll: ${s.pendingControlledRoll}. Press Roll dice to resolve.`;section.append(hint);}
+  if(cardGrid.childElementCount||section.querySelector('.development-effect')||(s.pendingControlledRoll&&viewer===active.id))actions.append(section);
  }
  appendUndoAction();
 }
@@ -903,7 +913,7 @@ function startLocalRound(settings:LocalRoomSettings){
  const randomSeed=freshLocalRandomSeed();
  localMusicRound++;
  clearBotTimer();remote=null;projection=null;networkRevision=0;localPaused=false;localPauseAt=0;localActionDeadlines.clear();pendingClockCommand=null;
- localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;targetMode=null;discardSubmitted=false;
+ localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;specialTarget=null;targetMode=null;discardSubmitted=false;
  renderedRoadOwners=new Map();renderedBuildings=new Map();renderedRobberHex='';
  localBotIds=new Set(settings.botIds);
  botTurnKey='';botActionCount=0;viewer='';
@@ -937,7 +947,7 @@ el('start').onclick=()=>attempt(()=>{
 const localMapDialog=el<HTMLDialogElement>('local-map-dialog');
 const draftBoard=el<HTMLSelectElement>('local-map-draft-board'),draftSeed=el<HTMLInputElement>('local-map-draft-seed');
 const draftMode=el<HTMLSelectElement>('local-map-draft-mode'),draftPlayers=el<HTMLSelectElement>('local-map-draft-players'),draftBots=el<HTMLSelectElement>('local-map-draft-bots');
-const draftCatchUp=el<HTMLInputElement>('local-map-draft-catch-up'),draftShips=el<HTMLInputElement>('local-map-draft-ships');
+const draftCatchUp=el<HTMLInputElement>('local-map-draft-catch-up'),draftShips=el<HTMLInputElement>('local-map-draft-ships'),draftRichman=el<HTMLInputElement>('local-map-draft-richman');
 let draftManualShips=false;
 let resumeAfterMapDialog=false;
 function localMapDraftSettings():LocalRoomSettings {
@@ -946,7 +956,7 @@ function localMapDraftSettings():LocalRoomSettings {
  if(!isBoardLayout(draftBoard.value))throw new Error('Choose a valid map.');
  const mode=draftMode.value as GameMode;
  return createLocalRoomSettings(draftSeed.valueAsNumber,Number(draftPlayers.value),Number(draftBots.value),mode,
-  {catchUp:mode==='classic'&&draftCatchUp.checked,ships:mode==='classic'&&draftShips.checked},draftBoard.value);
+  {catchUp:mode==='classic'&&draftCatchUp.checked,ships:mode==='classic'&&draftShips.checked,richmanCards:mode==='classic'&&draftRichman.checked},draftBoard.value);
 }
 function refreshLocalMapDraft(){
  const preview=el('local-map-draft-preview'),status=el('local-map-draft-status'),apply=el<HTMLButtonElement>('local-map-apply');
@@ -961,7 +971,7 @@ function openLocalMapDialog(){
  const current=activeLocalRoom;
  draftBoard.value=state.board.layout;draftSeed.value=String(state.board.seed);
  draftMode.value=current.mode;draftPlayers.value=String(current.totalPlayers);draftBots.value=String(current.botCount);
- draftCatchUp.checked=current.rules.catchUp;draftManualShips=standardLocalShips;draftShips.checked=current.rules.ships;
+ draftRichman.checked=!!current.rules.richmanCards;draftCatchUp.checked=current.rules.catchUp;draftManualShips=standardLocalShips;draftShips.checked=current.rules.ships;
  updateLocalDraftControls();
  resumeAfterMapDialog=!localPaused;
  if(resumeAfterMapDialog){localPaused=true;localPauseAt=Date.now();clearBotTimer();}
@@ -995,12 +1005,12 @@ function updateLocalDraftControls(){
  draftPlayers.disabled=coop||Number(draftBots.value)>0;draftBoard.disabled=coop;
  const forced=boardRequiresShips(draftBoard.value as BoardLayout);
  draftShips.disabled=coop||forced;draftShips.checked=!coop&&(forced||draftManualShips);
- draftCatchUp.disabled=coop;el('local-map-draft-rules').classList.toggle('optional-rules-disabled',coop);
+ draftRichman.disabled=coop;draftCatchUp.disabled=coop;el('local-map-draft-rules').classList.toggle('optional-rules-disabled',coop);
  refreshLocalMapDraft();
 }
 draftMode.addEventListener('change',updateLocalDraftControls);draftBoard.addEventListener('change',updateLocalDraftControls);
 draftBots.addEventListener('change',updateLocalDraftControls);draftPlayers.addEventListener('change',refreshLocalMapDraft);
-draftCatchUp.addEventListener('change',refreshLocalMapDraft);draftShips.addEventListener('change',()=>{draftManualShips=draftShips.checked;refreshLocalMapDraft();});
+draftRichman.addEventListener('change',refreshLocalMapDraft);draftCatchUp.addEventListener('change',refreshLocalMapDraft);draftShips.addEventListener('change',()=>{draftManualShips=draftShips.checked;refreshLocalMapDraft();});
 draftSeed.addEventListener('input',refreshLocalMapDraft);
 el('local-map-draft-random').onclick=()=>{draftSeed.value=String(crypto.getRandomValues(new Uint32Array(1))[0]);refreshLocalMapDraft();};
 el('local-map-apply').onclick=()=>{
@@ -1013,7 +1023,7 @@ el('local-map-apply').onclick=()=>{
   standardLocalShips=draftManualShips;
   el<HTMLSelectElement>('local-game-mode').value=settings.mode;el<HTMLSelectElement>('local-board-version').value=settings.boardLayout;
   el<HTMLSelectElement>('seats').value=String(settings.totalPlayers);el<HTMLSelectElement>('local-bot-count').value=String(settings.botCount);
-  el<HTMLInputElement>('seed').value=String(settings.seed);el<HTMLInputElement>('local-rule-catch-up').checked=draftCatchUp.checked;
+  el<HTMLInputElement>('seed').value=String(settings.seed);el<HTMLInputElement>('local-rule-catch-up').checked=draftCatchUp.checked;el<HTMLInputElement>('local-rule-richman').checked=draftRichman.checked;
   updateLocalMode();startLocalRound(settings);
   if(differentLayout)boardRenderer?.resetCamera();
  }catch(error){el('local-map-draft-status').textContent=error instanceof Error?error.message:'Could not change the map.';}
@@ -1040,25 +1050,25 @@ const updateLocalMode=()=>{
  const mandatory=boardRequiresShips(localBoardChoice());
  localShips.disabled=coop||mandatory;
  localShips.checked=!coop&&(mandatory||standardLocalShips);
- el<HTMLInputElement>('local-rule-catch-up').disabled=coop;
+ el<HTMLInputElement>('local-rule-richman').disabled=coop;el<HTMLInputElement>('local-rule-catch-up').disabled=coop;
  el('local-optional-rules').classList.toggle('optional-rules-disabled',coop);
  refreshLocalMapPreview();
 };
 localBoardSelect.addEventListener('change',updateLocalMode);
 el('local-game-mode').addEventListener('change',updateLocalMode);localBotCount.addEventListener('change',updateLocalMode);
-for(const id of ['local-rule-catch-up','local-rule-ships'])el<HTMLInputElement>(id).addEventListener('change',refreshLocalMapPreview);
+for(const id of ['local-rule-catch-up','local-rule-ships','local-rule-richman'])el<HTMLInputElement>(id).addEventListener('change',refreshLocalMapPreview);
 const roomSeed=el<HTMLInputElement>('room-seed'),roomBoardVersion=el<HTMLSelectElement>('room-board-version');roomSeed.addEventListener('input',renderRoomMapPreview);roomBoardVersion.addEventListener('change',renderRoomMapPreview);
 el('room-randomize-map').onclick=()=>{roomSeed.value=String(crypto.getRandomValues(new Uint32Array(1))[0]);renderRoomMapPreview();roomSeed.dispatchEvent(new Event('change',{bubbles:true}));};renderRoomMapPreview();
 
 const network=initializeNetwork({status:connectionStatus,enterRoom:enterNetworkRoom,lobby:renderNetworkLobby,
  musicState:roomMusic.setState, musicFrame:roomMusic.receive, musicSubscribers:roomMusic.setSubscribers, musicReset:roomMusic.resetPlayback,
- clock:pulse=>{remoteActionClock=pulse?{playerId:pulse.playerId,deadlineAt:Date.now()+Math.max(0,Math.min(ACTION_WINDOW_MS,pulse.remainingMs)),paused:pulse.paused,remainingMs:pulse.remainingMs}:null;actionClockDisplay();},
+ clock:pulse=>{const remainingMs=pulse?Math.max(0,Math.min(SETUP_BUILDING_WINDOW_MS,pulse.remainingMs)):0;remoteActionClock=pulse?{playerId:pulse.playerId,deadlineAt:Date.now()+remainingMs,paused:pulse.paused,remainingMs}:null;actionClockDisplay();},
  timedOut:playerId=>{log.unshift(`${playerName(playerId)} ran out of time; automatic action.`);},
  discardPending:()=>{
  discardSubmitted=true;
  if(state?.phase==='discard')render();
 },reset:()=>{setPageControlsVisible(false);el('development-bank').hidden=true;
-  clearSupplement();loggedSupplements.clear();remoteActionClock=null;localActionDeadlines.clear();localPaused=false;localPauseAt=0;pendingClockCommand=null;discardSubmitted=false;clearBotTimer();localBotIds=new Set();botTurnKey='';botActionCount=0;activeLocalRoom=null;localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;el('local-restart').hidden=true;el('pass-local-restart').hidden=true;renderedRoadOwners=new Map();renderedBuildings=new Map();renderedRobberHex='';projection=null;networkRevision=0;state=null;targetMode=null;log=[];publicActivity='';lastTurnCue='';pendingActivityAlert='';pendingRollPresentation=null;boardRenderer?.clearRoll();lastWinnerAlert='';if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}if(activityAlertTimer!==null){window.clearTimeout(activityAlertTimer);activityAlertTimer=null;}if(victoryAlertTimer!==null){window.clearTimeout(victoryAlertTimer);victoryAlertTimer=null;}document.querySelector('.turn-alert')?.remove();document.querySelector('.activity-alert')?.remove();document.querySelector('.victory-alert')?.remove();el('game').hidden=!document.body.classList.contains('room-table');
+  clearSupplement();loggedSupplements.clear();remoteActionClock=null;localActionDeadlines.clear();localPaused=false;localPauseAt=0;pendingClockCommand=null;discardSubmitted=false;clearBotTimer();localBotIds=new Set();botTurnKey='';botActionCount=0;activeLocalRoom=null;localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;el('local-restart').hidden=true;el('pass-local-restart').hidden=true;renderedRoadOwners=new Map();renderedBuildings=new Map();renderedRobberHex='';projection=null;networkRevision=0;state=null;specialTarget=null;targetMode=null;log=[];publicActivity='';lastTurnCue='';pendingActivityAlert='';pendingRollPresentation=null;boardRenderer?.clearRoll();lastWinnerAlert='';if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}if(activityAlertTimer!==null){window.clearTimeout(activityAlertTimer);activityAlertTimer=null;}if(victoryAlertTimer!==null){window.clearTimeout(victoryAlertTimer);victoryAlertTimer=null;}document.querySelector('.turn-alert')?.remove();document.querySelector('.activity-alert')?.remove();document.querySelector('.victory-alert')?.remove();el('game').hidden=!document.body.classList.contains('room-table');
 },snapshot:(value,playerId)=>{
   if(projection&&value.gameId===projection.gameId&&value.revision<networkRevision)return;
   const sameGame=projection?.gameId===value.gameId;
@@ -1076,11 +1086,11 @@ const network=initializeNetwork({status:connectionStatus,enterRoom:enterNetworkR
   if(activity){log.unshift(activity);publicActivity=activity;if(centralActivity(activity))pendingActivityAlert=activity;}else if(!projection&&!publicActivity)publicActivity='Game synchronized.';
   if(!sameGame||projection?.public.lastRollPayout?.turn!==value.public.lastRollPayout?.turn)logRollPayout(log,value.public.lastRollPayout,value.public.players,publicName);
   if(gameplayUpdate&&value.public.catchUpReward)logSupplement(`${value.gameId}:${value.public.catchUpReward.turn}`,value.public.catchUpReward,publicName);
-  if(!projection||value.gameId!==projection.gameId||value.revision!==networkRevision)targetMode=null;
+  if(!projection||value.gameId!==projection.gameId){specialTarget=null;targetMode=null;}else if(value.revision!==networkRevision&&!specialTarget)targetMode=null;
   projection=value;networkRevision=value.revision;viewer=playerId;remote=network;
   const pub=value.public;
   const privateView=value.private;
-  state={mode:pub.mode,harbor:pub.harbor??undefined,rules:pub.rules,catchUpReward:pub.catchUpReward??undefined,lastRollPayout:pub.lastRollPayout??undefined,version:pub.version,board:pub.board,players:pub.players.map(p=>({id:p.id,seat:p.seat,hand:privateView&&p.id===playerId?privateView.hand:{lumber:0,brick:0,wool:0,grain:0,ore:0},cards:privateView&&p.id===playerId?privateView.cards:[],roads:p.roads,settlements:p.settlements,cities:p.cities,knights:p.knights})),bank:pub.bank,deck:[],randomState:0,playedCards:pub.playedCards,startingSeat:pub.startingSeat,currentSeat:pub.currentSeat,turn:pub.turn,phase:pub.phase,setupStep:pub.setupStep,setupRoadEdges:pub.setupRoadEdges,pendingSettlement:pub.pendingSettlement,buildings:pub.buildings,roads:pub.roads,longestHolder:pub.longestHolder,armyHolder:pub.armyHolder,playedDevelopment:pub.playedDevelopment,resumePhase:pub.resumePhase,freeRoads:pub.freeRoads,winner:pub.winner,offer:pub.offer,dice:pub.dice,discards:pub.discards,victims:pub.victims};
+  state={sleepMarks:pub.sleepMarks??{},pendingControlledRoll:pub.pendingControlledRoll??undefined,mode:pub.mode,harbor:pub.harbor??undefined,rules:pub.rules,catchUpReward:pub.catchUpReward??undefined,lastRollPayout:pub.lastRollPayout??undefined,version:pub.version,board:pub.board,players:pub.players.map(p=>({id:p.id,seat:p.seat,hand:privateView&&p.id===playerId?privateView.hand:{lumber:0,brick:0,wool:0,grain:0,ore:0},cards:privateView&&p.id===playerId?privateView.cards:[],roads:p.roads,settlements:p.settlements,cities:p.cities,knights:p.knights})),bank:pub.bank,deck:[],randomState:0,playedCards:pub.playedCards,startingSeat:pub.startingSeat,currentSeat:pub.currentSeat,turn:pub.turn,phase:pub.phase,setupStep:pub.setupStep,setupRoadEdges:pub.setupRoadEdges,pendingSettlement:pub.pendingSettlement,buildings:pub.buildings,roads:pub.roads,longestHolder:pub.longestHolder,armyHolder:pub.armyHolder,playedDevelopment:pub.playedDevelopment,resumePhase:pub.resumePhase,freeRoads:pub.freeRoads,winner:pub.winner,offer:pub.offer,dice:pub.dice,discards:pub.discards,victims:pub.victims};
   el('pass').hidden=true;el('game').hidden=false;el('switch-player').hidden=true;enterGame(!sameGame);render();
 }});
 roomMusic.attach(network);

@@ -162,19 +162,19 @@ export function initializeNetwork(callbacks:Callbacks):BrowserGame {
   confirmedMap={layout:boardLayout,seed:mapSeed.valueAsNumber};
   const canEditMap=role==='host'&&!lobby.started&&!lobby.recovering;
   const rules=validateOptionalRules(lobby.rules),canEditRules=canEditMap&&lobby.mode!=='harbor-coop';
-  const catchUp=el<HTMLInputElement>('room-rule-catch-up'),ships=el<HTMLInputElement>('room-rule-ships');
-  catchUp.checked=rules.catchUp;ships.checked=rules.ships;
-  catchUp.disabled=!canEditRules;ships.disabled=!canEditRules||boardRequiresShips(boardLayout);
+  const catchUp=el<HTMLInputElement>('room-rule-catch-up'),ships=el<HTMLInputElement>('room-rule-ships'),richman=el<HTMLInputElement>('room-rule-richman');
+  catchUp.checked=rules.catchUp;ships.checked=rules.ships;richman.checked=!!rules.richmanCards;
+  richman.disabled=!canEditRules;catchUp.disabled=!canEditRules;ships.disabled=!canEditRules||boardRequiresShips(boardLayout);
   // Guests and spectators only need the compact checked/unchecked rule state.
   // `hidden` also removes the host-only explanation from the accessibility tree.
   document.querySelectorAll<HTMLElement>('[data-room-rule-host-detail]').forEach(detail=>{detail.hidden=role!=='host';});
   const modeInput=el<HTMLSelectElement>('room-game-mode');
   const setHostRules=()=>{
    if(role!=='host'||!host)return;
-   try{host.setOptionalRules({catchUp:el<HTMLInputElement>('room-rule-catch-up').checked,ships:el<HTMLInputElement>('room-rule-ships').checked});}
+   try{host.setOptionalRules({catchUp:el<HTMLInputElement>('room-rule-catch-up').checked,ships:el<HTMLInputElement>('room-rule-ships').checked,richmanCards:richman.checked});}
    catch(e){status(e instanceof Error?e.message:'Could not set optional rules.');}
   };
-  catchUp.onchange=setHostRules;ships.onchange=setHostRules;modeInput.value=lobby.mode??'classic';modeInput.disabled=!canEditMap;
+  catchUp.onchange=setHostRules;ships.onchange=setHostRules;richman.onchange=setHostRules;modeInput.value=lobby.mode??'classic';modeInput.disabled=!canEditMap;
   boardVersion.disabled=!canEditMap||lobby.mode==='harbor-coop';mapSeed.disabled=!canEditMap;
   el('room-map-lobby').hidden=!room;
   el('room-optional-rules').classList.toggle('optional-rules-disabled',lobby.mode==='harbor-coop');
@@ -195,7 +195,7 @@ export function initializeNetwork(callbacks:Callbacks):BrowserGame {
    el('room-start').hidden=role!=='host';
   }
   const spectatorCount=Number.isSafeInteger(lobby.spectators)?Number(lobby.spectators):0;
-  el('lobby').textContent=[lobby.mode==='harbor-coop'?'Harbor Co-op · two-player team':'Classic',rules.catchUp?'Catch-up ON':'Catch-up OFF',rules.ships?'Harbor ships ON':'Harbor ships OFF',boardLayout==='lakeheart'?'Board: Lakeheart · island in a lake · unlimited ships':boardLayout==='twin-capes'?'Board: Twin Capes · unlimited ships':boardLayout==='expanded-expanded'?'Board: Expanded Expanded · 29 hexes':boardLayout==='expanded-5-6'?'Board: expanded':'Board: standard',seats.map(s=>`${typeof s.name==='string'?s.name:String(s.id)}: ${s.connected?'connected':'disconnected'}, ${s.ready?'ready':'not ready'}`).join(' | '),`Map seed: ${mapSeed.value}`,spectatorCount?`Spectators: ${spectatorCount}`:''].filter(Boolean).join(' | ');
+  el('lobby').textContent=[lobby.mode==='harbor-coop'?'Harbor Co-op · two-player team':'Classic',rules.catchUp?'Catch-up ON':'Catch-up OFF',rules.ships?'Harbor ships ON':'Harbor ships OFF',rules.richmanCards?'Richman cards ON':'Richman cards OFF',boardLayout==='lakeheart'?'Board: Lakeheart · island in a lake · unlimited ships':boardLayout==='twin-capes'?'Board: Twin Capes · unlimited ships':boardLayout==='expanded-expanded'?'Board: Expanded Expanded · 29 hexes':boardLayout==='expanded-5-6'?'Board: expanded':'Board: standard',seats.map(s=>`${typeof s.name==='string'?s.name:String(s.id)}: ${s.connected?'connected':'disconnected'}, ${s.ready?'ready':'not ready'}`).join(' | '),`Map seed: ${mapSeed.value}`,spectatorCount?`Spectators: ${spectatorCount}`:''].filter(Boolean).join(' | ');
   if(room)callbacks.lobby?.({mode:lobby.mode==='harbor-coop'?'harbor-coop':'classic',boardLayout,mapSeed:mapSeed.valueAsNumber,rules,started:!!lobby.started,recovering:!!lobby.recovering,spectators:spectatorCount,seats:seats.map(s=>({id:String(s.id??''),name:typeof s.name==='string'?s.name:String(s.id??''),connected:s.connected===true,ready:s.ready===true}))});
   if(role==='guest'&&lobby.recovering===true&&(playerId||spectator)){
    clearSyncTimer();syncAttempts=0;setSynchronizing(true,spectator?'Spectating paused saved game. Waiting for host to resume.':`Seat restored as ${playerId}. Waiting for host to resume saved game.`);

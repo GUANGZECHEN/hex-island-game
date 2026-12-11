@@ -26,7 +26,7 @@ export function describeRoll(before: PublicBoard, dice: readonly [number, number
   const [first, second] = dice;
   if (![first, second].every(n => Number.isInteger(n) && n >= 1 && n <= 6)) throw new Error('Invalid public dice result.');
   const total = first + second;
-  const catchUp=after?.catchUpReward?.turn===after?.turn ? after?.catchUpReward:null;
+  const catchUp=after?.catchUpReward && (after.catchUpReward.turn===after.turn || after.catchUpReward.turn===after.turn-1) ? after.catchUpReward:null;
   const supplement=catchUp && RESOURCES.some(resource=>(catchUp.gains[resource]??0)>0)
     ? {playerId:catchUp.playerId,gains:{...catchUp.gains}} : undefined;
   if (total === 7) {
@@ -77,7 +77,7 @@ export function describeRoll(before: PublicBoard, dice: readonly [number, number
   return { dice: [first, second], hexIds: hexes.map(hex => hex.id), gains, supplement };
 }
 
-export function isNewRoll(before: { dice: readonly [number, number] | null; turn: number } | null,
-                         after: { dice: readonly [number, number] | null; turn: number }): boolean {
-  return !!before && before.dice === null && after.dice !== null && after.turn === before.turn;
+export function isNewRoll(before: { dice: readonly [number, number] | null; turn: number; lastRollPayout?: {turn:number}|null } | null,
+                         after: { dice: readonly [number, number] | null; turn: number; lastRollPayout?: {turn:number}|null }): boolean {
+  return !!before && after.dice !== null && ((after.lastRollPayout?.turn===before.turn && after.lastRollPayout.turn!==before.lastRollPayout?.turn) || (before.dice===null && after.turn===before.turn));
 }

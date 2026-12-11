@@ -8,7 +8,7 @@ import { validateOptionalRules, type OptionalRules } from './optional-rules.ts';
 export const RESOURCES = ['lumber', 'brick', 'wool', 'grain', 'ore'] as const;
 export type Resource = typeof RESOURCES[number];
 export type Hand = Record<Resource, number>;
-export type Development = 'knight' | 'monopoly' | 'road-building' | 'invention' | 'victory-point';
+export type Development = 'knight' | 'monopoly' | 'road-building' | 'invention' | 'victory-point' | 'equalize-rich' | 'equalize-poor' | 'swap-terrain' | 'earthquake' | 'hibernate' | 'controlled-roll';
 export interface RollPayout {
   turn: number;
   dice: [number, number];
@@ -23,6 +23,8 @@ export interface Building { playerId: string; kind: 'settlement' | 'city' | 'shi
 export interface TradeOffer { id: string; proposer: string; targets: string[]; give: Hand; receive: Hand; }
 export interface GameState {
   mode?:GameMode; harbor?:HarborState; rules?:OptionalRules;
+  sleepMarks?: Record<string, string>;
+  pendingControlledRoll?: number;
   lastRollPayout?: RollPayout;
   catchUpReward?: {turn:number;playerId:string;gains:Hand};
   version: 1; board: BoardSetup; players: Player[];
@@ -68,7 +70,7 @@ export function createGame(seed: number, ids: readonly string[], secureRandom?: 
   const mode=options?.mode??'classic';
   if(mode!=='classic'&&mode!=='harbor-coop')throw new Error('Invalid game mode.');
   const rules=validateOptionalRules(options?.rules);
-  if(mode==='harbor-coop'&&(rules.catchUp||rules.ships))throw new Error('Classic optional rules are not available in Harbor Co-op.');
+  if(mode==='harbor-coop'&&(rules.catchUp||rules.ships||rules.richmanCards))throw new Error('Classic optional rules are not available in Harbor Co-op.');
   if(mode==='harbor-coop'&&(ids.length!==2||(options?.boardLayout??'standard')!=='standard'))throw new Error('Harbor Co-op requires two players on the standard board.');
   const boardLayout=options?.boardLayout??'standard';
   const {min,max}=boardPlayerRange(boardLayout);
@@ -88,7 +90,7 @@ export function createGame(seed: number, ids: readonly string[], secureRandom?: 
   const initialRandomSeed=options?.randomSeed??seed;
   if(!Number.isInteger(initialRandomSeed)||initialRandomSeed<0||initialRandomSeed>0xffffffff)throw new RangeError('Invalid random seed.');
   let randomState = initialRandomSeed;
-  const deck: Development[] = mode==='harbor-coop'?[]:[...Array<Development>(14).fill('knight'), ...Array<Development>(2).fill('monopoly'), ...Array<Development>(2).fill('road-building'), ...Array<Development>(2).fill('invention'), ...Array<Development>(5).fill('victory-point')];
+  const deck: Development[] = mode==='harbor-coop'?[]:rules.richmanCards?[...Array<Development>(12).fill('knight'), ...Array<Development>(2).fill('road-building'), ...Array<Development>(2).fill('invention'), ...Array<Development>(2).fill('victory-point'), 'monopoly', 'equalize-rich', 'equalize-poor', 'swap-terrain', 'earthquake', 'hibernate', 'controlled-roll']:[...Array<Development>(14).fill('knight'), ...Array<Development>(2).fill('monopoly'), ...Array<Development>(2).fill('road-building'), ...Array<Development>(2).fill('invention'), ...Array<Development>(5).fill('victory-point')];
   for (let i = deck.length - 1; i > 0; i--) {
     const draw = secureRandom ? secureIndex(secureRandom, i + 1) : drawIndex(randomState, i + 1); randomState = draw.state ?? randomState;
     [deck[i], deck[draw.index]] = [deck[draw.index], deck[i]];

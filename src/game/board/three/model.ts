@@ -63,5 +63,5 @@ export function duneHeight(x: number, z: number, ring: number): number {
   return .123 + (ridgeA + ridgeB + .01) * Math.max(0, 1 - ring ** 6);
 }
 export function staticBoardKey(board: BoardSetup): string {
-  return JSON.stringify([board.version, board.seed, board.layout, board.hexes, board.ports]);
+  return JSON.stringify([board.version, board.seed, board.layout, board.hexes.map(h=>[h.hexId,h.token]), board.ports]);
 }
