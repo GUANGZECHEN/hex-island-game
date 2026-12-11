@@ -48,7 +48,7 @@ try{
  }
  await page.evaluate(()=>window.__stockFixture.load());
  for(const selector of ['#development-bank [data-development="knight"]','#cards .development-chip','.development-action-button[data-development="knight"]']){
-  const item=page.locator(selector).first();await item.scrollIntoViewIfNeeded();await item.hover();const tooltip=page.locator('[role="tooltip"]');await tooltip.waitFor({state:'visible'});assert.match(await tooltip.innerText(),/robber/i);
+  const item=page.locator(selector).first();await item.scrollIntoViewIfNeeded();await item.hover();const tooltip=page.locator('[role="tooltip"]');await tooltip.waitFor({state:'visible'});assert.match(await tooltip.innerText(),/盗贼/);
   const rect=await tooltip.boundingBox();assert.ok(rect.x>=0&&rect.y>=0&&rect.x+rect.width<=1280&&rect.y+rect.height<=900,JSON.stringify(rect));
   await item.focus();assert.ok(await item.getAttribute('aria-describedby'));await page.mouse.move(0,0);await item.focus();assert.equal(await tooltip.isVisible(),true);
  }

@@ -58,19 +58,19 @@ export const DEVELOPMENT_PATHS: Readonly<Record<Development,string>> = {
 
 export function developmentHelp(card:Development, pirate=false, coop=false):string {
  const effects:Record<Development,string> = {
-  knight: pirate ? 'Move the pirate to another harbor; close that port’s trade rate.' : coop ? 'Move the robber to another hex.' : 'Move the robber and steal from an eligible opponent.',
-  'road-building':'Place up to two free roads.',
-  invention:'Take any two resources from the bank.',
-  monopoly:coop ? 'Choose one resource and take two from the bank.' : 'Choose one resource and take all of it from every opponent.',
-  'equalize-rich':'If the largest hand is at most four cards larger than yours, every player draws random resources up to that largest hand.',
-  'equalize-poor':'If the largest hand is at most four cards larger than yours, every player randomly discards down to the smallest hand.',
-  'swap-terrain':'Swap the resource kinds of two productive terrain hexes. Number tokens and geometry remain in place.',
-  earthquake:'Destroy all roads bordering a chosen land hex. Each destroyed road refunds its owner one random lumber or brick.',
-  hibernate:'Choose another player to skip the actions of their next turn after rolling and producing. On seven, you move the robber.',
-  'controlled-roll':'Before your roll, choose 2, 3, 4, 5, 9, 10, 11 or 12. Roll normally to resolve that total.',
-  'victory-point':coop ? 'A hidden victory point; cooperative victory comes from completing orders.' : 'Worth one hidden victory point. It counts when you claim victory on your turn.',
+  knight: pirate ? '将海盗移到另一个港口；该港口的贸易比率关闭。' : coop ? '将盗贼移到另一个六边形。' : '移动盗贼，选择一名符合条件的对手并随机窃取其一张资源牌。',
+  'road-building':'免费建造最多两条道路。',
+  invention:'从银行选择任意两张资源牌（可相同）。',
+  monopoly:coop ? '选择一种资源，从银行拿取两张。' : '选择一种资源，从每名对手处拿走其全部该资源。',
+  'equalize-rich':'若你的资源手牌比全场最多者少不超过4张，所有玩家都从银行随机补资源牌至全场最多资源手牌数（以使用前为准）。',
+  'equalize-poor':'若你的资源手牌比全场最多者少不超过4张，所有玩家随机弃资源牌至全场最少资源手牌数（以使用前为准）。',
+  'swap-terrain':'永久交换两个产资源地块的资源类型；数字和棋子保持原位。',
+  earthquake:'选择一个陆地六边形，摧毁其边界上的全部道路；每条被摧毁的道路向其所有者返还一张随机木材或砖块。',
+  hibernate:'选择另一名玩家：其下一回合仍正常掷骰并结算产出，但随后跳过行动。若掷出7，仍按通常规则弃牌；由施放者选择盗贼目的地，系统从该地合法目标中随机选择一名受害者，并将随机1张资源牌交给冬眠玩家。',
+  'controlled-roll':'在你掷骰前，选择2、3、4、5、9、10、11或12；随后按所选总点数完成掷骰。',
+  'victory-point':coop ? '隐藏的1点胜利点；合作模式的胜利由订单完成情况决定。' : '隐藏的1点胜利点；你在自己的回合宣告胜利时计入。',
  };
- return effects[card] + (card==='victory-point' ? '' : card==='controlled-roll' ? ' Only before your own roll; it cannot be played in the turn it was bought or after another card.' : card==='equalize-rich'||card==='equalize-poor'||card==='swap-terrain'||card==='earthquake'||card==='hibernate' ? ' Play during your roll or action phase; it cannot be played in the turn it was bought or after another card.' : ' Play during your roll or action phase. You cannot play a card bought this turn; only one non-Victory Point development card may be played per turn.');
+ return effects[card] + (card==='victory-point' ? '' : card==='controlled-roll' ? '只能在自己的掷骰前使用；本回合买到的牌或已使用另一张发展卡后不能使用。' : '只能在自己的掷骰或行动阶段使用；本回合买到的牌不能使用；每回合最多使用一张非胜利点发展卡。');
 }
 let helpId=0;
 if(typeof window!=='undefined'){const clearHelp=()=>document.querySelectorAll('.development-tooltip').forEach(node=>node.remove());window.addEventListener('resize',clearHelp);window.addEventListener('scroll',clearHelp,true);}

@@ -264,3 +264,7 @@ D053: The Product Owner requested fixing the apparent full-page refresh on dice 
 ## 2026-12-12: Slightly stronger blue for 5 and 9
 
 D054: The Product Owner requested a modest increase in the saturation of the 5/9 blue. Use `#41799e` for their numerals and probability pips in SVG, Three.js and applicable map previews, with coordinated SVG borders `#6a9db6` and `#a5c5d1`. Keep the existing soft treatment, red 6/8 distinction, other numeral/dice/player colors and responsive layout. This is a localized presentation adjustment; Architect classification: simple, engineering route gpt-5.6-luna/high.
+
+## 2026-12-12: Chinese development-card explanations
+
+D055: The Product Owner requested development-card explanations in Chinese. Translate the shared effect, condition and use-timing text for every available card and applicable archived-mode variant. The right-side reference, private inventory and play-control help use that shared text. Preserve the actual card rules, card identifiers, quantities, art, compact mobile presentation and existing card-name labels. Architect classification: simple, engineering route gpt-5.6-luna/high.

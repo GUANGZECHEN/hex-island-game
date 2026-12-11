@@ -75,7 +75,8 @@ try{
   assert.equal(after.state.board.hexes.find(h=>h.hexId===after.state.board.robberHexId).terrain,'desert');
   assert.equal(after.settings.botCount,2);assert.deepEqual(after.settings.ids,before.settings.ids);assert.equal(after.settings.rules.ships,true);
   assert.equal(after.paused,false,'new match starts unpaused');assert.equal(after.state.turn,0);assert.deepEqual(after.state.buildings,{});
-  assert.ok(Object.values(after.remaining).every(ms=>ms>58000&&ms<=60000),'new action clock starts with a fresh window');
+  assert.equal(after.state.phase,'setup-settlement');assert.ok(Object.values(after.remaining).length>0,'new match has an active deadline');
+  assert.ok(Object.values(after.remaining).every(ms=>ms>88000&&ms<=90000),'new settlement setup clock starts with a fresh 90-second window');
   if(mode==='3d'){const view=await page.evaluate(()=>window.__hex3D.inspect());assert.equal(view.hexCount,25);assert.equal(view.portCount,16);assert.equal(view.zoom,1,'applying a different layout reframes the new map');}
   else assert.equal(await page.locator('#board [data-hex-id]').count(),25);
   // The chooser screenshots below intentionally show the modal; also retain

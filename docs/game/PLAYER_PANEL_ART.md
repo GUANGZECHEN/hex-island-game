@@ -80,7 +80,7 @@ The right command column places **Development cards left** directly below the cu
 
 The lower-left ledger now contains only Game log and How to play. The duplicate player/score, generic resource-bank and development-deck summaries are removed. Existing cooperative order controls keep their applicable behavior.
 
-On desktop, hovering or focusing a development card in the bank, private hand or play controls shows its effect and applicable timing restrictions. The description follows the actual Classic, archived Harbor and legacy Pirate rules. Tooltips stay within the viewport; compact mobile icons and counts remain available without a hover interaction or large card artwork.
+On desktop, hovering or focusing a development card in the bank, private hand or play controls shows its effect, conditions and applicable timing restrictions in Chinese, as requested on 2026-12-12 (D055). The shared description follows the actual Classic, archived Harbor and legacy Pirate rules. Tooltips stay within the viewport; compact mobile icons and counts remain available without a hover interaction or large card artwork.
 
 Verification covers the public total after purchases/exhaustion, identical other-player/spectator public data for different hidden draws, static mode-specific reference rows, desktop hover/focus, short desktop viewports, compact mobile widths and spectator visibility. Browser evidence is produced by the existing visual QA workflow.
 

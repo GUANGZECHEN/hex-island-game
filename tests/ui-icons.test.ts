@@ -50,11 +50,13 @@ test('wool uses an outline-only fleece glyph and B3 settlement/city artwork stay
 
 
 test('development help describes timing and variant-specific card effects',()=>{
- for(const card of ['knight','road-building','invention','monopoly'] as const){const help=developmentHelp(card);assert.match(help,/roll or action phase/);assert.match(help,/bought this turn/);assert.match(help,/one non-Victory Point/);}
- assert.match(developmentHelp('knight',true),/close that port’s trade rate/);
- assert.doesNotMatch(developmentHelp('knight',true),/steal/);
- assert.doesNotMatch(developmentHelp('knight',false,true),/steal/);
- assert.match(developmentHelp('victory-point'),/claim victory/);
- assert.doesNotMatch(developmentHelp('victory-point'),/roll or action phase/);
- assert.match(developmentHelp('monopoly',false,true),/two from the bank/);
+ for(const card of ['knight','road-building','invention','monopoly'] as const){const help=developmentHelp(card);assert.match(help,/自己的掷骰或行动阶段/);assert.match(help,/本回合买到的牌不能使用/);assert.match(help,/每回合最多使用一张非胜利点发展卡/);}
+ assert.match(developmentHelp('knight',true),/该港口的贸易比率关闭/);
+ assert.doesNotMatch(developmentHelp('knight',true),/窃取/);
+ assert.doesNotMatch(developmentHelp('knight',false,true),/窃取/);
+ assert.match(developmentHelp('victory-point'),/宣告胜利时计入/);
+ assert.doesNotMatch(developmentHelp('victory-point'),/自己的掷骰或行动阶段/);
+ assert.match(developmentHelp('monopoly',false,true),/从银行拿取两张/);
+ assert.match(developmentHelp('hibernate'),/正常掷骰并结算产出/);
+ assert.match(developmentHelp('controlled-roll'),/自己的掷骰前/);
 });

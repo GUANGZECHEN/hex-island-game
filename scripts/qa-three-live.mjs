@@ -599,7 +599,7 @@ try {
   const actionTimer=page.locator('#turn-action-clock');
   assert.equal(await actionTimer.isVisible(),true,'the clock must be visible on the board');
   const startingSeconds=await readClockSeconds(page);
-  assert.ok(startingSeconds>=57&&startingSeconds<=60);
+  assert.ok(startingSeconds>=87&&startingSeconds<=90,'initial settlement clock starts at 90 seconds');
   await delay(1220);
   const laterSeconds=await readClockSeconds(page);
   assert.ok(laterSeconds<startingSeconds,'the clock must count down live');
@@ -616,7 +616,7 @@ try {
   assert.ok(afterUndo<=beforeUndo,'Undo must not reset the clock');
   const timerBounds=await actionTimer.boundingBox(),boardBounds=await page.locator('#board').boundingBox();
   assert.ok(timerBounds&&boardBounds&&timerBounds.x+timerBounds.width<=boardBounds.x+boardBounds.width+6&&timerBounds.y<=boardBounds.y+60,'timer stays in the board upper-right corner');
-  check('60-second clock ignores camera and Undo while a completed settlement resets it');
+  check('Setup clock ignores camera and Undo; settlement placement starts a 60-second road clock');
   await page.locator('#turn-clock-pause').click();
   assert.equal(await page.locator('#turn-clock-pause').getAttribute('aria-pressed'),'true');
   const frozen=await page.locator('#turn-action-clock-seconds').textContent();
@@ -798,7 +798,7 @@ try {
   check('SVG neutral ports retain their trade ratios, symbols and trim');
   await unsupported.close();
   check('A device without WebGL2 starts a playable SVG game automatically');
-  // Wait for the real 60-second deadline in a separate game; no accelerated clock
+  // Wait for the real 90-second setup-settlement deadline in a separate game; no accelerated clock
   // or synthetic activity is used, so this exercises the browser timeout path.
   const timeoutPage=watch(await browser.newPage({viewport:{width:1280,height:900}}));
   const timeoutUrl=new URL(url);timeoutUrl.searchParams.set('renderer','2d');
@@ -807,11 +807,11 @@ try {
   await timeoutPage.locator('#seats').selectOption('2');
   await timeoutPage.locator('#start').click();await reveal(timeoutPage);
   const timeoutStart=Date.now();
-  await timeoutPage.waitForFunction(()=>document.querySelectorAll('#board [data-building-kind]').length===1,null,{timeout:70000});
-  assert.ok(Date.now()-timeoutStart>=55000,'inactivity fallback must not fire early');
+  await timeoutPage.waitForFunction(()=>document.querySelectorAll('#board [data-building-kind]').length===1,null,{timeout:100000});
+  assert.ok(Date.now()-timeoutStart>=85000,'inactivity fallback must not fire early');
   assert.match(await timeoutPage.locator('#game-status').textContent(),/phase: setup-road/);
   await timeoutPage.close();
-  check('A real 60-second local inactivity deadline performs the legal setup fallback');
+  check('A real 90-second local setup-settlement deadline performs the legal setup fallback');
   if (process.env.QA_SIGNALING_URL) {
     // Animated local art has already been verified above. Free SwiftShader GPU
     // budget before spinning up three independent live multiplayer windows.

@@ -320,7 +320,8 @@ try{
   assert.equal(await rh.locator('#turn-clock-pause').getAttribute('aria-pressed'),'false','new game clears saved pause');
   const [minutes,seconds]=(await rh.locator('#turn-action-clock-seconds').textContent()).split(':').map(Number);
   const restartedSeconds=minutes*60+seconds;
-  assert.ok(restartedSeconds>=55&&restartedSeconds<=60,'new game starts a fresh 60-second clock');
+  assert.match(await rh.locator('#game-status').textContent(),/phase: setup-(settlement|city)/);
+  assert.ok(restartedSeconds>=85&&restartedSeconds<=90,'new game starts a fresh 90-second setup-building clock');
   check('Live same-room restart begins a new unpaused cooperative match with a fresh clock');
   await hc.close();await gc.close();await sc.close();
  }
