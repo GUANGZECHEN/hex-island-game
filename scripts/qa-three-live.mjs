@@ -19,6 +19,10 @@ const parseClockSeconds = text => {
   return minutes * 60 + seconds;
 };
 const readClockSeconds = async page => parseClockSeconds(await page.locator('#turn-action-clock-seconds').textContent());
+const readClockSnapshot = page => page.locator('#turn-action-clock-seconds').evaluate(node => {
+  const [minutes, seconds] = (node.textContent ?? '').split(':').map(Number);
+  return { seconds: minutes * 60 + seconds, now: performance.now() };
+});
 const settle = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const moved = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]));
 function assertCameraUnchanged(before,after,reason){
@@ -606,17 +610,20 @@ try {
   await page.locator('#board-view-reset').click();
   const cameraSeconds=await readClockSeconds(page);
   assert.ok(cameraSeconds<=laterSeconds,'camera interaction must not reset the clock');
+  const beforeSettlement=await readClockSnapshot(page);
   await canvasPlace(page, 'Build settlement');
   const buildSeconds=await readClockSeconds(page);
   assert.ok(buildSeconds>=58&&buildSeconds<=60,'completed settlement must reset the clock to 60 seconds');
   await delay(1300);
-  const beforeUndo=await readClockSeconds(page);
   await page.getByRole('button', { name: 'Undo last action', exact: true }).click();
-  const afterUndo=await readClockSeconds(page);
-  assert.ok(afterUndo<=beforeUndo,'Undo must not reset the clock');
+  const afterUndo=await readClockSnapshot(page);
+  const elapsedSinceSettlement=(afterUndo.now-beforeSettlement.now)/1000;
+  const expectedAfterUndo=beforeSettlement.seconds-Math.round(elapsedSinceSettlement);
+  assert.ok(Math.abs(afterUndo.seconds-expectedAfterUndo)<=2,`Undo must restore the elapsed original settlement deadline (before=${beforeSettlement.seconds}s, after=${afterUndo.seconds}s, elapsed=${elapsedSinceSettlement.toFixed(2)}s)`);
+  assert.ok(afterUndo.seconds<90,'Undo must not restore a fresh 90-second clock');
   const timerBounds=await actionTimer.boundingBox(),boardBounds=await page.locator('#board').boundingBox();
   assert.ok(timerBounds&&boardBounds&&timerBounds.x+timerBounds.width<=boardBounds.x+boardBounds.width+6&&timerBounds.y<=boardBounds.y+60,'timer stays in the board upper-right corner');
-  check('Setup clock ignores camera and Undo; settlement placement starts a 60-second road clock');
+  check('Setup clock ignores camera; settlement placement starts a 60-second road clock and Undo restores the elapsed original 90-second deadline');
   await page.locator('#turn-clock-pause').click();
   assert.equal(await page.locator('#turn-clock-pause').getAttribute('aria-pressed'),'true');
   const frozen=await page.locator('#turn-action-clock-seconds').textContent();
