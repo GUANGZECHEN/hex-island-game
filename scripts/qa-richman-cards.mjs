@@ -7,7 +7,8 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {join} from 'node:path';
 import {boardTargetIds,clickBoardTarget} from './qa-board-targets.mjs';
 const root=process.env.GAME_SOURCE_ROOT||process.cwd(),source='src/__richman-qa.ts',html='__richman-qa.html';
-const url='http://127.0.0.1:4196/hex-island-game/'+html+'?renderer=2d';
+const fixtureUrl='http://127.0.0.1:4196/hex-island-game/'+html;
+const url=fixtureUrl+'?renderer=2d&qa3d=1';
 const fixture=`
 import { createIslandBoard as fixtureGeometry } from './game/board/geometry.ts';
 (window as any).__richmanFixture={
@@ -30,7 +31,13 @@ import { createIslandBoard as fixtureGeometry } from './game/board/geometry.ts';
 };`;
 const evidence=join(root,'richman-evidence'),report={checks:[],error:null};
 let server,browser,page;
-async function capture(name){await page.screenshot({path:join(evidence,name+'.png')});report.checks.push(name);}
+async function capture(name){
+ const session=await page.context().newCDPSession(page);
+ try{
+  const shot=await Promise.race([session.send('Page.captureScreenshot',{format:'png',fromSurface:false,captureBeyondViewport:false}),delay(10_000).then(()=>{throw new Error('Screenshot timed out: '+name);})]);
+  await writeFile(join(evidence,name+'.png'),Buffer.from(shot.data,'base64'));report.checks.push(name);
+ }finally{void session.detach().catch(()=>{});}
+}
 try{
  await mkdir(evidence,{recursive:true});
  const ui=await readFile(join(root,'src/game-ui.ts'),'utf8'),index=await readFile(join(root,'index.html'),'utf8');
@@ -64,13 +71,13 @@ try{
  await page.getByRole('button',{name:'Roll dice',exact:true}).click();const rolled=(await page.evaluate(()=>window.__richmanFixture.read())).state;assert.equal(rolled.dice[0]+rolled.dice[1],9);assert.equal(rolled.pendingControlledRoll,undefined);
  await page.evaluate(()=>window.__richmanFixture.load('hibernate'));await page.getByLabel('Choose player to hibernate').selectOption('Player 2');await page.getByRole('button',{name:'Play Hibernate',exact:true}).click();assert.equal((await page.evaluate(()=>window.__richmanFixture.read())).state.sleepMarks['Player 2'],'Player 1');
  await page.evaluate(()=>{window.__richmanFixture.load('hibernate');window.__richmanFixture.sleeping();});assert.match(await page.locator('#turn-hint').innerText(),/hibernat/i);
- const prior=(await page.evaluate(()=>window.__richmanFixture.read())).state;await page.getByRole('button',{name:'Roll dice',exact:true}).click();
+ const prior=(await page.evaluate(()=>window.__richmanFixture.read())).state;await page.locator('#board').evaluate(node=>node.scrollIntoView({block:'center',inline:'nearest'}));await page.getByRole('button',{name:'Roll dice',exact:true}).evaluate(node=>node.click());
  await page.waitForFunction(()=>window.__hex3D?.inspect().rollEffect?.phase==='dice',null,{timeout:8000});await capture('sleeping-roll-dice');
  await page.waitForFunction(()=>window.__hex3D?.inspect().rollEffect?.phase==='gains'&&document.querySelector('#board .board-roll-gain'),null,{timeout:8000});await capture('sleeping-roll-gains');
  const sleeping=(await page.evaluate(()=>window.__richmanFixture.read())).state;assert.equal(sleeping.currentSeat,1);assert.equal(sleeping.turn,prior.turn+1);assert.ok(sleeping.lastRollPayout.gains['Player 1']>0);assert.equal(sleeping.sleepMarks['Player 1'],undefined);
  await page.setViewportSize({width:375,height:812});await delay(200);assert.ok(await bank.evaluate(node=>node.scrollWidth<=node.clientWidth+1));assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  await capture('mobile');
- await page.setViewportSize({width:1280,height:900});await page.goto(url.replace('?renderer=2d','?qa3d=1'),{waitUntil:'networkidle'});await page.evaluate(()=>window.__richmanFixture.load('swap-terrain'));
+ await page.setViewportSize({width:1280,height:900});await page.goto(fixtureUrl+'?qa3d=1',{waitUntil:'networkidle'});await page.evaluate(()=>window.__richmanFixture.load('swap-terrain'));
  await page.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d',null,{timeout:15000});
  const visualBefore=await page.evaluate(()=>window.__hex3D.inspect()),dataBefore=(await page.evaluate(()=>window.__richmanFixture.read())).state;
  const a=dataBefore.board.hexes.find(h=>h.resource),b=dataBefore.board.hexes.find(h=>h.resource&&h.resource!==a.resource);
