@@ -2,6 +2,7 @@ import { DEVELOPMENT_LABELS } from './icons.ts';
 import type { Development } from '../rules/state.ts';
 
 export function playedDevelopment(message:string):Development|null {
+ if(/^.+ 使用了冬眠卡：.+ 将在下一回合冬眠。$/.test(message))return 'hibernate';
  for(const [card,label] of Object.entries(DEVELOPMENT_LABELS) as [Development,string][])if(card!=='victory-point'&&(message.toLowerCase().includes(`played ${label.toLowerCase()}`)||message.toLowerCase().includes(`played ${card.replaceAll('-',' ')}`)))return card;
  return null;
 }
@@ -20,6 +21,7 @@ export interface PublicActivityState {
   phase: string;
   dice: readonly [number, number] | null;
   victims: readonly string[];
+  sleepMarks?: Readonly<Record<string,string>>;
   board: { robberHexId: string; piratePortEdgeId?: string | null };
   roads: Readonly<Record<string,string>>;
   buildings: Readonly<Record<string,{playerId:string;kind:'settlement'|'city'|'ship'}>>;
@@ -77,6 +79,11 @@ export function derivePublicActivity(previous:PublicActivityState|null,next:Publ
 
   if(next.playedCards.length>previous.playedCards.length){
     const card=next.playedCards.at(-1);
+    if(card==='hibernate'){
+      const previousMarks=previous.sleepMarks??{}, nextMarks=next.sleepMarks??{};
+      const targets=Object.entries(nextMarks).filter(([target,caster])=>caster===actorId&&previousMarks[target]!==caster).map(([target])=>target);
+      if(targets.length===1)return `${actor} 使用了冬眠卡：${label(next,targets[0])} 将在下一回合冬眠。`;
+    }
     if(card)return `${actor} played ${card.replaceAll('-',' ')}.`;
   }
 

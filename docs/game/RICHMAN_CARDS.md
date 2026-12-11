@@ -48,6 +48,8 @@ Select a land hex and remove every existing road on its boundary. Process each e
 
 Choose another player. Their next turn still includes a normal roll, ordinary resource production and applicable Catch-up, but they cannot use development cards before rolling or perform optional actions afterward. Once mandatory roll consequences are complete, automatically end that turn exactly once. Other players' required discard actions remain available.
 
+When Hibernate is played, the shared public activity line, log and central notice identify the selected target by nickname when available: `${actor} 使用了冬眠卡：${target} 将在下一回合冬眠。`
+
 On seven, all ordinary discard obligations resolve normally. The player who played Hibernate chooses the robber destination, even though it is the sleeping player's turn. The system then randomly chooses a legal victim adjacent to that destination and randomly transfers one of the victim's resources to the sleeping roller. The sleeping roller is excluded from victims; the caster can be a victim when otherwise eligible. If no legal victim exists, there is no theft. Finish the skipped turn after this resolution. The Product Owner explicitly approved caster-controlled destination plus random victim selection, with the resource belonging to the sleeping roller.
 
 Persist public sleep status, caster identity and pending phases through recovery. During the delegated robber phase, authorize and time the caster; spectator and unrelated-player commands remain invalid. Roll visuals and resource-gain metadata still refer to the sleeping roller after automatic advancement.

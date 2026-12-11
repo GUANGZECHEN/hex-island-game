@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { derivePublicActivity, turnAnnouncement, type PublicActivityState } from '../src/game/ui/activity.ts';
+import { derivePublicActivity, playedDevelopment, turnAnnouncement, type PublicActivityState } from '../src/game/ui/activity.ts';
+import { projectSpectatorState, projectState } from '../src/game/network/authority.ts';
+import { applyEconomyCommand } from '../src/game/rules/economy.ts';
+import { createGame } from '../src/game/rules/state.ts';
 
 const base=():PublicActivityState=>({
   players:[{id:'Player 1',resources:4,developmentCards:0},{id:'Player 2',resources:5,developmentCards:0},{id:'Player 3',resources:3,developmentCards:0}],
@@ -56,6 +59,42 @@ test('public activity uses nicknames while rule ownership stays on stable player
   assert.equal(derivePublicActivity(moved,stolen),'Alice stole 1 card from Bob.');
   assert.equal(turnAnnouncement({...a,currentSeat:1}),'It’s Bob’s turn.');
   assert.equal(derivePublicActivity(a,{...a,roads:{e1:'Player 1'}}),'Alice built a road.');
+});
+
+test('public activity announces the actual Hibernate target once for players and spectators',()=>{
+ const previous={...base(),players:[
+  {id:'Player 1',name:'Alice',resources:4,developmentCards:0},
+  {id:'Player 2',name:'Bob',resources:5,developmentCards:0},
+  {id:'Player 3',name:'Carol',resources:3,developmentCards:0},
+ ],sleepMarks:{'Player 3':'Player 2'}};
+ const next={...previous,playedCards:['hibernate'],sleepMarks:{'Player 3':'Player 2','Player 2':'Player 1'}};
+ const notice='Alice 使用了冬眠卡：Bob 将在下一回合冬眠。';
+ assert.equal(derivePublicActivity(previous,next),notice);
+ assert.equal(playedDevelopment(notice),'hibernate');
+ assert.equal(playedDevelopment('played Knight 使用了冬眠卡：Bob 将在下一回合冬眠。'),'hibernate');
+ assert.equal(derivePublicActivity(next,next),null);
+ assert.equal(derivePublicActivity(null,next),null);
+ assert.equal(derivePublicActivity(next,{...next,sleepMarks:{'Player 3':'Player 2'}}),null);
+});
+
+test('all public player and spectator projections announce the same Hibernate target',()=>{
+ const before=createGame(24680,['caster','target','third'],undefined,{rules:{catchUp:false,ships:false,richmanCards:true}});
+ before.phase='action';before.turn=10;before.currentSeat=0;before.players[0].cards=[{type:'hibernate',boughtTurn:0}];
+ const after=applyEconomyCommand(before,{type:'play-card',playerId:'caster',card:'hibernate',targetPlayerId:'target'});
+ const views=[
+  projectState(before,'caster',0,'hibernate').public,projectState(after,'caster',1,'hibernate').public,
+  projectState(before,'target',0,'hibernate').public,projectState(after,'target',1,'hibernate').public,
+  projectState(before,'third',0,'hibernate').public,projectState(after,'third',1,'hibernate').public,
+  projectSpectatorState(before,0,'hibernate').public,projectSpectatorState(after,1,'hibernate').public,
+ ];
+ const notices=[0,2,4,6].map(index=>derivePublicActivity(views[index] as unknown as PublicActivityState,views[index+1] as unknown as PublicActivityState));
+ assert.deepEqual(notices,Array(4).fill('caster 使用了冬眠卡：target 将在下一回合冬眠。'));
+});
+
+test('Hibernate falls back to generic card activity when its target cannot be inferred',()=>{
+ const previous={...base(),phase:'action'};
+ const next={...previous,playedCards:['hibernate']};
+ assert.equal(derivePublicActivity(previous,next),'Player 1 played hibernate.');
 });
 
 

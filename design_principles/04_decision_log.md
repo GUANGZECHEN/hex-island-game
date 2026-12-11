@@ -268,3 +268,7 @@ D054: The Product Owner requested a modest increase in the saturation of the 5/9
 ## 2026-12-12: Chinese development-card explanations
 
 D055: The Product Owner requested development-card explanations in Chinese. Translate the shared effect, condition and use-timing text for every available card and applicable archived-mode variant. The right-side reference, private inventory and play-control help use that shared text. Preserve the actual card rules, card identifiers, quantities, art, compact mobile presentation and existing card-name labels. Architect classification: simple, engineering route gpt-5.6-luna/high.
+
+## 2026-12-12: Announce the Hibernate target
+
+D056: The Product Owner requested that playing Hibernate publicly identify who is hibernating. Use the existing activity line, Log and central card announcement with the Chinese message "<caster> 使用了冬眠卡：<target> 将在下一回合冬眠。" Resolve both names from public player IDs and retain the Hibernate illustration. Derive the successful play and its changed target from the already-public playedCards and sleepMarks; initial synchronization, repeated snapshots and expired marks must not invent or replay a use. Local and projected player/spectator views share the presentation helper. The change is limited to presentation, with no new public information, network protocol, game-rule or infrastructure change. Architect classification: simple, engineering route gpt-5.6-luna/high. Existing game/mvp publication permission applies.

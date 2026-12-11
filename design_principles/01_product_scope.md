@@ -111,6 +111,8 @@ Both equalization cards require the caster's resource-hand count to be within fo
 
 Hibernate skips the target's next optional-action turn after their normal roll and mandatory consequences. A sleeping player cannot play a pre-roll card. On seven, discards remain normal; the Hibernate caster chooses the robber destination and the system randomly selects a legal victim and resource for the sleeping roller. Then automatically finish the skipped turn once. Controlled Roll selects the upcoming normal total from 2, 3, 4, 5, 9, 10, 11 or 12. These effects use authoritative randomness and survive normal recovery.
 
+On a successful Hibernate play, the existing shared activity line, game log and central announcement identify the caster and sleeping target by their displayed names: "<caster> 使用了冬眠卡：<target> 将在下一回合冬眠。" This presentation uses the already-public played-card and sleep-mark data for local play, connected players and spectators. Initial synchronization, repeated snapshots and clearing a sleep mark do not replay a card-use announcement. Card effects, private hands, transport and mobile layout remain unchanged.
+
 The toggle is included in local start, full restart, online setup and public rule displays; Co-op does not enable it. The public total and desktop card reference include the eleven enabled card types without revealing their remaining quantities; mobile remains compact. Card-authorized terrain replacement is an explicit local change extending D044, without board regeneration or camera reset. Detailed accepted semantics and verification scope are in docs/game/RICHMAN_CARDS.md.
 
 ## Initial building-placement clock (2026-12-11)
