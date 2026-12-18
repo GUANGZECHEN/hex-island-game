@@ -2,11 +2,11 @@
 
 ## Approved scope
 
-Product Owner approval: 2026-12-11. Architect classification: `complex` under `docs/orchestration/MODEL_ROUTING_POLICY.md`; implementation uses the approved `gpt-6.1-terra` / high route. This document records the user's chosen effects, superseding the earlier exploratory resource-value proposals for this variant.
+Product Owner approval: 2026-12-11, amended 2026-12-19 by D059/D060. Architect classification: `complex` under `docs/orchestration/MODEL_ROUTING_POLICY.md`; implementation uses the approved `gpt-6.1-terra` / high route. This document records the user's chosen effects, superseding the earlier exploratory resource-value proposals for this variant.
 
 `richmanCards` is an independent, opt-in Classic rule alongside Harbor Ships and Catch-up. It is selected before a match, retained in complete restart settings and room setup, and included in authoritative state and recovery. Harbor Co-op does not use development cards. Existing Classic games without the option keep their original deck.
 
-## Deck: exactly 25 cards
+## Current deck: version 2, exactly 25 cards
 
 | Card | Count |
 | --- | ---: |
@@ -15,14 +15,17 @@ Product Owner approval: 2026-12-11. Architect classification: `complex` under `d
 | Monopoly | 1 |
 | Swap Terrain / 换地 | 1 |
 | Earthquake / 地震 | 1 |
-| Hibernate / 冬眠 | 1 |
+| Upgrade / 升级 | 1 |
+| Missile / 飞弹 | 1 |
 | Controlled Roll / 遥控骰子 | 1 |
 | Road Building | 2 |
 | Year of Plenty / Invention | 2 |
 | Victory Point | 2 |
-| Knight | 12 |
+| Knight | 11 |
 
-The purchase price remains one wool, one grain and one ore. Cards bought during the current turn cannot be played, and only one non-VP development card may be played per own turn. Except for Controlled Roll, action cards retain their existing roll-or-action timing. VP cards retain ordinary hidden-score behavior. A hibernating player cannot use an action card before their required roll.
+The purchase price remains one wool, one grain and one ore. Cards bought during the current turn cannot be played, and only one non-VP development card may be played per own turn. Except for Controlled Roll, action cards retain their existing roll-or-action timing. VP cards retain ordinary hidden-score behavior. The concise Chinese hover descriptions omit the repeated cooldown and one-per-turn wording without changing enforcement.
+
+New matches record `richmanDeckVersion: 2`. A missing version identifies archived version 1, which retains twelve Knights, Hibernate and its original eleven-type catalogue instead of Upgrade and Missile. Recovery preserves existing private cards and deck order; it never silently replaces cards or reshuffles. A restart uses the current deck. Recovery rejects cards and pending effects incompatible with the recorded mode/version.
 
 ## Card effects
 
@@ -44,7 +47,19 @@ Permanently exchange the resource terrain kinds of two distinct productive land 
 
 Select a land hex and remove every existing road on its boundary. Process each edge once, including edges shared with neighboring hexes. Each road piece returns to its owner, and that owner independently receives one randomly chosen lumber or brick from the bank for that road. Buildings and ships remain. Recompute Longest Road using the existing award rules.
 
-### Hibernate
+### Upgrade
+
+Choose one of your own settlements and pay one grain plus one ore in addition to consuming the development card. An available city piece is required. Replace the settlement with your city on the same vertex; ownership, roads and port access remain. The resulting city has ordinary city victory points and production. Invalid targets, insufficient resources or absent city supply reject the entire command without spending anything.
+
+### Missile
+
+Choose any city on the board, including your own if desired. Replace it with a settlement of the same owner and immediately give that owner one grain plus two ore from the unlimited bank. Return the city piece to its owner. No extra resource cost is charged to the caster.
+
+The Product Owner explicitly confirmed that a target remains legal when its owner has no settlement pieces left: Missile may temporarily leave more than five settlements on the board. Available settlement supply stays nonnegative and equals `max(0, 5 - owned settlements on the board)`. Both later Upgrade cards and ordinary city construction recalculate this supply, so reducing six settlements to five still leaves zero available, while reducing five to four restores one. Normal fresh settlement construction cannot exceed its supply. Victory points and production follow the resulting settlement; roads and ports retain their existing positions and ownership.
+
+### Hibernate (archived version 1 only)
+
+Hibernate is neither dealt nor playable in new version 2 matches. The following behavior is retained only so existing version 1 games and pending effects can finish without changing players' owned cards.
 
 Choose another player. Their next turn still includes a normal roll, ordinary resource production and applicable Catch-up, but they cannot use development cards before rolling or perform optional actions afterward. Once mandatory roll consequences are complete, automatically end that turn exactly once. Other players' required discard actions remain available.
 
@@ -61,9 +76,10 @@ Use only during the caster's own pre-roll phase. Choose a total from **2, 3, 4, 
 ## Presentation, authority and verification
 
 - Host-authoritative reducers validate every card, condition, target and actor. Online random outcomes use host entropy; local deterministic state retains its existing random stream.
-- Public stock exposes only the total remaining deck count. A static reference lists all eleven enabled card types without per-type remaining counts, exhaustion or availability cues; ordinary Classic lists its five enabled types. Following D057 on 2026-12-18, each type name shows its fixed initial full-deck quantity, derived only from the selected mode and unchanged by draws, plays or an empty deck. Public player/spectator projections still omit the per-type stock breakdown. This preserves the Product Owner's 2026-12-12 privacy correction (D052), preventing purchase differences from revealing drawn card identities.
+- Public stock exposes only the total remaining deck count. A static reference lists twelve enabled types for current Richman v2, eleven for archived v1, or five for ordinary Classic, without per-type remaining counts, exhaustion or availability cues. Following D057, each type name shows its fixed initial full-deck quantity, derived only from mode/version and unchanged by draws, plays or an empty deck. Public player/spectator projections still omit the per-type stock breakdown. This preserves D052's draw-privacy correction.
 - Desktop card art and hover/focus help describe the selected mode's actual effects. Help text for effects, conditions and timing is in Chinese following the 2026-12-12 request (D055); catalogue, private inventory and play controls share it. D057 omits repeated purchase-turn cooldown and one-action-card-per-turn wording, including its Controlled Roll variant, while retaining specific timing and actual gameplay validation. Mobile keeps compact icons and controls.
-- Local, Bot and online paths use the same rules. Bot and timeout helpers complete the delegated robber phase without waiting for the wrong player.
-- Verify deck totals, immutable reducer inputs, bank accounting, legal dice pairs, card cooldown, active actor, privacy, pause/recovery, stable terrain/camera updates, road refunds and Longest Road, skipped-turn payout presentation, and restart settings before publication.
+- All card plays receive a shared public notice. Monopoly includes its selected resource's name and icon. Desktop 3D/SVG effects follow [DEVELOPMENT_EFFECTS.md](DEVELOPMENT_EFFECTS.md), including two target flashes for Swap Terrain, Earthquake and Upgrade and a falling Missile with an explosion and smoke revealing a settlement. Mobile remains compact.
+- Local, Bot and online paths use the same rules. Bots consider legal Upgrade and Missile targets; archived Hibernate and delegated robber handling remain version-aware.
+- Verify deck totals and versions, immutable command rejection, exact Upgrade cost, Missile compensation and over-cap piece accounting, malformed network targets, card cooldown, public-only metadata, pause/recovery, initial/reconnect baseline suppression, queued visual transitions, stable terrain/camera updates, and restart settings before publication.
 
 No new service, paid infrastructure, authority model or automatic main-branch merge is authorized.

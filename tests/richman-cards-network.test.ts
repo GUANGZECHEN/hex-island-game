@@ -63,7 +63,7 @@ test('sleeping seven discards normally, gives robber choice to caster, and steal
 });
 
 test('sleeping robber timeout and paused checkpoint recover caster clock',()=>{
- let now=0;const state=fixture();state.currentSeat=1;state.phase='robber';state.sleepMarks={b:'a'};
+ let now=0;const state=fixture();state.richmanDeckVersion=1;state.deck=state.deck.filter(c=>c!=='upgrade'&&c!=='missile');state.currentSeat=1;state.phase='robber';state.sleepMarks={b:'a'};
  const host=new HostAuthority('richman',state,()=>0,0,()=>now);assert.equal(host.clockStatus()?.playerId,'a');
  now=12_345;assert.equal(host.setPaused(true),true);const saved=host.checkpoint();now=200_000;
  const restored=HostAuthority.fromRecovery(saved,()=>0,()=>now);assert.deepEqual(restored.clockStatus(),{playerId:'a',remainingMs:47_655,paused:true});
@@ -98,4 +98,21 @@ test('guest and spectator receive setup clock pulses and paused recovery resumes
  const checkpoint=host.recovery();const remaining=Object.values(checkpoint.authority.clock!.remaining)[0];
  const restored=HostSession.fromRecovery(sendText,()=>{},()=>String(++serial).padStart(43,'x'),()=>0,checkpoint);
  assert.equal(Object.values(restored.recovery().authority.clock!.remaining)[0],remaining);assert.equal(restored.recovery().authority.clock!.paused,true);
+});
+
+test('malformed vertex targets are rejected atomically by authority',()=>{
+ for(const card of ['upgrade','missile'] as const){const state=fixture();const vertex=createIslandBoard(state.board.layout,state.board.version).vertices[0].id;state.buildings[vertex]={playerId:'a',kind:card==='upgrade'?'settlement':'city'};state.players[0].cards=[{type:card,boughtTurn:1}];state.players[0].hand.grain=1;state.players[0].hand.ore=1;const host=new HostAuthority('richman',state,()=>0,0,()=>0);const before=host.checkpoint();assert.equal(send(host,'a',0,'malformed',{type:'play-card',card,vertexId:[vertex]}).ok,false);assert.deepEqual(host.checkpoint(),before);}
+});
+
+test('development event is public and recovery rejects invalid metadata',()=>{
+ const state=fixture();const vertex=createIslandBoard(state.board.layout,state.board.version).vertices[0].id;state.buildings[vertex]={playerId:'b',kind:'city'};state.players[0].cards=[{type:'missile',boughtTurn:1}];const host=new HostAuthority('richman',state,()=>0,0,()=>0);
+ assert.equal(send(host,'a',0,'missile',{type:'play-card',card:'missile',vertexId:vertex}).ok,true);const checkpoint=host.checkpoint(),pub=host.spectatorSnapshot().public;assert.equal(pub.richmanDeckVersion,2);assert.equal(pub.lastDevelopmentEffect?.vertexId,vertex);assert.equal(pub.lastDevelopmentEffect?.targetPlayerId,'b');assert.deepEqual(Object.keys(pub.lastDevelopmentEffect!).sort(),['card','playerId','sequence','targetPlayerId','turn','vertexId']);assert.doesNotThrow(()=>HostAuthority.fromRecovery(checkpoint,()=>0,()=>0));
+ const bad=structuredClone(checkpoint);(bad.state.lastDevelopmentEffect as any).vertexId=[vertex];assert.throws(()=>HostAuthority.fromRecovery(bad,()=>0,()=>0));const badVersion=structuredClone(checkpoint);(badVersion.state as any).richmanDeckVersion=3;assert.throws(()=>HostAuthority.fromRecovery(badVersion,()=>0,()=>0));
+});
+
+test('recovery validates deck versions, private faces, played faces and target ownership',()=>{
+ const fresh=fixture();const recovery=new HostAuthority('richman',fresh,()=>0,0,()=>0).checkpoint();const valid=(x:typeof recovery)=>HostAuthority.fromRecovery(x,()=>0,()=>0);assert.doesNotThrow(()=>valid(recovery));
+ for(const mutate of [(s:GameState)=>{s.deck.push('hibernate')},(s:GameState)=>{s.players[0].cards.push({type:'hibernate',boughtTurn:0})},(s:GameState)=>{s.playedCards.push('hibernate')},(s:GameState)=>{s.sleepMarks={b:'a'}},(s:GameState)=>{s.rules!.richmanCards=false},(s:GameState)=>{delete s.richmanDeckVersion;s.deck.push('missile')}]){const bad=structuredClone(recovery);mutate(bad.state);assert.throws(()=>valid(bad));}
+ const legacy=structuredClone(recovery);delete legacy.state.richmanDeckVersion;legacy.state.deck=legacy.state.deck.filter(c=>c!=='upgrade'&&c!=='missile');legacy.state.deck.push('hibernate');legacy.state.sleepMarks={b:'a'};assert.doesNotThrow(()=>valid(legacy));
+ const vertex=createIslandBoard(fresh.board.layout,fresh.board.version).vertices[0].id;const bad=structuredClone(recovery);bad.state.buildings[vertex]={playerId:'b',kind:'city'};bad.state.playedCards=['upgrade'];bad.state.lastDevelopmentEffect={sequence:1,turn:bad.state.turn,playerId:'a',card:'upgrade',vertexId:vertex,targetPlayerId:'b'};assert.throws(()=>valid(bad));
 });

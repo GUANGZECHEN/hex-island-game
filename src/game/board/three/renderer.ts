@@ -1,3 +1,5 @@
+import { DevelopmentScene } from './development-scene.ts';
+import type { DevelopmentPlayEffect } from '../../rules/state.ts';
 import { portDescription } from '../pirate-art.ts';
 import { makeTradeStation } from './trade-station-art.ts';
 import * as THREE from 'three';
@@ -70,6 +72,8 @@ export class ThreeBoardRenderer {
   private decorations: THREE.Group[] = [];
   private reactions = new Map<THREE.Group, { started: number; kind: DecorationKind }>();
   private lastReactionKind: DecorationKind | null = null;
+  private developmentScene: DevelopmentScene | null = null;
+  private developmentFrameId: number | null = null;
   private rollScene: BoardDiceScene | null = null;
   private rollStarted = 0;
   private rollReduced = false;
@@ -648,7 +652,7 @@ export class ThreeBoardRenderer {
   get renderedFrames(): number { return this.frameCount; }
   /** Public diagnostics, available through a QA-only facade. No game-state write API. */
   inspect() {
-    return { frustum: [this.camera.left, this.camera.right, this.camera.top, this.camera.bottom], projection: this.camera.projectionMatrix.toArray(), quaternion: this.camera.quaternion.toArray(), canvasSize: [this.width, this.height], staticKey: this.key, manualView: this.manualView, mapBuilds: this.mapBuilds, instanceId: this.instanceId, mode: '3d', device: this.device, frames: this.frameCount, picks: this.pickCount, hexCount: this.tiles.size, portCount: this.view.board.ports.length,
+    return { frustum: [this.camera.left, this.camera.right, this.camera.top, this.camera.bottom], projection: this.camera.projectionMatrix.toArray(), quaternion: this.camera.quaternion.toArray(), canvasSize: [this.width, this.height], staticKey: this.key, manualView: this.manualView, mapBuilds: this.mapBuilds, instanceId: this.instanceId, mode: '3d', developmentPhase: this.developmentScene?.phase ?? null, developmentEffect: this.developmentScene?.inspect() ?? null, device: this.device, frames: this.frameCount, picks: this.pickCount, hexCount: this.tiles.size, portCount: this.view.board.ports.length,
       camera: this.camera.position.toArray(), target: this.controls.target.toArray(), zoom: this.camera.zoom, stations:Object.keys(this.view.stations??{}), roads: Object.keys(this.view.roads), buildings: Object.entries(this.view.buildings), robber: this.robberId,
       piratePort: this.pirate?.parent?.userData.edgeId ?? null, landRobberVisible: this.robber?.visible === true,
       visibleTokens: [...this.tiles.values()].filter(tile => tile.token?.visible).length,
@@ -698,9 +702,34 @@ export class ThreeBoardRenderer {
     return { x: rect.left + (point.x + 1) * rect.width / 2, y: rect.top + (1 - point.y) * rect.height / 2 };
   }
   simulateContextLoss(): void { this.renderer.getContext().getExtension('WEBGL_lose_context')?.loseContext(); }
+  /** Start while the pre-effect scene is still displayed. Caller commits the
+   * already-authoritative after-view when completion fires. */
+  playDevelopment(effect: DevelopmentPlayEffect, onComplete: () => void): void {
+    this.clearDevelopment();
+    if (window.innerWidth <= 1100 || !['swap-terrain','earthquake','upgrade','missile'].includes(effect.card)) { onComplete(); return; }
+    let city: THREE.Group | undefined;
+    if ((effect.card === 'upgrade' || effect.card === 'missile') && effect.vertexId) {
+      const building = this.view.buildings[effect.vertexId], p = this.geometry.vertices.get(effect.vertexId);
+      const index = this.view.players.findIndex(player => player.id === building?.playerId), player = this.view.players[index];
+      if (building && p) { city = makeBuilding(this.assets, effect.card === 'missile' ? 'settlement' : 'city', player?.color ?? '#6f7c80', player?.seat ?? index); city.position.set(p.x, 0, p.z); }
+    }
+    const animation = new DevelopmentScene(effect, this.scene, this.tiles, this.pieces, this.geometry, city);
+    this.developmentScene = animation;
+    const started = performance.now(), reduced = this.reducedMotion.matches;
+    const tick = (now: number) => {
+      if (this.developmentScene !== animation) return;
+      if (!animation.tick(now - started, reduced)) { this.clearDevelopment(); onComplete(); return; }
+      this.invalidate(); this.developmentFrameId = requestAnimationFrame(tick);
+    };
+    tick(started);
+  }
+  clearDevelopment(): void {
+    if (this.developmentFrameId !== null) cancelAnimationFrame(this.developmentFrameId);
+    this.developmentFrameId = null; this.developmentScene?.dispose(); this.developmentScene = null; this.invalidate();
+  }
   dispose(): void {
     if (this.disposed) return; this.disposed = true;
-    this.cancelRoll();
+    this.cancelRoll(); this.clearDevelopment();
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     if (this.motionFrame !== null) cancelAnimationFrame(this.motionFrame);
     this.motionFrame = null; this.visibilityObserver?.disconnect(); this.reactions.clear();

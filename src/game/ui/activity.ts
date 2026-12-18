@@ -1,10 +1,11 @@
 import { DEVELOPMENT_LABELS } from './icons.ts';
-import type { Development } from '../rules/state.ts';
+import type { Development, DevelopmentPlayEffect } from '../rules/state.ts';
 
 export function playedDevelopment(message:string):Development|null {
  if(/^.+ 使用了冬眠卡：.+ 将在下一回合冬眠。$/.test(message))return 'hibernate';
- for(const [card,label] of Object.entries(DEVELOPMENT_LABELS) as [Development,string][])if(card!=='victory-point'&&(message.toLowerCase().includes(`played ${label.toLowerCase()}`)||message.toLowerCase().includes(`played ${card.replaceAll('-',' ')}`)))return card;
- return null;
+ let found:Development|null=null,first=Infinity;
+ for(const [card,label] of Object.entries(DEVELOPMENT_LABELS) as [Development,string][])if(card!=='victory-point')for(const name of [label.toLowerCase(),card.replaceAll('-',' ')]){const match=new RegExp(` played ${name}(?:[.:]| with | targeting |$)`).exec(message.toLowerCase());if(match&&match.index<first){first=match.index;found=card;}}
+ return found;
 }
 
 export interface PublicActivityPlayer {
@@ -26,6 +27,7 @@ export interface PublicActivityState {
   roads: Readonly<Record<string,string>>;
   buildings: Readonly<Record<string,{playerId:string;kind:'settlement'|'city'|'ship'}>>;
   playedCards: readonly string[];
+  lastDevelopmentEffect?: DevelopmentPlayEffect;
   bank: Readonly<Record<string,number>>;
   deckCount: number;
 }
@@ -44,6 +46,22 @@ export function turnAnnouncement(state:PublicActivityState):string {
 export function derivePublicActivity(previous:PublicActivityState|null,next:PublicActivityState):string|null {
   if(!previous)return null;
   const actorId=activeId(previous),actor=label(previous,actorId);
+
+  if(next.playedCards.length>previous.playedCards.length){
+    const card=next.playedCards.at(-1);
+    const effect=next.lastDevelopmentEffect;
+    if(card!=='hibernate' && effect && effect.sequence>(previous.lastDevelopmentEffect?.sequence??0) && effect.card===card && effect.playerId===actorId){
+      const detail=effect.resource ? ` with ${effect.resource}` : effect.targetPlayerId ? ` targeting ${label(next,effect.targetPlayerId)}` : '';
+      return `${label(next,effect.playerId)} played ${DEVELOPMENT_LABELS[effect.card]}${detail}.`;
+    }
+    if(card==='hibernate'){
+      const previousMarks=previous.sleepMarks??{}, nextMarks=next.sleepMarks??{};
+      const targets=Object.entries(nextMarks).filter(([target,caster])=>caster===actorId&&previousMarks[target]!==caster).map(([target])=>target);
+      if(targets.length===1)return `${actor} 使用了冬眠卡：${label(next,targets[0])} 将在下一回合冬眠。`;
+    }
+    if(card)return `${actor} played ${card.replaceAll('-',' ')}.`;
+  }
+
 
   if(next.dice && (!previous.dice || previous.dice[0]!==next.dice[0] || previous.dice[1]!==next.dice[1])){
     const [first,second]=next.dice;
@@ -77,15 +95,6 @@ export function derivePublicActivity(previous:PublicActivityState|null,next:Publ
     return `${actor} bought a development card.`;
   }
 
-  if(next.playedCards.length>previous.playedCards.length){
-    const card=next.playedCards.at(-1);
-    if(card==='hibernate'){
-      const previousMarks=previous.sleepMarks??{}, nextMarks=next.sleepMarks??{};
-      const targets=Object.entries(nextMarks).filter(([target,caster])=>caster===actorId&&previousMarks[target]!==caster).map(([target])=>target);
-      if(targets.length===1)return `${actor} 使用了冬眠卡：${label(next,targets[0])} 将在下一回合冬眠。`;
-    }
-    if(card)return `${actor} played ${card.replaceAll('-',' ')}.`;
-  }
 
   if(previous.phase==='action'&&next.phase==='action'){
     const bankGain=bankSize(next)-bankSize(previous);

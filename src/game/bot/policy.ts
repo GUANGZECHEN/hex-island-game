@@ -63,6 +63,8 @@ export function chooseBotCommand(state:GameState,botId:string):BotCommand|null {
   const sizes=state.players.map(p=>Object.values(p.hand).reduce((a,b)=>a+b,0)),own=Object.values(player.hand).reduce((a,b)=>a+b,0);
   const max=Math.max(...sizes),min=Math.min(...sizes),otherSizes=sizes.filter((_,i)=>state.players[i].id!==botId);
   if(max-own<=4){if(has('equalize-rich')&&max-own>0&&max-own>Math.max(0,...otherSizes.map(n=>max-n)))return {type:'play-card',playerId:botId,card:'equalize-rich'};if(has('equalize-poor')&&otherSizes.some(n=>n-min>own-min))return {type:'play-card',playerId:botId,card:'equalize-poor'};}
+  if(has('upgrade')&&player.cities>0&&player.hand.grain>0&&player.hand.ore>0){const vertex=Object.keys(state.buildings).find(v=>state.buildings[v].playerId===botId&&state.buildings[v].kind==='settlement');if(vertex)return {type:'play-card',playerId:botId,card:'upgrade',vertexId:vertex};}
+  if(has('missile')){const vertex=Object.keys(state.buildings).find(v=>state.buildings[v].playerId!==botId&&state.buildings[v].kind==='city');if(vertex)return {type:'play-card',playerId:botId,card:'missile',vertexId:vertex};}
   const other=state.players.filter(p=>p.id!==botId&&!state.sleepMarks?.[p.id]).sort((a,b)=>publicVictoryPoints(state,b.id)-publicVictoryPoints(state,a.id)||a.seat-b.seat)[0];if(other&&has('hibernate'))return {type:'play-card',playerId:botId,card:'hibernate',targetPlayerId:other.id};
   const hex=has('earthquake')?earthquakeHex(state,botId):null;if(hex)return {type:'play-card',playerId:botId,card:'earthquake',hexId:hex};
   const hexes=has('swap-terrain')?terrainSwap(state,botId):null;if(hexes)return {type:'play-card',playerId:botId,card:'swap-terrain',hexIds:hexes};

@@ -11,7 +11,7 @@ export type EconomyCommand =
  | { type:'cancel-offer'; playerId:string; id:string }
  | { type:'accept-offer' | 'reject-offer'; playerId:string; id:string }
  | { type:'buy-card'; playerId:string }
- | { type:'play-card'; playerId:string; card:Exclude<Development,'victory-point'>; resources?:Resource[]; resource?:Resource; hexIds?:[string,string]; hexId?:string; targetPlayerId?:string; total?:number }
+ | { type:'play-card'; playerId:string; card:Exclude<Development,'victory-point'>; resources?:Resource[]; resource?:Resource; hexIds?:[string,string]; hexId?:string; vertexId?:string; targetPlayerId?:string; total?:number }
  | { type:'free-road'; playerId:string; edgeId:string }
  | { type:'stop-free-roads'; playerId:string }
  | { type:'claim-victory'; playerId:string };
@@ -80,16 +80,28 @@ export function applyEconomyCommand(original:GameState, command:EconomyCommand, 
  if(command.type==='stop-free-roads' && state.phase==='free-road'){state.phase=state.resumePhase!;state.resumePhase=null;state.freeRoads=0;return state;}
  if(command.type==='play-card' && (state.phase==='roll'||state.phase==='action')) {
   if(state.sleepMarks?.[player.id])throw new Error('A sleeping player cannot play a development card.');
-  const special=['equalize-rich','equalize-poor','swap-terrain','earthquake','hibernate','controlled-roll'];
+  const special=['equalize-rich','equalize-poor','swap-terrain','earthquake','hibernate','controlled-roll','upgrade','missile'];
   if(special.includes(command.card)&&(!state.rules?.richmanCards||state.mode==='harbor-coop'))throw new Error('Optional development card unavailable.');
+  if(command.card==='hibernate'&&(state.richmanDeckVersion??1)===2 || (command.card==='upgrade'||command.card==='missile')&&(state.richmanDeckVersion??1)!==2)throw new Error('Card unavailable in this deck version.');
   if(state.playedDevelopment)throw new Error('A development card was already played this turn.');
   const index=player.cards.findIndex(c=>c.type===command.card && c.boughtTurn<state.turn);
   if(index<0)throw new Error('Card unavailable or purchased this turn.');
-  if(command.card==='invention') {
+  const effect: import('./state.ts').DevelopmentPlayEffect={sequence:state.playedCards.length+1,turn:state.turn,playerId:player.id,card:command.card};
+  if(command.card==='upgrade'||command.card==='missile') {
+   if(typeof command.vertexId!=='string'||!createIslandBoard(state.board.layout,state.board.version).vertices.some(v=>v.id===command.vertexId))throw new Error('Invalid building target.');
+   const building=state.buildings[command.vertexId];
+   if(!building || (command.card==='upgrade' ? building.kind!=='settlement'||building.playerId!==player.id||player.cities<=0||player.hand.grain<1||player.hand.ore<1 : building.kind!=='city'))throw new Error('Invalid building target or insufficient supply.');
+   const owner=state.players.find(p=>p.id===building.playerId);if(!owner)throw new Error('Invalid building owner.');
+   effect.vertexId=command.vertexId;effect.targetPlayerId=owner.id;
+   if(command.card==='upgrade'){transfer(player.hand,state.bank,{lumber:0,brick:0,wool:0,grain:1,ore:1});building.kind='city';owner.cities--;}
+   else {building.kind='settlement';owner.cities++;grantFromBank(state.bank,owner.hand,{lumber:0,brick:0,wool:0,grain:1,ore:2});}
+   owner.settlements=Math.max(0,5-Object.values(state.buildings).filter(b=>b.playerId===owner.id&&b.kind==='settlement').length);
+  } else if(command.card==='invention') {
    if(!Array.isArray(command.resources)||command.resources.length!==2||!command.resources.every(validResource))throw new Error('Choose two resources.');
    const cards=Object.fromEntries(RESOURCES.map(r=>[r,command.resources!.filter(x=>x===r).length])) as Hand;grantFromBank(state.bank,player.hand,cards);
   } else if(command.card==='monopoly') {
    if(!validResource(command.resource))throw new Error('Choose a resource.');
+   effect.resource=command.resource;
    if(isHarbor(state)){const amount=2;state.bank[command.resource]-=amount;player.hand[command.resource]+=amount;}
    else for(const other of state.players)if(other.id!==player.id){player.hand[command.resource]+=other.hand[command.resource];other.hand[command.resource]=0;}
   } else if(command.card==='equalize-rich'||command.card==='equalize-poor') {
@@ -104,24 +116,26 @@ export function applyEconomyCommand(original:GameState, command:EconomyCommand, 
    if(!Array.isArray(command.hexIds)||command.hexIds.length!==2||command.hexIds[0]===command.hexIds[1])throw new Error('Choose two distinct productive hexes.');
    const a=state.board.hexes.find(h=>h.hexId===command.hexIds![0]),b=state.board.hexes.find(h=>h.hexId===command.hexIds![1]);
    if(!a?.resource||!b?.resource)throw new Error('Choose two distinct productive hexes.');
+   effect.hexIds=command.hexIds;
    [a.resource,b.resource]=[b.resource,a.resource];[a.terrain,b.terrain]=[b.terrain,a.terrain];
   } else if(command.card==='earthquake') {
    const hex=createIslandBoard(state.board.layout,state.board.version).hexes.find(h=>h.id===command.hexId);
    if(!hex)throw new Error('Choose a land hex.');
+   effect.hexId=command.hexId;effect.roads=[];
    for(const edge of hex.edgeIds){const owner=state.roads[edge];if(!owner)continue;const victim=state.players.find(p=>p.id===owner);if(!victim)throw new Error('Invalid road owner.');
-    delete state.roads[edge];victim.roads++;const d=secureRandom?secureIndex(secureRandom,2):drawIndex(state.randomState,2);state.randomState=d.state??state.randomState;const resource=d.index===0?'lumber':'brick';victim.hand[resource]++;state.bank[resource]--;
+    effect.roads.push({edgeId:edge,playerId:owner});delete state.roads[edge];victim.roads++;const d=secureRandom?secureIndex(secureRandom,2):drawIndex(state.randomState,2);state.randomState=d.state??state.randomState;const resource=d.index===0?'lumber':'brick';victim.hand[resource]++;state.bank[resource]--;
    }
    updateLongestRoute(state);
   } else if(command.card==='hibernate') {
    if(!command.targetPlayerId||command.targetPlayerId===player.id||!state.players.some(p=>p.id===command.targetPlayerId))throw new Error('Choose another player.');
-   state.sleepMarks??={};state.sleepMarks[command.targetPlayerId]=player.id;
+   effect.targetPlayerId=command.targetPlayerId;state.sleepMarks??={};state.sleepMarks[command.targetPlayerId]=player.id;
   } else if(command.card==='controlled-roll') {
    if(state.phase!=='roll'||![2,3,4,5,9,10,11,12].includes(command.total as number))throw new Error('Choose an allowed total before rolling.');
    state.pendingControlledRoll=command.total;
   } else if(command.card==='knight') {state.resumePhase=state.phase;state.phase=usesHarborPirate(state)?'pirate':'robber';player.knights++;updateArmy(state);}
   else if(command.card==='road-building') { if(player.roads>0){state.resumePhase=state.phase;state.phase='free-road';state.freeRoads=Math.min(2,player.roads);} }
   else throw new Error('Invalid card.');
-  player.cards.splice(index,1);state.playedCards.push(command.card);state.playedDevelopment=true;return state;
+  player.cards.splice(index,1);state.playedCards.push(command.card);state.playedDevelopment=true;state.lastDevelopmentEffect=effect;return state;
  }
  if(state.phase!=='action')throw new Error('Action phase required.');
  if(command.type==='bank-trade') {

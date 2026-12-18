@@ -100,7 +100,7 @@ test('3D receives only public geometry and targets, while camera remains outside
   assert.ok(render.includes('MIDDLE: THREE.MOUSE.ROTATE'));
   assert.ok(render.includes("document.body.classList.contains('network-resyncing')"));
   assert.ok(render.includes('this.renderer.dispose()'));
-  assert.ok(controller.includes('this.drawSVG(view.legalTargets,existing&&staticKey===this.svgStaticKey?existing:undefined)'));
+  assert.ok(controller.includes('this.drawSVG(view.legalTargets,existing&&staticKey===this.svgStaticKey?existing:undefined,view)'));
   assert.ok(controller.includes('qa3d'));
 });
 

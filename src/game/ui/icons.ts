@@ -6,9 +6,9 @@ import type { Development, Resource } from '../rules/state.ts';
 export const RESOURCE_PATHS: Readonly<Record<Resource, string>> = {
   lumber: 'M12 2 5 10h3l-4 5h6v5h4v-5h6l-4-5h3L12 2Z',
   brick: 'M3 6h18v12H3zM3 12h18M9 6v6m6 0v6',
-  // Wool bundle: fluffy outer fleece silhouette only; no internal curl or animal anatomy.
-  wool: 'M7 18.5c-2.5 0-4.5-1.9-4.5-4.3 0-1.6.9-3 2.3-3.8-.1-.4-.2-.8-.2-1.2 0-2.3 1.9-4.2 4.2-4.2 1 0 1.9.3 2.6.9A4.8 4.8 0 0 1 15 4.5c2.6 0 4.7 2.1 4.7 4.7v.3c1.2.7 1.9 2 1.9 3.5 0 2.3-1.9 4.2-4.2 4.2-.6 0-1.2-.1-1.7-.4-.8 1.1-2.1 1.7-3.5 1.7-.9 0-1.8-.3-2.5-.8-.7.5-1.7.8-2.7.8Z',
-  grain: 'M12 21V3m0 14-4-3m4 0 4-3m-4 0L8 8m4 0 4-3',
+  // Compact fleece roll with a central tie, and two crossed wheat ears.
+  wool: 'M6 7c-2 0-3 2-3 5s1 5 3 5h12c2 0 3-2 3-5s-1-5-3-5H6ZM6 7c2 0 3 2 3 5s-1 5-3 5M5 12c0-2 2-2 2 0s-2 2-2 0M12 7v10m3-10v10',
+  grain: 'M5 20 18 4M19 20 6 4M8 16l-4-1m6-2-4-1m7-2-4-1m7-2-4-1M16 16l4-1m-6-2 4-1m-7-2 4-1M8 5 6 4v3m10-2 2-1v3',
   ore: 'm4 17 3-9 5-4 5 3 3 10-4 3H8Zm3-9 5 3 5-4m-5 4v9',
 };
 export const BOARD_BUILDING_PATHS = {
@@ -45,7 +45,7 @@ export const DEVELOPMENT_LABELS: Readonly<Record<Development,string>> = {
   invention:'Year of Plenty',
   monopoly:'Monopoly',
   'victory-point':'Victory Point',
-  'equalize-rich':'Equalize Rich', 'equalize-poor':'Equalize Poor', 'swap-terrain':'Swap Terrain', earthquake:'Earthquake', hibernate:'Hibernate', 'controlled-roll':'Controlled Roll',
+  'equalize-rich':'Equalize Rich', 'equalize-poor':'Equalize Poor', 'swap-terrain':'Swap Terrain', earthquake:'Earthquake', upgrade:'Upgrade', missile:'Missile', hibernate:'Hibernate', 'controlled-roll':'Controlled Roll',
 };
 export const DEVELOPMENT_PATHS: Readonly<Record<Development,string>> = {
   knight:'M7 21h10M8 18h8l-1-7 3-3-4-5-6 3-2 5 3 3-1 7Z',
@@ -53,7 +53,7 @@ export const DEVELOPMENT_PATHS: Readonly<Record<Development,string>> = {
   invention:'M9 18h6m-5 3h4m-6-9a4 4 0 1 1 8 0c0 2-2 3-2 5h-4c0-2-2-3-2-5Z',
   monopoly:'M4 8l4 4 4-7 4 7 4-4-2 11H6L4 8Z',
   'victory-point':ACTION_PATHS.victory,
-  'equalize-rich':'M3 18h18M6 15V9m6 6V5m6 10v-4', 'equalize-poor':'M3 18h18M6 15v-3m6 3V9m6 6V5', 'swap-terrain':'M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4', earthquake:'M4 20 9 5l3 6 3-4 5 13M3 20h18', hibernate:'M5 17V8m0 6h14v3M8 14v-4h5a6 6 0 0 1 6 4M16 5h5l-5 4h5', 'controlled-roll':ACTION_PATHS.dice,
+  'equalize-rich':'M3 18h18M6 15V9m6 6V5m6 10v-4', 'equalize-poor':'M3 18h18M6 15v-3m6 3V9m6 6V5', 'swap-terrain':'M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4', earthquake:'M4 20 9 5l3 6 3-4 5 13M3 20h18', upgrade:'M4 20h16M6 20V10l6-6 6 6v10M12 15V8m-3 3 3-3 3 3', missile:'M12 3c4 3 5 7 4 11l-4 3-4-3C7 10 8 6 12 3ZM9 17l-2 4m8-4 2 4M12 8v3', hibernate:'M5 17V8m0 6h14v3M8 14v-4h5a6 6 0 0 1 6 4M16 5h5l-5 4h5', 'controlled-roll':ACTION_PATHS.dice,
 };
 
 export function developmentHelp(card:Development, pirate=false, coop=false):string {
@@ -66,6 +66,8 @@ export function developmentHelp(card:Development, pirate=false, coop=false):stri
   'equalize-poor':'若你的资源手牌比全场最多者少不超过4张，所有玩家随机弃资源牌至全场最少资源手牌数（以使用前为准）。',
   'swap-terrain':'永久交换两个产资源地块的资源类型；数字和棋子保持原位。',
   earthquake:'选择一个陆地六边形，摧毁其边界上的全部道路；每条被摧毁的道路向其所有者返还一张随机木材或砖块。',
+  upgrade:'支付1张小麦和1张矿石，选择自己的一个村庄，将其升级为城市；须有可用城市棋子。',
+  missile:'选择任意一个城市（包括自己的），将其变为该城市所有者的村庄；该玩家立即获得1张小麦和2张矿石。即使村庄棋子不足也可执行。',
   hibernate:'选择另一名玩家：其下一回合仍正常掷骰并结算产出，但随后跳过行动。若掷出7，仍按通常规则弃牌；由施放者选择盗贼目的地，系统从该地合法目标中随机选择一名受害者，并将随机1张资源牌交给冬眠玩家。',
   'controlled-roll':'在你掷骰前，选择2、3、4、5、9、10、11或12；随后按所选总点数完成掷骰。',
   'victory-point':coop ? '隐藏的1点胜利点；合作模式的胜利由订单完成情况决定。' : '隐藏的1点胜利点；你在自己的回合宣告胜利时计入。',

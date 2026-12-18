@@ -292,6 +292,9 @@ select{max-width:100%}button{min-height:44px}button:focus-visible,input:focus-vi
  pointer-events:none;
  animation:turn-alert-pop .2s ease-out forwards;
 }
+.activity-alert.activity-development{top:18%;width:min(65%,25rem)}
+.activity-resource{display:inline-flex;align-items:center;gap:.25rem;font-weight:800;text-transform:capitalize}
+.activity-resource .icon{width:1.4rem;height:1.4rem}
 .activity-alert.player-1{--turn-alert-color:#2868b2}
 .activity-alert.player-2{--turn-alert-color:#c74a42}
 .activity-alert.player-3{--turn-alert-color:#f27ebd}

@@ -8,13 +8,13 @@ import { updateLongestRoute } from '../src/game/rules/build.ts';
 const hand=(n=0)=>({lumber:n,brick:0,wool:0,grain:0,ore:0});
 function game(card?:Development):GameState {
  const s=createGame(7,['a','b','c'],undefined,{rules:{catchUp:false,ships:false,richmanCards:true}});
- s.currentSeat=0;s.phase='action';s.turn=3;if(card)s.players[0].cards=[{type:card,boughtTurn:2}];return s;
+ s.currentSeat=0;s.phase='action';s.turn=3;if(card==='hibernate')s.richmanDeckVersion=1;if(card)s.players[0].cards=[{type:card,boughtTurn:2}];return s;
 }
 const play=(s:GameState,card:Exclude<Development,'victory-point'>,extra:object={})=>applyEconomyCommand(s,{type:'play-card',playerId:'a',card,...extra},()=>0);
 const size=(s:GameState)=>s.players.map(p=>RESOURCES.reduce((n,r)=>n+p.hand[r],0));
 test('optional deck and disabled cards',()=>{
- const s=game();assert.equal(s.deck.length,25);assert.equal(s.deck.filter(c=>c==='knight').length,12);
- for(const c of ['monopoly','equalize-rich','equalize-poor','swap-terrain','earthquake','hibernate','controlled-roll'])assert.equal(s.deck.filter(x=>x===c).length,1);
+ const s=game();assert.equal(s.deck.length,25);assert.equal(s.deck.filter(c=>c==='knight').length,11);
+ for(const c of ['monopoly','equalize-rich','equalize-poor','swap-terrain','earthquake','controlled-roll','upgrade','missile'])assert.equal(s.deck.filter(x=>x===c).length,1);
  const classic=createGame(7,['a','b']);assert.equal(classic.deck.filter(c=>c==='knight').length,14);
  s.rules!.richmanCards=false;for(const card of ['equalize-rich','equalize-poor','swap-terrain','earthquake','hibernate','controlled-roll'] as const){s.players[0].cards=[{type:card,boughtTurn:1}];assert.throws(()=>play(s,card,{hexId:s.board.hexes[0].hexId}));}
 });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame } from '../src/game/rules/state.ts';
+import { developmentDeck } from '../src/game/rules/development-stock.ts';
 import { applyEconomyCommand } from '../src/game/rules/economy.ts';
 import { createActionAvailabilityReader } from '../src/game/ui/action-availability.ts';
 import { validateSavedBoard, validateRichmanState } from '../src/game/network/recovery.ts';
@@ -30,6 +31,7 @@ test('sleeping roll animates once after turn advance, including the next roll',(
 
 test('saved pending Richman effects reject corrupted actors and totals',()=>{
  const s=createGame(2,['a','b'],undefined,{rules:{catchUp:false,ships:false,richmanCards:true}});
+ s.richmanDeckVersion=1;s.deck=developmentDeck(true,1);
  s.currentSeat=0;s.phase='roll';s.playedDevelopment=true;s.pendingControlledRoll=9;s.sleepMarks={b:'a'};
  assert.doesNotThrow(()=>validateRichmanState(s));
  for(const invalid of [7,6,13]){s.pendingControlledRoll=invalid;assert.throws(()=>validateRichmanState(s));}

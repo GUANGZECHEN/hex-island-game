@@ -79,7 +79,7 @@ test('public activity announces the actual Hibernate target once for players and
 
 test('all public player and spectator projections announce the same Hibernate target',()=>{
  const before=createGame(24680,['caster','target','third'],undefined,{rules:{catchUp:false,ships:false,richmanCards:true}});
- before.phase='action';before.turn=10;before.currentSeat=0;before.players[0].cards=[{type:'hibernate',boughtTurn:0}];
+ before.richmanDeckVersion=1;before.phase='action';before.turn=10;before.currentSeat=0;before.players[0].cards=[{type:'hibernate',boughtTurn:0}];
  const after=applyEconomyCommand(before,{type:'play-card',playerId:'caster',card:'hibernate',targetPlayerId:'target'});
  const views=[
   projectState(before,'caster',0,'hibernate').public,projectState(after,'caster',1,'hibernate').public,
@@ -150,4 +150,21 @@ test('public pirate activity reports trade closure only when the pirate moves',(
  const next={...previous,phase:'action',board:{...previous.board,piratePortEdgeId:'east'}};
  assert.equal(derivePublicActivity(previous,next),'Player 1 moved the pirate. Trading at the occupied port is blocked.');
  assert.equal(derivePublicActivity(next,next),null);
+});
+
+test('typed card activity takes priority over building changes and names its resource',()=>{
+ const before=createGame(42,['actor','other'],undefined,{rules:{catchUp:false,ships:false,richmanCards:true}});
+ before.phase='action';before.turn=5;before.currentSeat=0;before.players[0].cards=[{type:'monopoly',boughtTurn:0}];
+ const after=applyEconomyCommand(before,{type:'play-card',playerId:'actor',card:'monopoly',resource:'ore'});
+ const previous=projectSpectatorState(before,0,'cards').public as unknown as PublicActivityState;
+ const next=projectSpectatorState(after,1,'cards').public as unknown as PublicActivityState;
+ assert.equal(derivePublicActivity(previous,next),'actor played Monopoly with ore.');
+ assert.equal(derivePublicActivity(next,next),null);
+});
+
+test('targeted card notices identify their card without matching words in player names',()=>{
+ for(const card of ['upgrade','missile'] as const){
+  assert.equal(playedDevelopment(`Alice played ${card==='upgrade'?'Upgrade':'Missile'} targeting Alice.`),card);
+  assert.equal(playedDevelopment(`Alice played ${card==='upgrade'?'Upgrade':'Missile'} targeting played Knight.`),card);
+ }
 });

@@ -1,3 +1,5 @@
+import { validateDevelopmentMetadata } from './recovery.ts';
+import type { GameState } from '../rules/state.ts';
 import { RoomClient, RoomError, type CheckpointMeta, type StoredCheckpoint } from '../../rooms';
 import { HostSession } from './session';
 import type { projectState, projectSpectatorState } from './authority';
@@ -16,7 +18,7 @@ export interface RoomTableLobby {
  started:boolean; recovering:boolean; spectators:number;
  seats:Array<{id:string;name:string;connected:boolean;ready:boolean}>;
 }
-type Callbacks = { snapshot:(value:Snapshot,playerId:string)=>void; status:(message:string)=>void; clock?:(clock:TurnClockSnapshot|null)=>void; timedOut?:(playerId:string)=>void; discardPending?:()=>void; reset?:()=>void; enterRoom?:()=>void; lobby?:(view:RoomTableLobby)=>void; musicState?:(value:RoomMusicState)=>void;
+type Callbacks = { snapshot:(value:Snapshot,playerId:string,metadata:{baseline:boolean})=>void; status:(message:string)=>void; clock?:(clock:TurnClockSnapshot|null)=>void; timedOut?:(playerId:string)=>void; discardPending?:()=>void; reset?:()=>void; enterRoom?:()=>void; lobby?:(view:RoomTableLobby)=>void; musicState?:(value:RoomMusicState)=>void;
  musicFrame?:(frame:RoomMusicFrame)=>void; musicSubscribers?:(hasSubscribers:boolean,bus:RoomMusicBus)=>void; musicReset?:()=>void;
 };
 export type RoomMusicState = {role:'host'|'guest'|null; offered:boolean};
@@ -57,6 +59,7 @@ const loadRoom=():SavedRoom|null=>{
 /** Bind a host-only authority to authenticated Cloudflare room relays. */
 export function initializeNetwork(callbacks:Callbacks):BrowserGame {
  let role:'host'|'guest'|null=null,host:HostSession|null=null,client:RoomClient,playerId='',room='',gameId='',counter=0,hostReady=false,open=false,spectator=false;
+ let baselinePending=false;
  let acceptedGameId='',acceptedRevision=-1,awaitingSnapshot=false,syncAttempts=0,syncTimer:number|null=null;
  let recoveryMode=false,recoveryItems:CheckpointMeta[]=[],pendingResumeId='',bootstrapCheckpointId='',lastLobbySeats:Array<{id?:unknown;name?:unknown;connected?:unknown;ready?:unknown}>=[],gameFinished=false;
  const pendingHostMessages:Array<{id:string;text:string}>=[];
@@ -106,6 +109,7 @@ export function initializeNetwork(callbacks:Callbacks):BrowserGame {
  const clearSyncTimer=()=>{if(syncTimer!==null){window.clearTimeout(syncTimer);syncTimer=null;}};
  const setSynchronizing=(value:boolean,message?:string)=>{
   awaitingSnapshot=value;
+  if(value)baselinePending=true;
   document.body.classList.toggle('network-resyncing',value);
   el('game').setAttribute('aria-busy',String(value));
   if(message)status(message);
@@ -219,7 +223,7 @@ export function initializeNetwork(callbacks:Callbacks):BrowserGame {
   if(x.type==='clock-timeout'&&typeof (x.data as {playerId?:unknown}|null)?.playerId==='string')callbacks.timedOut?.((x.data as {playerId:string}).playerId);
   if(x.type==='abort'){callbacks.reset?.();acceptedGameId='';acceptedRevision=-1;gameId='';gameFinished=false;networkResetForResume();clearSafe(gameKey(room));status('Game ended. Choose the next map and mode in this room.');}
   if(x.type==='checkpoint-clear')client.clearCheckpoints();
-  if(x.type==='snapshot'&&x.data){const snapshot=x.data as Snapshot;gameId=snapshot.gameId;gameFinished=snapshot.public.phase==='finished';callbacks.snapshot(snapshot,'Player 1');}
+  if(x.type==='snapshot'&&x.data){const snapshot=x.data as Snapshot;gameId=snapshot.gameId;gameFinished=snapshot.public.phase==='finished';callbacks.snapshot(snapshot,'Player 1',{baseline:false});}
   if(x.type==='discard-pending')callbacks.discardPending?.();
   if(x.type==='checkpoint'&&x.data&&Number.isSafeInteger(x.revision)&&Number.isSafeInteger(x.round)&&typeof x.replace==='boolean'){
    try{client.saveCheckpoint(JSON.stringify(x.data),Number(x.revision),Number(x.round),x.replace);}catch{status('Game continues, but the recovery checkpoint could not be saved.');}
@@ -346,11 +350,13 @@ export function initializeNetwork(callbacks:Callbacks):BrowserGame {
    else if(message.type==='discard-pending'&&playerId&&!spectator){callbacks.discardPending?.();status('Discard submitted. Waiting for the other players.');}
    else if(message.type==='snapshot'&&(playerId||spectator)){
     const snapshot=message.data as Snapshot;
+    try{validateDevelopmentMetadata(snapshot.public as unknown as GameState);}catch{return;}
     if(snapshot?.protocol===1&&typeof snapshot.gameId==='string'&&Number.isSafeInteger(snapshot.revision)){
      if(acceptedGameId&&snapshot.gameId!==acceptedGameId){if(awaitingSnapshot)requestSync();return;}
      if(snapshot.revision<acceptedRevision){if(awaitingSnapshot)requestSync();return;}
+     const baseline=baselinePending||acceptedRevision<0;baselinePending=false;
      acceptedGameId=snapshot.gameId;acceptedRevision=snapshot.revision;gameId=snapshot.gameId;gameFinished=snapshot.public.phase==='finished';saveSyncPoint(snapshot);
-     clearSyncTimer();syncAttempts=0;setSynchronizing(false);callbacks.snapshot(snapshot,spectator?'':playerId);status(spectator?'Watching live game as spectator.':`Connected as ${playerId}.`);
+     clearSyncTimer();syncAttempts=0;setSynchronizing(false);callbacks.snapshot(snapshot,spectator?'':playerId,{baseline});status(spectator?'Watching live game as spectator.':`Connected as ${playerId}.`);
     }
    }
    else if(message.type==='error'||message.type==='rejection'){status(`Room action rejected: ${String((message.data as {code?:string})?.code??message.data)}`);el<HTMLSelectElement>('room-role').value=spectator?'spectator':'player';}

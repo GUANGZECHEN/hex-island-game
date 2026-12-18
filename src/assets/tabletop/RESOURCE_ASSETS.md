@@ -2,6 +2,42 @@
 
 Created for the Product Owner-approved player-panel and resource-card art upgrade on 2026-12-10 (Asia/Shanghai).
 
+## Current W3/G2 selection (2026-12-19)
+
+The Product Owner selected W3 (a compact ivory fleece roll with a wide plain tan paper band) and G2 (exactly two crossed golden wheat ears) from comparison sheet `exec-4a404b6d-906d-4633-bbb0-cbb3ec6e5c13.png`. These replace the original wool and wheat art; the original production records below remain historical provenance. Compact SVG resource fallbacks and board/port glyphs follow the same selected motifs.
+
+Each selected asset was recreated through its own built-in imagegen reference edit. W3 received a further imagegen alpha-edge cleanup. G2 uses its first generated output; an attempted edge-cleanup revision was not selected. Delivery processing only resizes and encodes the generated pixels to 512 × 512 RGBA WebP at quality 88, retaining transparency. No text is baked into the art.
+
+| Runtime asset | Selected source PNG | Bytes | SHA-256 |
+| --- | --- | ---: | --- |
+| wool.webp | exec-15d1c700-17fb-4435-95b0-97a24c920908.png | 28824 | `282eb256cf746fb2964bed6199efa4bdad2259badb1a01585d71df1f76992b58` |
+| wheat.webp | exec-7cd443c2-bc5f-40fa-9e19-47bd2f9dd8ba.png | 54198 | `e7f2eabc56c63dfa20afa79af3f5706885adf032fc4dfa9285adc767bb0181d0` |
+
+### W3 recreation prompt
+
+```text
+Use case: precise-object-edit. Asset type: production resource icon for the existing cozy tabletop browser game. The reference is the approved comparison sheet; the user selected ONLY W3, the large sheep-wool roll in the UPPER RIGHT. Recreate that chosen W3 object faithfully as ONE isolated icon: a horizontal gently angled compact roll of soft ivory sheep fleece, fluffy broad curled wool at the two ends, one wide simple warm tan kraft-paper band wrapped around the middle, no printing. Match the exact warm painterly tactile appearance, proportions and material of the W3 concept. Square 1024 by 1024 image, TRUE transparent background with clean alpha edges, object centered occupying about 84 percent of the canvas with generous uncut margin, slight three-quarter view. Keep the cream wool distinguishable against a light UI through subtle taupe/cool-gray creases and a clear soft silhouette. No sheep face or animal, no yarn ball, no other reference objects, no comparison sheet, no small repeated thumbnail, no W3 text, no lettering, no frame, no background, no broad cast shadow. A tiny contained contact shadow is okay. Preserve the selected W3 design; avoid glossy plastic and over-yellow pastry-like material.
+```
+
+Initial W3 source: `exec-89170e69-8469-4162-98ad-3e8cb3f34c3b.png`.
+
+### W3 final edge-cleanup prompt
+
+```text
+Use case: precise-object-edit. Carefully clean ONLY the cutout boundary of this already approved W3 wool-roll icon. Preserve the exact object, silhouette, position, paper-band shape, ivory wool curls, colors, lighting and painterly texture. Remove every isolated red/yellow/green pixel fleck and colored matte fringe around or just outside the silhouette. There must be NO colored dots, neon outlines, random debris or colored anti-aliasing. Use an exceptionally clean smooth natural ivory/tan boundary with proper transparent anti-aliasing; any exterior wisps must be ivory and attached to the object. TRUE transparent background. Keep the entire original square composition and generous margins. Do not add a shadow, background, text, objects or redesign. All fully exterior pixels must be alpha zero. The output will be a polished production game icon on a light UI.
+```
+
+### G2 final recreation prompt
+
+```text
+Use case: precise-object-edit. Asset type: production resource icon for the existing cozy tabletop browser game. The reference is the approved comparison sheet; the user selected ONLY G2, the two crossed wheat ears in the LOWER MIDDLE. Recreate that chosen G2 object faithfully as ONE isolated icon: exactly two gracefully crossed honey-gold ripe wheat ears on long slender golden stems, the left ear taller, naturally tapered large distinct kernels, modest fine awns and soft painterly highlights, no binding cord, no extra third ear. Match G2's shape and warm refined hand-painted tabletop illustration. Square 1024 by 1024 image, TRUE transparent background with clean alpha edges, centered object occupying about 84 percent of canvas and every tip/stem fully visible. Strong clean silhouette readable at32pixels, natural matte gold and ochre rather than metal or orange plastic. No scene, leaves, other comparison specimens, thumbnail, G2 label, text, letters, logo, watermark, frame, or background.
+```
+
+Both selected originals were visually inspected, and the derivative dimensions, alpha range, byte sizes and checksums were verified. Their live usage is covered by the existing browser acceptance gates.
+
+## Original December 10 asset records
+
+
 ## Provenance
 
 - Method: built-in `image_gen` reference-based image extraction/recreation, one call per final asset.

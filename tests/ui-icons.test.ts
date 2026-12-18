@@ -6,7 +6,7 @@ test('the five resources and common actions have distinct local SVG paths',()=>{
  assert.deepEqual(Object.keys(RESOURCE_PATHS).sort(),['brick','grain','lumber','ore','wool']);
  assert.equal(new Set(Object.values(RESOURCE_PATHS)).size,5);assert.ok(DESERT_PATH.length>10);
  for(const name of ['dice','road','settlement','city','card','hand','trade','victory','end'] as const)assert.ok(ACTION_PATHS[name]);
- assert.deepEqual(Object.keys(DEVELOPMENT_PATHS).sort(),['controlled-roll','earthquake','equalize-poor','equalize-rich','hibernate','invention','knight','monopoly','road-building','swap-terrain','victory-point']);assert.equal(new Set(Object.values(DEVELOPMENT_PATHS)).size,11);
+ assert.deepEqual(Object.keys(DEVELOPMENT_PATHS).sort(),['controlled-roll','earthquake','equalize-poor','equalize-rich','hibernate','invention','knight','missile','monopoly','road-building','swap-terrain','upgrade','victory-point']);assert.equal(new Set(Object.values(DEVELOPMENT_PATHS)).size,13);
 });
 test('desert uses a local SVG icon',()=>{
  class Element { attributes=new Map<string,string>();children:Element[]=[];className='';setAttribute(k:string,v:string){this.attributes.set(k,v);}append(...items:Element[]){this.children.push(...items);} }
@@ -33,12 +33,9 @@ test('development chips expose card type, count and new-card state',()=>{
 });
 
 
-test('wool uses an outline-only fleece glyph and B3 settlement/city artwork stays local SVG path data',()=>{
- assert.match(RESOURCE_PATHS.wool,/M7 18\.5/);
- assert.ok(RESOURCE_PATHS.wool.length>120);
- assert.equal(RESOURCE_PATHS.wool.match(/[Mm]/g)?.length,1);
- assert.ok(!RESOURCE_PATHS.wool.includes('M9 11.5'));
- assert.ok(!RESOURCE_PATHS.wool.includes('M20.2 12.2h.01'));
+test('wool and grain use distinct compact roll and crossed-ear glyphs and B3 settlement/city artwork stays local SVG path data',()=>{
+ assert.match(RESOURCE_PATHS.wool,/M12 7v10m3-10v10/);
+ assert.match(RESOURCE_PATHS.grain,/M5 20 18 4M19 20 6 4/);
  assert.deepEqual(Object.keys(BOARD_BUILDING_PATHS).sort(),['city','settlement']);
  for(const kind of ['settlement','city'] as const){
   assert.ok(BOARD_BUILDING_PATHS[kind].shell.length>10);

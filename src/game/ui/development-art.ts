@@ -11,6 +11,8 @@ const developmentArt = {
   'equalize-poor': new URL('../../assets/tabletop/dev-equalize-poor.webp', import.meta.url).href,
   'swap-terrain': new URL('../../assets/tabletop/dev-swap-terrain.webp', import.meta.url).href,
   earthquake: new URL('../../assets/tabletop/dev-earthquake.webp', import.meta.url).href,
+  upgrade: new URL('../../assets/tabletop/dev-upgrade.webp', import.meta.url).href,
+  missile: new URL('../../assets/tabletop/dev-missile.webp', import.meta.url).href,
   hibernate: new URL('../../assets/tabletop/dev-hibernate.webp', import.meta.url).href,
   'controlled-roll': new URL('../../assets/tabletop/dev-controlled-roll.webp', import.meta.url).href,
   'victory-point': new URL('../../assets/tabletop/dev-victory.webp', import.meta.url).href,

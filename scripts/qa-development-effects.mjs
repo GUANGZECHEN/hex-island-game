@@ -1,0 +1,60 @@
+// Disposable fixture checks visible animation phases without changing game rules.
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+import {readFile,writeFile,rm,mkdir} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {setTimeout as delay} from 'node:timers/promises';
+import {join} from 'node:path';
+const root=process.env.GAME_SOURCE_ROOT||process.cwd(),source='src/__effects-qa.ts',html='__effects-qa.html',base='http://127.0.0.1:4197/hex-island-game/';
+const fixture=`
+import {createIslandBoard as effectGeometry} from './game/board/geometry.ts';
+(window as any).__effectsFixture={
+ play(card:Development){
+  clearDevelopmentQueue();remote=null;projection=null;localBotIds.clear();
+  const s=createGame(24680,['Player 1','Player 2','Player 3'],()=>0,{rules:{catchUp:false,ships:false,richmanCards:true}});s.currentSeat=0;s.turn=10;s.phase='action';s.players[0].cards=[{type:card,boughtTurn:0}];
+  const geometry=effectGeometry(s.board.layout,s.board.version);const hex=geometry.hexes[0];const vertex=hex.vertexIds[0];
+  if(card==='earthquake'){for(const edge of hex.edgeIds.slice(0,2))s.roads[edge]='Player 2';}
+  if(card==='upgrade'||card==='missile'){s.buildings[vertex]={playerId:card==='upgrade'?'Player 1':'Player 2',kind:card==='upgrade'?'settlement':'city'};s.players[0].hand.grain=1;s.players[0].hand.ore=1;}
+  state=s;viewer='Player 1';el('game').hidden=false;el('pass').hidden=true;render();
+  const command:any={type:'play-card',playerId:'Player 1',card};if(card==='swap-terrain')command.hexIds=s.board.hexes.filter(h=>h.resource).slice(0,2).map(h=>h.hexId);if(card==='earthquake')command.hexId=hex.id;if(card==='upgrade'||card==='missile')command.vertexId=vertex;
+  const next=applyEconomyCommand(s,command);queueDevelopment(s,next);state=next;render();return {vertex,hex:hex.id,hexIds:command.hexIds};
+ },
+ queued(){
+  clearDevelopmentQueue();remote=null;projection=null;localBotIds.clear();const s=createGame(24680,['Player 1','Player 2','Player 3'],()=>0,{rules:{catchUp:false,ships:false,richmanCards:true}});s.currentSeat=0;s.turn=10;s.phase='action';s.players[0].cards=[{type:'earthquake',boughtTurn:0},{type:'missile',boughtTurn:0}];const h=effectGeometry(s.board.layout,s.board.version).hexes[0],vertex=h.vertexIds[0];s.roads[h.edgeIds[0]]='Player 2';s.buildings[vertex]={playerId:'Player 2',kind:'city'};state=s;viewer='Player 1';el('game').hidden=false;el('pass').hidden=true;render();
+  const first=applyEconomyCommand(s,{type:'play-card',playerId:'Player 1',card:'earthquake',hexId:h.id});const between=structuredClone(first);between.playedDevelopment=false;const second=applyEconomyCommand(between,{type:'play-card',playerId:'Player 1',card:'missile',vertexId:vertex});queueDevelopment(s,first);queueDevelopment(first,second);state=second;render();return {vertex,edge:h.edgeIds[0]};
+ }, cancel(){clearDevelopmentQueue();render();}
+};`;
+let server,browser;
+try{
+ const ui=await readFile(join(root,'src/game-ui.ts'),'utf8'),index=await readFile(join(root,'index.html'),'utf8');await writeFile(join(root,source),ui+'\n'+fixture);await writeFile(join(root,html),index.replace('/src/game-ui.ts','/'+source));
+ server=spawn(process.execPath,[join(root,'node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port','4197','--strictPort'],{cwd:root,stdio:'ignore'});
+ let ready=false;for(let i=0;i<100;i++){try{if((await fetch(base+html)).ok){ready=true;break;}}catch{}await delay(100);}assert.ok(ready,'fixture server started');
+ browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});
+ for(const renderer of ['2d','3d']){
+  const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'no-preference'});const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+  await page.goto(base+html+'?qa3d=1'+(renderer==='2d'?'&renderer=2d':''),{waitUntil:'networkidle'});
+  for(const [card,phases] of [['swap-terrain',['flash-one','flash-gap','flash-two','flight']],['earthquake',['flash-one','flash-gap','flash-two','crack']],['upgrade',['flash-one','flash-gap','flash-two','transform']],['missile',['fall','explosion','smoke']]]){
+   await page.evaluate(()=>{window.__effectTrace=[];window.__effectTracing=true;const sample=()=>{if(!window.__effectTracing)return;const d=window.__hex3D?.inspect()?.developmentEffect,svg=document.querySelector('svg.island-board');window.__effectTrace.push({d,phase:svg?.dataset.developmentPhase,flight:[...document.querySelectorAll('[data-development-flight]')].map(x=>({transform:x.getAttribute('transform'),display:getComputedStyle(x).display})),fragments:[...document.querySelectorAll('[data-development-fragment]')].map(x=>({opacity:getComputedStyle(x).opacity,display:getComputedStyle(x).display,transform:x.getAttribute('transform')})),missile:document.querySelector('[data-development-missile]')?.getAttribute('transform'),replacement:document.querySelector('[data-development-replacement]')?getComputedStyle(document.querySelector('[data-development-replacement]')).display:null,smoke:document.querySelector('[data-development-smoke]')?getComputedStyle(document.querySelector('[data-development-smoke]')).opacity:null});requestAnimationFrame(sample);};requestAnimationFrame(sample);});
+   const ids=await page.evaluate(card=>window.__effectsFixture.play(card),card);
+   if(renderer==='3d'){const actual=await page.evaluate(()=>window.__hex3D.inspect().mode);assert.notEqual(actual,'2d','3D renderer available');}
+   const longPhase=({ 'swap-terrain':'flight',earthquake:'crack',upgrade:'transform',missile:'smoke' })[card];await page.waitForFunction(phase=>window.__hex3D.inspect().developmentPhase===phase,longPhase,{timeout:4000});await mkdir(join(root,'richman-evidence'),{recursive:true});await page.screenshot({path:join(root,'richman-evidence',`effects-${renderer}-${longPhase}.png`)});
+   await page.waitForFunction(()=>window.__hex3D.inspect().developmentPhase==null,null,{timeout:4000});
+   const trace=await page.evaluate(()=>{window.__effectTracing=false;return window.__effectTrace;});
+   for(const phase of phases)assert.ok(trace.some(x=>(renderer==='2d'?x.phase:x.d?.phase)===phase),`missing ${renderer} ${card} ${phase}`);
+   if(renderer==='2d'){
+    if(card==='swap-terrain'){const frames=trace.filter(x=>x.phase==='flight');assert.ok(new Set(frames.map(x=>x.flight[0]?.transform)).size>2,'terrain moves');}
+    if(card==='earthquake'){const frames=trace.filter(x=>x.phase==='crack');assert.ok(new Set(frames.map(x=>x.fragments[0]?.opacity)).size>2,'road fades');}
+    if(card==='missile'){const frames=trace.filter(x=>x.phase==='fall');assert.ok(new Set(frames.map(x=>x.missile)).size>2,'missile falls');assert.ok(trace.some(x=>x.phase==='smoke'&&Number(x.smoke)<.9&&x.replacement!=='none'),'smoke fades over settlement');}
+   }else{
+    if(card==='swap-terrain'){const f=trace.filter(x=>x.d?.phase==='flight');assert.ok(new Set(f.map(x=>JSON.stringify(x.d.terrain[0]?.position))).size>2,'terrain moves');const token=f.filter(x=>x.d.terrain[0]?.token).map(x=>x.d.terrain[0].token);if(token.length>1)assert.ok(token.every(p=>Math.hypot(p[0]-token[0][0],p[1]-token[0][1],p[2]-token[0][2])<1e-5),'number token stays fixed');}
+    if(card==='earthquake'){const f=trace.filter(x=>x.d?.phase==='crack');assert.ok(f.some(x=>x.d.roads.every(r=>!r.visible)&&x.d.fragments.some(r=>r.visible)));assert.ok(new Set(f.map(x=>x.d.fragments[0]?.opacity)).size>2,'fragments fade');}
+    if(card==='upgrade')assert.ok(trace.some(x=>x.d?.phase==='transform'&&!x.d.building?.visible&&x.d.replacement?.visible));
+    if(card==='missile'){const f=trace.filter(x=>x.d?.phase==='fall');assert.ok(new Set(f.map(x=>x.d.projectile?.height)).size>2,'missile falls');assert.ok(trace.some(x=>x.d?.phase==='smoke'&&!x.d.building?.visible&&x.d.replacement?.visible));}
+   }
+   if(renderer==='2d'&&(card==='upgrade'||card==='missile'))assert.equal(await page.locator(`[data-vertex-id="${ids.vertex}"]`).first().getAttribute('data-building-kind'),card==='upgrade'?'city':'settlement');
+  }
+  const queued=await page.evaluate(()=>window.__effectsFixture.queued());await page.waitForFunction(()=>window.__hex3D.inspect().developmentPhase==='fall',null,{timeout:6000});if(renderer==='2d'){assert.equal(await page.locator(`[data-vertex-id="${queued.vertex}"]`).first().getAttribute('data-building-kind'),'city');assert.equal(await page.locator(`[data-road-id="${queued.edge}"]`).count(),0);}else{const scene=await page.evaluate(()=>window.__hex3D.inspect());assert.equal(scene.buildings.find(([id])=>id===queued.vertex)[1].kind,'city');assert.ok(!scene.roads.includes(queued.edge));}await page.waitForFunction(()=>window.__hex3D.inspect().developmentPhase==null,null,{timeout:4000});
+  await page.evaluate(()=>window.__effectsFixture.play('missile')); await page.waitForFunction(()=>window.__hex3D.inspect().developmentPhase==='fall');await page.evaluate(()=>window.__effectsFixture.cancel());await page.waitForFunction(()=>window.__hex3D.inspect().developmentPhase==null);assert.deepEqual(errors,[]);await page.close();console.log(`${renderer}: development phases and cancellation passed`);
+ }
+ for(const config of [{name:'mobile',width:900,reducedMotion:'no-preference'},{name:'reduced',width:1280,reducedMotion:'reduce'}]){const page=await browser.newPage({viewport:{width:config.width,height:800},reducedMotion:config.reducedMotion});await page.goto(base+html+'?renderer=2d&qa3d=1',{waitUntil:'networkidle'});await page.evaluate(()=>window.__effectsFixture.play('missile'));if(config.name==='mobile')assert.equal(await page.evaluate(()=>window.__hex3D.inspect().developmentPhase),null);else await page.waitForFunction(()=>window.__hex3D.inspect().developmentPhase==null,null,{timeout:1000});await page.close();}
+} finally {await browser?.close();server?.kill('SIGTERM');await rm(join(root,source),{force:true});await rm(join(root,html),{force:true});}

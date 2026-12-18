@@ -1,8 +1,9 @@
+import { developmentTypes } from '../rules/development-stock.ts';
 import { validateHarborState } from '../rules/harbor.ts';
 import { robberVictims } from '../rules/turn.ts';
 import { validateOptionalRules } from '../rules/optional-rules.ts';
 import { RESOURCES, type GameState, type Hand } from '../rules/state.ts';
-import { boardPlayerRange, boardRequiresShips, isBoardLayout, type BoardLayout } from '../board/geometry.ts';
+import { boardPlayerRange, createIslandBoard, boardRequiresShips, isBoardLayout, type BoardLayout } from '../board/geometry.ts';
 import { generateBoardSetup, GENERATOR_VERSION } from '../board/setup.ts';
 
 export interface AuthorityRecovery {
@@ -78,10 +79,32 @@ export function validateSavedBoard(state:GameState, declared?:unknown):BoardLayo
 }
 
 /** Reject corrupted pending effects before restoring an authority checkpoint. */
+export function validateDevelopmentMetadata(state:GameState):void {
+ if(state.richmanDeckVersion!==undefined&&state.richmanDeckVersion!==1&&state.richmanDeckVersion!==2)throw new Error('Invalid deck version.');
+ if(state.richmanDeckVersion===2&&state.sleepMarks&&Object.keys(state.sleepMarks).length)throw new Error('Invalid v2 hibernation marks.');
+ const rich=!!state.rules?.richmanCards&&state.mode!=='harbor-coop';
+ if(state.richmanDeckVersion!==undefined&&!rich)throw new Error('Invalid deck version for rules.');
+ const allowed=developmentTypes(rich,state.richmanDeckVersion??1);
+ if(!Array.isArray(state.playedCards)||state.playedCards.some(card=>!allowed.includes(card)))throw new Error('Invalid played development card.');
+ const e=state.lastDevelopmentEffect;
+ if(e!==undefined){
+  const extras:Record<string,string[]>={monopoly:['resource'],'swap-terrain':['hexIds'],earthquake:['hexId','roads'],upgrade:['vertexId','targetPlayerId'],missile:['vertexId','targetPlayerId'],hibernate:['targetPlayerId'],knight:[],invention:[],'road-building':[],'equalize-rich':[],'equalize-poor':[],'controlled-roll':[]};
+  const fields=e&&extras[e.card];const keys=fields&&['sequence','turn','playerId','card',...fields].sort().join(',');
+  if(!fields||Object.keys(e).sort().join(',')!==keys||!Number.isSafeInteger(e.sequence)||e.sequence!==state.playedCards.length||state.playedCards[e.sequence-1]!==e.card||!Number.isSafeInteger(e.turn)||e.turn<0||e.turn>state.turn||!state.players.some(p=>p.id===e.playerId))throw new Error('Invalid development effect.');
+  if((e.card==='upgrade'&&e.targetPlayerId!==e.playerId)||((e.card==='upgrade'||e.card==='missile')&&e.vertexId&&state.buildings[e.vertexId]&&state.buildings[e.vertexId].playerId!==e.targetPlayerId))throw new Error('Invalid development effect owner.');
+  if((e.card==='monopoly'&&typeof e.resource!=='string')||((e.card==='upgrade'||e.card==='missile')&&(typeof e.vertexId!=='string'||typeof e.targetPlayerId!=='string'))||(e.card==='hibernate'&&typeof e.targetPlayerId!=='string')||(e.card==='swap-terrain'&&!Array.isArray(e.hexIds))||(e.card==='earthquake'&&(typeof e.hexId!=='string'||!Array.isArray(e.roads))))throw new Error('Invalid development effect target.');
+  if(e.resource!==undefined&&!['lumber','brick','wool','grain','ore'].includes(e.resource)||e.targetPlayerId!==undefined&&!state.players.some(p=>p.id===e.targetPlayerId)||e.vertexId!==undefined&&!createIslandBoard(state.board.layout,state.board.version).vertices.some(v=>v.id===e.vertexId)||e.hexId!==undefined&&!createIslandBoard(state.board.layout,state.board.version).hexes.some(h=>h.id===e.hexId)||e.hexIds!==undefined&&(!Array.isArray(e.hexIds)||e.hexIds.length!==2||e.hexIds[0]===e.hexIds[1]||e.hexIds.some(id=>!state.board.hexes.some(h=>h.hexId===id)))||e.roads!==undefined&&(!Array.isArray(e.roads)||e.roads.some(r=>!r||Object.keys(r).sort().join(',')!=='edgeId,playerId'||!state.players.some(p=>p.id===r.playerId)||!createIslandBoard(state.board.layout,state.board.version).edges.some(edge=>edge.id===r.edgeId))))throw new Error('Invalid development effect target.');
+ }
+}
+
 export function validateRichmanState(state:GameState):void {
+ validateDevelopmentMetadata(state);
+ const allowed=developmentTypes(!!state.rules?.richmanCards&&state.mode!=='harbor-coop',state.richmanDeckVersion??1);
+ if(!Array.isArray(state.deck)||state.deck.some(card=>!allowed.includes(card))||state.players.some(p=>!Array.isArray(p.cards)||p.cards.some(card=>!card||!allowed.includes(card.type))))throw new Error('Invalid saved development card.');
  const marks=state.sleepMarks;
  if(marks!==undefined){
   if(!marks||typeof marks!=='object'||Array.isArray(marks))throw new Error('Invalid saved hibernation marks.');
+  if(state.richmanDeckVersion===2&&Object.keys(marks).length)throw new Error('Invalid v2 hibernation marks.');
   const ids=new Set(state.players.map(p=>p.id));
   for(const [target,caster] of Object.entries(marks))if(!state.rules?.richmanCards||state.mode==='harbor-coop'||!ids.has(target)||typeof caster!=='string'||!ids.has(caster)||target===caster)throw new Error('Invalid saved hibernation marks.');
  }

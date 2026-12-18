@@ -1,3 +1,7 @@
+import { SvgDevelopmentEffect } from './svg-development.ts';
+import { developmentFrame } from './development-timeline.ts';
+import type { DevelopmentPlayEffect } from '../../rules/state.ts';
+import '../../../development-effects.css';
 import { ThreeBoardRenderer, type BoardCameraView } from './renderer.ts';
 import { staticBoardKey, svgBoardKey, type BoardSceneView } from './model.ts';
 import { BoardRollOverlay } from './roll-overlay.ts';
@@ -10,6 +14,8 @@ import '../../../target-feedback.css';
 /** Rendering strategy only. All state and target validation belong to the caller. */
 export class BoardRendererController {
   private instance: ThreeBoardRenderer | null = null;
+  private svgDevelopment: SvgDevelopmentEffect | null = null;
+  private activeDevelopment: { complete:()=>void } | null = null;
   private rollOverlay: BoardRollOverlay | null = null;
   private activeRoll: {event:RollPresentation; complete:()=>void; started:number; reduced:boolean} | null = null;
   private rememberedCamera: BoardCameraView | null;
@@ -22,27 +28,27 @@ export class BoardRendererController {
   private svgPiece?: (id: string, kind: PlacementKind) => SVGElement | null;
   private svgKey: string | null = null;
   private svgStaticKey: string | null = null;
-  constructor(private host: HTMLElement, private drawSVG: (legalTargets: readonly string[], existingSvg?:SVGSVGElement) => ((id: string, kind: PlacementKind) => SVGElement | null) | void, private choose: (id: string) => void, previousCamera: BoardCameraView | null = null) {
+  constructor(private host: HTMLElement, private drawSVG: (legalTargets: readonly string[], existingSvg?:SVGSVGElement, view?:BoardSceneView) => ((id: string, kind: PlacementKind) => SVGElement | null) | void, private choose: (id: string) => void, previousCamera: BoardCameraView | null = null) {
     this.rememberedCamera = previousCamera;
     const toggle = document.getElementById('board-render-toggle') as HTMLButtonElement;
     const reset = document.getElementById('board-view-reset') as HTMLButtonElement;
     const top = document.getElementById('board-view-top') as HTMLButtonElement;
     const touch = document.getElementById('board-adjust-view') as HTMLInputElement;
-    toggle.addEventListener('click', () => { this.preview.hover(null); this.rollOverlay?.dispose();this.rollOverlay=null; if (this.instance) this.rememberedCamera = this.instance.captureView(); this.explicit2D = !!this.instance; this.fallback = false; this.reason = ''; if (this.last) this.update(this.last); this.resumeRoll(); }, { signal: this.abort.signal });
+    toggle.addEventListener('click', () => { this.clearDevelopment(); this.preview.hover(null); this.rollOverlay?.dispose();this.rollOverlay=null; if (this.instance) this.rememberedCamera = this.instance.captureView(); this.explicit2D = !!this.instance; this.fallback = false; this.reason = ''; if (this.last) this.update(this.last); this.resumeRoll(); }, { signal: this.abort.signal });
     reset.addEventListener('click', () => this.instance?.resetView(), { signal: this.abort.signal });
     top.addEventListener('click', () => this.instance?.topView(), { signal: this.abort.signal });
     touch.addEventListener('change', () => this.instance?.setTouchAdjustment(touch.checked), { signal: this.abort.signal });
     this.bindSvgTargets();
     window.addEventListener('pagehide', () => this.dispose(), { once: true, signal: this.abort.signal });
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden || !this.activeRoll) return;
-      const complete=this.activeRoll.complete;
-      this.clearRoll();complete();
+      if (!document.hidden) return;
+      this.clearDevelopment();
+      if(this.activeRoll){const complete=this.activeRoll.complete;this.clearRoll();complete();}
     }, { signal: this.abort.signal });
     if (new URLSearchParams(location.search).has('qa3d')) {
       (window as unknown as Record<string, unknown>).__hex3D = {
         renderedFrames: () => this.instance?.renderedFrames ?? 0,
-        inspect: () => this.instance?.inspect() ?? { mode: '2d', reason: this.reason, highlightedTarget: this.preview.active, rollEffect: this.rollOverlay?.inspect()??null },
+        inspect: () => this.instance?.inspect() ?? { mode: '2d', reason: this.reason, highlightedTarget: this.preview.active, rollEffect: this.rollOverlay?.inspect()??null, developmentPhase:this.svgDevelopment?.inspect()?.phase??null, developmentEffect:this.svgDevelopment?.inspect()??null },
         point: (id: string) => this.instance?.targetPoint(id) ?? null,
         decorativePoint: (kind: string) => this.instance?.decorationPoint(kind) ?? null,
         loseContext: () => this.instance?.simulateContextLoss(),
@@ -130,6 +136,8 @@ export class BoardRendererController {
     if (id && isPlacement(kind)) this.svgPiece?.(id, kind);
   }
   update(view: BoardSceneView): void {
+    // Keep committed snapshots queued while the preceding visual is staged.
+    if(this.activeDevelopment){this.last=view;return;}
     // SVG redraw and renderer switches replace board children; keep live alerts.
     const alerts=Array.from(this.host.querySelectorAll<HTMLElement>('.turn-alert,.activity-alert,.victory-alert,.supplement-alert'));
     let resumeAfterFallback=false;
@@ -140,7 +148,7 @@ export class BoardRendererController {
         if (this.instance) this.instance.update(view);
         else {
           this.instance = new ThreeBoardRenderer(this.host, view, this.choose, reason => {
-            this.reason = reason; this.fallback = true;
+            this.reason = reason; this.fallback = true;this.clearDevelopment();
             queueMicrotask(() => { if (this.instance) this.rememberedCamera = this.instance.captureView(); this.instance?.dispose(); this.instance = null; if (this.last) this.update(this.last); this.resumeRoll(); });
           });
           this.instance.setTouchAdjustment((document.getElementById('board-adjust-view') as HTMLInputElement).checked);
@@ -157,7 +165,7 @@ export class BoardRendererController {
       const existing=this.host.querySelector<SVGSVGElement>('svg.island-board');
       const staticKey=staticBoardKey(view.board);
       if (key !== this.svgKey || !existing) {
-        this.svgPiece = this.drawSVG(view.legalTargets,existing&&staticKey===this.svgStaticKey?existing:undefined) || undefined;
+        this.svgPiece = this.drawSVG(view.legalTargets,existing&&staticKey===this.svgStaticKey?existing:undefined,view) || undefined;
         this.svgKey = key; this.svgStaticKey=staticKey;
       }
       this.paintSVG();
@@ -173,6 +181,19 @@ export class BoardRendererController {
     const label = document.getElementById('board-render-mode')!; label.textContent = active ? '3D · Middle drag to orbit' : this.reason || '2D compatibility view';
     for(const alert of alerts)if(!alert.isConnected)this.host.append(alert);
     this.host.dispatchEvent(new Event('board-layout-ready'));
+  }
+  /** The snapshots are authoritative; this only stages their presentation. */
+  playDevelopment(effect:DevelopmentPlayEffect, before:BoardSceneView, after:BoardSceneView, onComplete:()=>void):void {
+    this.clearDevelopment();
+    const latest=this.last;this.update(before);this.last=latest??after;
+    const active={complete:onComplete};this.activeDevelopment=active;
+    const finish=()=>{if(this.activeDevelopment!==active)return;this.activeDevelopment=null;this.svgDevelopment=null;const latest=this.last;this.update(after);this.last=latest;active.complete();if(!this.activeDevelopment&&this.last)this.update(this.last);};
+    if(document.hidden||window.innerWidth<=1100||!developmentFrame(effect.card,0)){finish();return;}
+    if(this.instance)this.instance.playDevelopment(effect,finish);
+    else {const svg=this.host.querySelector<SVGSVGElement>('svg.island-board');if(!svg){finish();return;}this.svgDevelopment=new SvgDevelopmentEffect(svg,effect,finish,window.matchMedia('(prefers-reduced-motion: reduce)').matches);}
+  }
+  clearDevelopment():void {
+    const active=this.activeDevelopment;if(!active)return;this.activeDevelopment=null;this.svgDevelopment?.dispose();this.svgDevelopment=null;this.instance?.clearDevelopment();if(this.last)this.update(this.last);queueMicrotask(active.complete);
   }
   /** Gameplay state is already committed before this local display event arrives. */
   playRoll(event: RollPresentation, onComplete:()=>void):void {
@@ -191,5 +212,5 @@ export class BoardRendererController {
   clearRoll():void {this.activeRoll=null;this.rollOverlay?.dispose();this.rollOverlay=null;this.instance?.stopRoll();}
   resetCamera(): void { this.instance?.resetView(); }
   cameraView(): BoardCameraView | null { return this.instance?.captureView() ?? this.rememberedCamera; }
-  dispose(): void { this.svgPiece = undefined; this.activeRoll=null; this.rememberedCamera = this.cameraView(); this.rollOverlay?.dispose();this.rollOverlay=null;this.instance?.dispose(); this.instance = null; this.abort.abort(); }
+  dispose(): void { this.clearDevelopment();this.svgPiece = undefined; this.activeRoll=null; this.rememberedCamera = this.cameraView(); this.rollOverlay?.dispose();this.rollOverlay=null;this.instance?.dispose(); this.instance = null; this.abort.abort(); }
 }

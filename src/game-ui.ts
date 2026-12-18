@@ -25,6 +25,8 @@ import { shipActionAvailability, shipActionLabel } from './game/ui/ship-action.t
 import { SHIP_COST, shipsRemaining, usesHarborShips } from './game/rules/build.ts';
 import { describeRoll, isNewRoll, type RollPresentation } from './game/board/three/roll-presentation';
 import { stableBoardFitHeight } from './game/ui/board-fit';
+import type { BoardSceneView } from './game/board/three/model';
+import type { DevelopmentPlayEffect } from './game/rules/state';
 import type { BoardCameraView } from './game/board/three/renderer';
 import { ACTION_PATHS, DEVELOPMENT_LABELS, DEVELOPMENT_PATHS, attachDevelopmentHelp, developmentChip, developmentIcon, icon, resourceChip, resourceIcon, type ActionIcon } from './game/ui/icons';
 import { illustratedDevelopmentIcon } from './game/ui/development-art.ts';
@@ -194,7 +196,7 @@ const localOptionalRules=()=>({catchUp:localMode()==='classic'&&el<HTMLInputElem
 const byId=(id:string)=>state!.players.find(p=>p.id===id)!;
 const playerName=(id:string)=>projection?.public.players.find(p=>p.id===id)?.name||id;
 function activityState(s:GameState):PublicActivityState {
- return {players:s.players.map(player=>{const publicPlayer=projection?.public.players.find(p=>p.id===player.id);return {id:player.id,name:playerName(player.id),resources:publicPlayer?.resources ?? RESOURCES.reduce((sum,resource)=>sum+player.hand[resource],0),developmentCards:publicPlayer?.developmentCards ?? player.cards.length};}),currentSeat:s.currentSeat,turn:s.turn,phase:s.phase,dice:s.dice,victims:s.victims,sleepMarks:s.sleepMarks,board:s.board,roads:s.roads,buildings:s.buildings,playedCards:s.playedCards,bank:s.bank,deckCount:projection?.public.deckCount ?? s.deck.length};
+ return {players:s.players.map(player=>{const publicPlayer=projection?.public.players.find(p=>p.id===player.id);return {id:player.id,name:playerName(player.id),resources:publicPlayer?.resources ?? RESOURCES.reduce((sum,resource)=>sum+player.hand[resource],0),developmentCards:publicPlayer?.developmentCards ?? player.cards.length};}),currentSeat:s.currentSeat,turn:s.turn,phase:s.phase,dice:s.dice,victims:s.victims,sleepMarks:s.sleepMarks,board:s.board,roads:s.roads,buildings:s.buildings,playedCards:s.playedCards,lastDevelopmentEffect:s.lastDevelopmentEffect,bank:s.bank,deckCount:projection?.public.deckCount ?? s.deck.length};
 }
 // A board tap can complete a turn during pointerup. Its later compatibility
 // click must not activate a button that just appeared beneath the touch.
@@ -207,7 +209,7 @@ el('pass').addEventListener('click',event=>{
 },{capture:true});
 function handoff(id:string){viewer=id;setPageControlsVisible(false);el('game').hidden=true;el('pass').hidden=false;el('pass-message').textContent=`Pass the device to ${id}.`;}
 function centralActivity(message:string){return /^.+ 使用了冬眠卡：.+ 将在下一回合冬眠。$|built a ship|built a road|built a settlement|upgraded a settlement|bought a development card|moved the robber|moved the pirate|stole 1 card|played |traded /i.test(message);}
-function commit(next:GameState | null, description:string){if(!next)return;const commandActor=pendingClockCommand?.playerId;if(!remote){localUndoState=pendingLocalUndo?.state??null;localUndoPlayerId=pendingLocalUndo?.playerId??'';localUndoDeadlines=pendingLocalUndo?.deadlines??null;pendingLocalUndo=null;}const old=state!,beforeActivity=activityState(old);state=next;if(!remote){syncLocalActionClock(pendingClockCommand?effectiveActionResetActors(old,pendingClockCommand):[]);pendingClockCommand=null;}const afterActivity=activityState(next),message=(next.harbor&&next.harbor.event!==old.harbor?.event?next.harbor.event:null)??derivePublicActivity(beforeActivity,afterActivity)??description;if(message){log.unshift(message);publicActivity=message;if(centralActivity(message))pendingActivityAlert=message;}if(next.lastRollPayout?.turn!==old.lastRollPayout?.turn)logRollPayout(log,next.lastRollPayout,next.players,playerName);if(isNewRoll(old,next)&&next.dice){clearSupplement();pendingRollPresentation=describeRoll(old,next.dice,next);logSupplement(`local:${next.turn}`,next.catchUpReward,playerName);}if((!commandActor||commandActor===viewer)&&!specialTarget)targetMode=null;if(localBotIds.size===0&&next.phase!=='finished'&&effectiveTurnActor(old)!==effectiveTurnActor(next))handoff(effectiveTurnActor(next));if(isHarbor(next)&&!localBotIds.size&&next.phase!=='finished'){const nextViewer=next.phase==='discard'?Object.keys(next.discards)[0]:old.phase==='discard'?next.players[next.currentSeat].id:null;if(nextViewer&&nextViewer!==viewer)handoff(nextViewer);}render();}
+function commit(next:GameState | null, description:string){if(!next)return;const commandActor=pendingClockCommand?.playerId;if(!remote){localUndoState=pendingLocalUndo?.state??null;localUndoPlayerId=pendingLocalUndo?.playerId??'';localUndoDeadlines=pendingLocalUndo?.deadlines??null;pendingLocalUndo=null;}const old=state!,beforeActivity=activityState(old);queueDevelopment(old,next);state=next;if(!remote){syncLocalActionClock(pendingClockCommand?effectiveActionResetActors(old,pendingClockCommand):[]);pendingClockCommand=null;}const afterActivity=activityState(next),message=(next.harbor&&next.harbor.event!==old.harbor?.event?next.harbor.event:null)??derivePublicActivity(beforeActivity,afterActivity)??description;if(message){log.unshift(message);publicActivity=message;if(centralActivity(message))pendingActivityAlert=message;}if(next.lastRollPayout?.turn!==old.lastRollPayout?.turn)logRollPayout(log,next.lastRollPayout,next.players,playerName);if(isNewRoll(old,next)&&next.dice){clearSupplement();pendingRollPresentation=describeRoll(old,next.dice,next);logSupplement(`local:${next.turn}`,next.catchUpReward,playerName);}if((!commandActor||commandActor===viewer)&&!specialTarget)targetMode=null;if(localBotIds.size===0&&next.phase!=='finished'&&effectiveTurnActor(old)!==effectiveTurnActor(next))handoff(effectiveTurnActor(next));if(isHarbor(next)&&!localBotIds.size&&next.phase!=='finished'){const nextViewer=next.phase==='discard'?Object.keys(next.discards)[0]:old.phase==='discard'?next.players[next.currentSeat].id:null;if(nextViewer&&nextViewer!==viewer)handoff(nextViewer);}render();}
 function attempt(f:()=>void){try{f();el('game-error').textContent='';}catch(error){el('game-error').textContent=error instanceof Error?error.message:'Action failed.';}}
 function clearBotTimer(){if(botTimer!==null){window.clearTimeout(botTimer);botTimer=null;}}
 function botDescription(command:ReturnType<typeof chooseBotCommand>,before:GameState){if(!command)return 'Bot acted.';if(command.type==='accept-offer'&&before.offer)return domesticTradeMessage(before.offer,command.playerId);if(command.type==='reject-offer')return `${playerName(command.playerId)} rejected a trade.`;return `${playerName(command.playerId)} acted.`;}
@@ -491,7 +493,7 @@ function renderNetworkLobby(view:RoomTableLobby){
 }
 document.addEventListener('hex-room-map-updated',renderRoomMapPreview);
 function moveTarget(id:string){if(!state||isPaused())return;const current=effectiveTurnActor(state);if(viewer!==current)return;
- if(specialTarget){const selection=specialTarget;if(selection.card==='swap-terrain'&&!selection.first){selection.first=id;render();return;}specialTarget=null;targetMode=null;commit(applyEconomyCommand(state,selection.card==='swap-terrain'?{type:'play-card',playerId:viewer,card:'swap-terrain',hexIds:[selection.first!,id]}:{type:'play-card',playerId:viewer,card:'earthquake',hexId:id}),`${viewer} played ${DEVELOPMENT_LABELS[selection.card]}.`);return;}
+ if(specialTarget){const selection=specialTarget;if(selection.card==='swap-terrain'&&!selection.first){selection.first=id;render();return;}specialTarget=null;targetMode=null;commit(applyEconomyCommand(state,selection.card==='swap-terrain'?{type:'play-card',playerId:viewer,card:'swap-terrain',hexIds:[selection.first!,id]}:selection.card==='earthquake'?{type:'play-card',playerId:viewer,card:'earthquake',hexId:id}:{type:'play-card',playerId:viewer,card:selection.card,vertexId:id}),`${viewer} played ${DEVELOPMENT_LABELS[selection.card]}.`);return;}
  if(targetMode==='settlement')commit(state.phase==='setup-settlement'?applySetupCommand(state,{type:'place-settlement',playerId:viewer,vertexId:id}):applyBuildCommand(state,{type:'build-settlement',playerId:viewer,vertexId:id}),`${viewer} placed a settlement.`);
  else if(targetMode==='city')commit(state.phase==='setup-city'?applySetupCommand(state,{type:'place-city',playerId:viewer,vertexId:id}):applyBuildCommand(state,{type:'build-city',playerId:viewer,vertexId:id}),`${viewer} upgraded a city.`);
  else if(targetMode==='road')commit(state.phase==='setup-road'?applySetupCommand(state,{type:'place-road',playerId:viewer,edgeId:id}):state.phase==='free-road'?applyEconomyCommand(state,{type:'free-road',playerId:viewer,edgeId:id}):applyBuildCommand(state,{type:'build-road',playerId:viewer,edgeId:id}),`${viewer} placed a road.`);
@@ -526,10 +528,10 @@ function showActivityAlert(s:GameState){
  if(!pendingActivityAlert||el('game').hidden)return;
  const activity=pendingActivityAlert;pendingActivityAlert='';
  const board=el('board');board.querySelector('.activity-alert')?.remove();if(activityAlertTimer!==null){window.clearTimeout(activityAlertTimer);activityAlertTimer=null;}
- const active=s.players[s.currentSeat],kind=activityMotionKind(activity),alert=document.createElement('div');alert.className=`activity-alert activity-${kind} player-${active.seat+1}`;alert.dataset.motionKind=kind;alert.setAttribute('role','status');alert.setAttribute('aria-live','polite');
+ const active=s.players[s.currentSeat],actorName=playerName(active.id),activityBody=activity.startsWith(actorName)?activity.slice(actorName.length):activity,kind=activity.includes(' 使用了冬眠卡：')?'development':activityMotionKind(activityBody),alert=document.createElement('div');alert.className=`activity-alert activity-${kind} player-${active.seat+1}`;alert.dataset.motionKind=kind;alert.setAttribute('role','status');alert.setAttribute('aria-live','polite');
  const lead=document.createElement('span');lead.className='activity-alert-lead';lead.textContent=kind==='development'?'CARD PLAY':kind==='card-buy'?'NEW CARD':kind==='build'?'BUILD':kind==='pirate'?'PIRATE':kind==='robber'?'ROBBER':kind==='trade'?'TRADE':'TABLE ACTION';
  const message=document.createElement('strong');message.className='activity-alert-message';message.textContent=activity;
- if(kind==='development'){const card=playedDevelopment(activity);alert.append(lead,motionCard(card,card?DEVELOPMENT_LABELS[card]:'Development card'),message);}
+ if(kind==='development'){const card=s.lastDevelopmentEffect?.card && activityBody.startsWith(` played ${DEVELOPMENT_LABELS[s.lastDevelopmentEffect.card]}`)?s.lastDevelopmentEffect.card:playedDevelopment(activityBody)??(activity.includes(' 使用了冬眠卡：')?'hibernate':null);alert.append(lead,motionCard(card,card?DEVELOPMENT_LABELS[card]:'Development card'),message);if(card==='monopoly'&&s.lastDevelopmentEffect?.resource&&activityBody.includes(` with ${s.lastDevelopmentEffect.resource}`)){const choice=document.createElement('span');choice.className='activity-resource';choice.append(resourceIcon(s.lastDevelopmentEffect.resource),document.createTextNode(s.lastDevelopmentEffect.resource));alert.append(choice);}}
  else if(kind==='card-buy')alert.append(lead,motionCard(null,'Development card'),message);
  else alert.append(lead,message);
  board.append(alert);
@@ -618,6 +620,23 @@ function renderPlayerStrip(s:GameState,activeId:string){
  if(focusedSeat&&!document.activeElement?.isConnected)Array.from(strip.querySelectorAll<HTMLDetailsElement>('details')).find(details=>details.dataset.playerId===focusedSeat)?.querySelector('summary')?.focus({preventScroll:true});
 }
 let boardRenderer:BoardRendererController|null=null,rememberedBoardCamera:BoardCameraView|null=null;
+let developmentQueue:{effect:DevelopmentPlayEffect;before:BoardSceneView;after:BoardSceneView}[]=[];
+let developmentPlaying=false, developmentGeneration=0;
+function developmentScene(s:GameState):BoardSceneView {
+ return {board:s.board,roads:s.roads,buildings:s.buildings,players:s.players.map(p=>({id:p.id,name:playerName(p.id),seat:p.seat,color:PLAYER_PIECE_PALETTE[p.seat]?.body??'#68767b'})),stations:s.harbor?.stations,harborPorts:isHarbor(s),setupCity:s.phase==='setup-city',placementPlayerId:viewer,targetMode:null,legalTargets:[]};
+}
+function clearDevelopmentQueue(){developmentGeneration++;developmentQueue=[];developmentPlaying=false;boardRenderer?.clearDevelopment();}
+function queueDevelopment(before:GameState,after:GameState){
+ if(after.playedCards.length<before.playedCards.length||(after.lastDevelopmentEffect?.sequence??0)<(before.lastDevelopmentEffect?.sequence??0)){clearDevelopmentQueue();return;}
+ const effect=after.lastDevelopmentEffect;
+ if(!effect||after.playedCards.length!==before.playedCards.length+1||effect.sequence<=(before.lastDevelopmentEffect?.sequence??0)||after.playedCards.at(-1)!==effect.card||effect.playerId!==before.players[before.currentSeat]?.id)return;
+ developmentQueue.push({effect,before:developmentScene(before),after:developmentScene(after)});
+}
+function startDevelopment(){
+ if(developmentPlaying||!boardRenderer||!developmentQueue.length)return;
+ const item=developmentQueue.shift()!,generation=developmentGeneration;developmentPlaying=true;
+ boardRenderer.playDevelopment(item.effect,item.before,item.after,()=>{if(generation!==developmentGeneration)return;developmentPlaying=false;startDevelopment();});
+}
 function drawBoard(legalTargets:readonly string[]){
  if(!state)return;
  if(!boardRenderer)boardRenderer=new BoardRendererController(el('board'),drawSvgBoard,id=>attempt(()=>moveTarget(id)),rememberedBoardCamera);
@@ -625,8 +644,14 @@ function drawBoard(legalTargets:readonly string[]){
   players:state.players.map(p=>({id:p.id,name:playerName(p.id),seat:p.seat,color:PLAYER_PIECE_PALETTE[p.seat]?.body??'#68767b'})),
   stations:state.harbor?.stations,harborPorts:isHarbor(state),setupCity:state.phase==='setup-city',placementPlayerId:viewer,targetMode,legalTargets});
 }
-function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement){
- const s=state,container=el('board');if(!s){if(lobbyPreviewBoard)syncIslandBoard(container,lobbyPreviewBoard,existingSvg);return;}
+function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement, scene?:BoardSceneView){
+ const s=state&&scene?{...state,board:scene.board,roads:scene.roads,buildings:scene.buildings,phase:scene.setupCity?'setup-city' as const:state.phase}:state,container=el('board');if(!s){if(lobbyPreviewBoard)syncIslandBoard(container,lobbyPreviewBoard,existingSvg);return;}
+ const renderedTargetMode=scene?scene.targetMode:targetMode;
+ const scenePlayers=scene?.players??s.players.map(p=>({id:p.id,name:playerName(p.id),seat:p.seat}));
+ const scenePlayer=(id:string)=>scenePlayers.find(p=>p.id===id);
+ const sceneSeat=(id:string)=>(scenePlayer(id)?.seat??0)+1;
+ const sceneName=(id:string)=>scenePlayer(id)?.name??id;
+ const placementPlayer=scene?.placementPlayerId??viewer;
  const focusedTarget=document.activeElement?.closest('[data-target-id]');const focusedTargetId=focusedTarget?.getAttribute('data-target-id'),focusedTargetKind=focusedTarget?.getAttribute('data-legal-target');
  const svg=syncIslandBoard(container,s.board,existingSvg),topology=createIslandBoard(s.board.layout,s.board.version),view=createBoardView(topology);const NS='http://www.w3.org/2000/svg';
  // Targets and pieces are a dynamic overlay; the island and its ports remain
@@ -642,19 +667,19 @@ function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement)
  const layer=document.createElementNS(NS,'g');layer.classList.add('game-dynamic-layer');svg.append(layer);
  const legal=new Set(legalTargets);
  const roadPiece=(edge:typeof view.edges[number],owner:string,fresh=false)=>{
-   const seat=byId(owner).seat+1,piece=document.createElementNS(NS,'g');
+   const seat=sceneSeat(owner),piece=document.createElementNS(NS,'g');
    piece.setAttribute('class',`game-road-piece player-${seat}${fresh?' game-piece-enter':''}`);piece.setAttribute('data-road-id',edge.id);
-   const title=document.createElementNS(NS,'title');title.textContent=`${playerName(owner)} road, ${edge.id}`;piece.append(title);
+   const title=document.createElementNS(NS,'title');title.textContent=`${sceneName(owner)} road, ${edge.id}`;piece.append(title);
    const roadLine=(className:string)=>{const line=document.createElementNS(NS,'line');for(const [k,v] of Object.entries({x1:edge.start.x,y1:edge.start.y,x2:edge.end.x,y2:edge.end.y}))line.setAttribute(k,String(v));line.setAttribute('class',className);line.setAttribute('pathLength','1');piece.append(line);};
    roadLine('game-road-shadow');roadLine(`game-road player-${seat}`);roadLine('game-road-highlight');
    return piece;
  };
  const buildingPiece=(vertex:typeof view.vertices[number],owner:GameState['buildings'][string],fresh=false,cityTarget=false)=>{
-   const seat=byId(owner.playerId).seat+1,palette=PLAYER_PIECE_PALETTE[seat-1]??PLAYER_PIECE_PALETTE[0],x=vertex.point.x,y=vertex.point.y;
+   const seat=sceneSeat(owner.playerId),palette=PLAYER_PIECE_PALETTE[seat-1]??PLAYER_PIECE_PALETTE[0],x=vertex.point.x,y=vertex.point.y;
    const piece=document.createElementNS(NS,'g');
    piece.setAttribute('class',`game-building-piece game-building-${owner.kind} player-${seat}${cityTarget?' game-target-city':''}${fresh?' game-piece-enter':''}`);
    piece.setAttribute('data-building-kind',owner.kind);piece.setAttribute('data-vertex-id',vertex.id);piece.setAttribute('data-board-x',String(x));piece.setAttribute('data-board-y',String(y));
-   const title=document.createElementNS(NS,'title');title.textContent=`${playerName(owner.playerId)} ${owner.kind}, ${vertex.id}`;piece.append(title);
+   const title=document.createElementNS(NS,'title');title.textContent=`${sceneName(owner.playerId)} ${owner.kind}, ${vertex.id}`;piece.append(title);
    const shadow=document.createElementNS(NS,'ellipse');shadow.setAttribute('cx',String(x));shadow.setAttribute('cy',String(y+.22));shadow.setAttribute('rx',owner.kind==='city'?'.31':owner.kind==='ship'?'.26':'.23');shadow.setAttribute('ry','.065');shadow.setAttribute('class','game-building-shadow');piece.append(shadow);
    const shell=document.createElementNS(NS,'path');shell.setAttribute('class','game-building-shell');shell.setAttribute('fill',palette.body);shell.setAttribute('stroke',palette.edge);shell.setAttribute('stroke-width','.045');shell.setAttribute('stroke-linejoin','round');
    const accent=document.createElementNS(NS,'path');accent.setAttribute('class','game-building-accent');accent.setAttribute('fill','none');accent.setAttribute('stroke','#ffffff');accent.setAttribute('stroke-width','.035');accent.setAttribute('stroke-linecap','round');accent.setAttribute('stroke-linejoin','round');accent.setAttribute('opacity','.68');
@@ -695,19 +720,19 @@ function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement)
   if(owner){
    layer.append(roadPiece(edge,owner,renderedRoadOwners.get(edge.id)!==owner));continue;
   }
-  if(targetMode!=='road'||!legal.has(edge.id))continue;
+  if(renderedTargetMode!=='road'||!legal.has(edge.id))continue;
   const line=document.createElementNS(NS,'line');for(const [k,v] of Object.entries({x1:edge.start.x,y1:edge.start.y,x2:edge.end.x,y2:edge.end.y}))line.setAttribute(k,String(v));
   line.setAttribute('class','game-target game-target-road');line.setAttribute('data-legal-target','road');line.setAttribute('data-target-id',edge.id);line.setAttribute('tabindex','0');line.setAttribute('role','button');line.setAttribute('aria-label',`Legal road target ${edge.id}`);
   line.onclick=()=>attempt(()=>moveTarget(edge.id));line.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(edge.id));}};layer.append(line);
  }
  for(const vertex of view.vertices){
-  const owner=s.buildings[vertex.id],cityTarget=targetMode==='city'&&legal.has(vertex.id);
+  const owner=s.buildings[vertex.id],cityTarget=renderedTargetMode==='city'&&legal.has(vertex.id);
   if(owner){
    const piece=buildingPiece(vertex,owner,renderedBuildings.get(vertex.id)!==`${owner.playerId}:${owner.kind}`,cityTarget);
-   if(cityTarget){piece.setAttribute('data-legal-target','city');piece.setAttribute('data-target-id',vertex.id);piece.setAttribute('tabindex','0');piece.setAttribute('role','button');piece.setAttribute('aria-label',`Legal city upgrade ${vertex.id}`);piece.onclick=()=>attempt(()=>moveTarget(vertex.id));piece.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};}
+   if(cityTarget){piece.setAttribute('data-legal-target','city');piece.setAttribute('data-target-id',vertex.id);piece.setAttribute('tabindex','0');piece.setAttribute('role','button');piece.setAttribute('aria-label',`${specialTarget?.card==='missile'?'Missile city target':'Legal city upgrade'} ${vertex.id}`);piece.onclick=()=>attempt(()=>moveTarget(vertex.id));piece.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};}
    layer.append(piece);continue;
   }
-  if((targetMode!=='settlement'&&targetMode!=='ship'&&!(targetMode==='city'&&s.phase==='setup-city'))||!legal.has(vertex.id))continue;
+  if((renderedTargetMode!=='settlement'&&renderedTargetMode!=='ship'&&!(renderedTargetMode==='city'&&s.phase==='setup-city'))||!legal.has(vertex.id))continue;
   const node=document.createElementNS(NS,'circle');node.setAttribute('cx',String(vertex.point.x));node.setAttribute('cy',String(vertex.point.y));node.setAttribute('r','.14');node.setAttribute('class','game-target game-target-vertex');node.setAttribute('data-legal-target',targetMode!);node.setAttribute('data-target-id',vertex.id);node.setAttribute('tabindex','0');node.setAttribute('role','button');node.setAttribute('aria-label',`Legal ${targetMode} target ${vertex.id}`);
   node.onclick=()=>attempt(()=>moveTarget(vertex.id));node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};layer.append(node);
  }
@@ -715,17 +740,17 @@ function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement)
   const vertex=view.vertices.find(v=>v.id===station.vertexId);if(!vertex)continue;
   layer.append(stationPiece(vertex));
  }
- if(targetMode==='station')for(const vertex of view.vertices){
+ if(renderedTargetMode==='station')for(const vertex of view.vertices){
   if(!legal.has(vertex.id))continue;const node=document.createElementNS(NS,'circle');
   node.setAttribute('cx',String(vertex.point.x));node.setAttribute('cy',String(vertex.point.y));node.setAttribute('r','.19');node.setAttribute('class','game-target game-target-vertex');node.setAttribute('data-legal-target','station');node.setAttribute('data-target-id',vertex.id);node.setAttribute('tabindex','0');node.setAttribute('role','button');node.setAttribute('aria-label',`Trade station junction ${vertex.id}`);
   node.onclick=()=>attempt(()=>moveTarget(vertex.id));node.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};layer.append(node);
  }
  const robberMarker=svg.querySelector<SVGGElement>('.robber-marker');if(robberMarker&&renderedRobberHex!==s.board.robberHexId)robberMarker.classList.add('robber-marker-enter');
- if(targetMode==='pirate'||targetMode==='robber')for(const group of Array.from(svg.querySelectorAll<SVGGElement>(targetMode==='pirate'?'[data-port-edge]':'[data-hex-id]'))){
-  const id=targetMode==='pirate'?group.dataset.portEdge:group.dataset.hexId;
+ if(renderedTargetMode==='pirate'||renderedTargetMode==='robber')for(const group of Array.from(svg.querySelectorAll<SVGGElement>(renderedTargetMode==='pirate'?'[data-port-edge]':'[data-hex-id]'))){
+  const id=renderedTargetMode==='pirate'?group.dataset.portEdge:group.dataset.hexId;
   if(!id||!legal.has(id))continue;
-  group.classList.add(`${targetMode}-target`);group.setAttribute('data-legal-target',targetMode);group.setAttribute('data-target-id',id);group.setAttribute('tabindex','0');group.setAttribute('role','button');
-  group.setAttribute('aria-label',targetMode==='pirate'?`Move pirate to ${group.querySelector('title')?.textContent??'harbor'}`:`Legal robber target ${id}`);
+  group.classList.add(`${renderedTargetMode}-target`);group.setAttribute('data-legal-target',renderedTargetMode);group.setAttribute('data-target-id',id);group.setAttribute('tabindex','0');group.setAttribute('role','button');
+  group.setAttribute('aria-label',renderedTargetMode==='pirate'?`Move pirate to ${group.querySelector('title')?.textContent??'harbor'}`:`Legal robber target ${id}`);
   group.onclick=()=>attempt(()=>moveTarget(id));group.onkeydown=(e:KeyboardEvent)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(id));}};
  }
  renderedRoadOwners=new Map(Object.entries(s.roads));renderedBuildings=new Map<string,string>(Object.entries(s.buildings).map(([id,building])=>[id,`${building.playerId}:${building.kind}`] as [string,string]));renderedRobberHex=s.board.robberHexId;
@@ -736,10 +761,10 @@ function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement)
   let ghost:SVGGElement;
   if(kind==='road'){
    const edge=view.edges.find(edge=>edge.id===id);if(!edge)return null;
-   ghost=roadPiece(edge,viewer);ghost.removeAttribute('data-road-id');
+   ghost=roadPiece(edge,placementPlayer);ghost.removeAttribute('data-road-id');
   }else{
    const vertex=view.vertices.find(vertex=>vertex.id===id);if(!vertex)return null;
-   ghost=kind==='station'?stationPiece(vertex):buildingPiece(vertex,{kind,playerId:viewer});
+   ghost=kind==='station'?stationPiece(vertex):buildingPiece(vertex,{kind,playerId:placementPlayer});
    for(const attr of ['data-station-id','data-vertex-id','data-building-kind'])ghost.removeAttribute(attr);
   }
   ghost.dataset.placementPreview=kind;ghost.dataset.previewTarget=id;
@@ -789,13 +814,13 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
  if(actor)renderPieceSupply(actor);else el('piece-supply').replaceChildren();
  const stockPanel=el('development-bank');stockPanel.hidden=!usesDevelopmentCards(s);
  if(!stockPanel.hidden){
-  const catalogueKey=`${!!s.rules?.richmanCards}:${usesHarborPirate(s)}:${isHarbor(s)}`;
+  const catalogueKey=`${s.richmanDeckVersion??1}:${!!s.rules?.richmanCards}:${usesHarborPirate(s)}:${isHarbor(s)}`;
   if(stockPanel.dataset.catalogue!==catalogueKey || !stockPanel.querySelector('.development-bank-grid')){
    const heading=document.createElement('strong');
    const legend=document.createElement('span');legend.className='development-bank-legend';legend.textContent='× initial deck';
    const grid=document.createElement('div');grid.className='development-bank-grid';
-   const counts=developmentCardCounts(!!s.rules?.richmanCards);
-   for(const card of developmentTypes(!!s.rules?.richmanCards)){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.className='development-bank-name';label.textContent=DEVELOPMENT_LABELS[card];const count=document.createElement('span');count.className='development-bank-count';count.textContent=`×${counts[card] ?? 0}`;count.setAttribute('aria-label',`${counts[card] ?? 0} cards in initial deck`);tile.append(developmentIcon(card),label,count);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s));grid.append(tile);}
+   const counts=developmentCardCounts(!!s.rules?.richmanCards,s.richmanDeckVersion??1);
+   for(const card of developmentTypes(!!s.rules?.richmanCards,s.richmanDeckVersion??1)){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.className='development-bank-name';label.textContent=DEVELOPMENT_LABELS[card];const count=document.createElement('span');count.className='development-bank-count';count.textContent=`×${counts[card] ?? 0}`;count.setAttribute('aria-label',`${counts[card] ?? 0} cards in initial deck`);tile.append(developmentIcon(card),label,count);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s));grid.append(tile);}
    stockPanel.replaceChildren(heading,legend,grid);stockPanel.dataset.catalogue=catalogueKey;
   }
   stockPanel.querySelector('strong')!.textContent=`Development cards left: ${projection?.public.deckCount ?? s.deck.length}`;
@@ -823,8 +848,8 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
  const availability=actor?createActionAvailabilityReader(s,viewer,context):null,base=availability?.();
  if(specialTarget&&!specialTargetValid(s,viewer,specialTarget)){specialTarget=null;targetMode=null;}
  if(targetMode&&!specialTarget&&(!base||!base[targetMode].enabled))targetMode=null;
- const legalTargets=specialTarget?s.board.hexes.filter(h=>specialTarget!.card==='earthquake'||(!!h.resource&&h.hexId!==specialTarget!.first)).map(h=>h.hexId):targetMode&&availability?availability.targetIds(targetMode):[];
- drawBoard(legalTargets);actionClockDisplay();if(!boardFitReady)scheduleDesktopBoardFit();flashTurnCue(s);
+ const legalTargets=specialTarget?(specialTarget.card==='upgrade'||specialTarget.card==='missile'?Object.entries(s.buildings).filter(([,b])=>specialTarget!.card==='missile'?b.kind==='city':b.kind==='settlement'&&b.playerId===viewer).map(([id])=>id):s.board.hexes.filter(h=>specialTarget!.card==='earthquake'||(!!h.resource&&h.hexId!==specialTarget!.first)).map(h=>h.hexId)):targetMode&&availability?availability.targetIds(targetMode):[];
+ startDevelopment();drawBoard(legalTargets);actionClockDisplay();if(!boardFitReady)scheduleDesktopBoardFit();flashTurnCue(s);
  if(pendingRollPresentation&&!el('game').hidden){
   if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}
   el('board').querySelector('.turn-alert')?.remove();
@@ -839,7 +864,7 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
  const reason=isPaused()?'Game paused':s.phase==='finished'?'Game over':viewer!==active.id?'Waiting for your turn':'Unavailable in this phase or with current resources';
  const apply=(b:HTMLButtonElement,a:{enabled:boolean},why=reason)=>setAvailability(b,a,why);
  if(targetMode){
-  const description=document.createElement('p');description.textContent=specialTarget?(specialTarget.card==='earthquake'?'Choose a land hex for Earthquake.':specialTarget.first?'Choose the second productive terrain hex.':'Choose the first productive terrain hex.'):targetMode==='pirate'?'Choose an open harbor. Its trade rate closes until the pirate moves again.':`Click or tap a highlighted ${targetMode} target on the board.`;targets.append(description);
+  const description=document.createElement('p');description.textContent=specialTarget?(specialTarget.card==='upgrade'?'Choose your settlement to upgrade.':specialTarget.card==='missile'?'Choose any city for Missile.':specialTarget.card==='earthquake'?'Choose a land hex for Earthquake.':specialTarget.first?'Choose the second productive terrain hex.':'Choose the first productive terrain hex.'):targetMode==='pirate'?'Choose an open harbor. Its trade rate closes until the pirate moves again.':`Click or tap a highlighted ${targetMode} target on the board.`;targets.append(description);
   const cancel=button(targets,'Cancel selection',()=>{targetMode=null;specialTarget=null;render();});cancel.className='target-cancel';
   if(!legalTargets.length){const none=document.createElement('p');none.textContent='No legal targets are available.';targets.append(none);}
  }
@@ -928,7 +953,8 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
   const withinFour=Math.max(...s.players.map(p=>size(p.id)))-size(viewer)<=4;
   for(const card of ['equalize-rich','equalize-poor'] as const)if(specialPlayable(card,'action')&&withinFour)developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>play(card));
   for(const card of ['swap-terrain','earthquake'] as const)if(specialPlayable(card,'action'))developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>{specialTarget={card,playerId:viewer,turn:s.turn};targetMode='robber';render();});
-  if(specialPlayable('hibernate','action')){const box=document.createElement('div');box.className='development-effect';const chosen=playerSelect(box,'Choose player to hibernate',s.players.filter(p=>p.id!==viewer).map(p=>p.id));developmentAction(box,'Play Hibernate','hibernate',()=>play('hibernate',{targetPlayerId:chosen.value}));section.append(box);}
+  for(const card of ['upgrade','missile'] as const)if(specialPlayable(card,'action')&&(card==='missile'?Object.values(s.buildings).some(b=>b.kind==='city'):actor.hand.grain>=1&&actor.hand.ore>=1&&actor.cities>0&&Object.values(s.buildings).some(b=>b.kind==='settlement'&&b.playerId===viewer)))developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>{specialTarget={card,playerId:viewer,turn:s.turn};targetMode='city';render();});
+  if((s.richmanDeckVersion??1)===1&&specialPlayable('hibernate','action')){const box=document.createElement('div');box.className='development-effect';const chosen=playerSelect(box,'Choose player to hibernate',s.players.filter(p=>p.id!==viewer).map(p=>p.id));developmentAction(box,'Play Hibernate','hibernate',()=>play('hibernate',{targetPlayerId:chosen.value}));section.append(box);}
   if(specialPlayable('controlled-roll','roll')){const box=document.createElement('div');box.className='development-effect';const total=select(box,'Choose dice total',['2','3','4','5','9','10','11','12']);developmentAction(box,'Play Controlled Roll','controlled-roll',()=>play('controlled-roll',{total:Number(total.value)}));section.append(box);}
   if(s.pendingControlledRoll&&viewer===active.id){const hint=document.createElement('p');hint.textContent=`Controlled roll: ${s.pendingControlledRoll}. Press Roll dice to resolve.`;section.append(hint);}
   if(cardGrid.childElementCount||section.querySelector('.development-effect')||(s.pendingControlledRoll&&viewer===active.id))actions.append(section);
@@ -965,7 +991,7 @@ function startLocalRound(settings:LocalRoomSettings){
  botTurnKey='';botActionCount=0;viewer='';
  state=createGame(settings.seed,settings.ids,undefined,{boardLayout:settings.boardLayout,mode:settings.mode,rules:settings.rules,randomSeed});
  remoteActionClock=null;syncLocalActionClock();
- clearSupplement();loggedSupplements.clear();log=[];publicActivity='New local game started.';lastTurnCue='';pendingActivityAlert='';pendingRollPresentation=null;boardRenderer?.clearRoll();lastWinnerAlert='';
+ clearSupplement();loggedSupplements.clear();log=[];publicActivity='New local game started.';lastTurnCue='';pendingActivityAlert='';pendingRollPresentation=null;boardRenderer?.clearRoll();clearDevelopmentQueue();lastWinnerAlert='';
  for(const timer of [turnAlertTimer,activityAlertTimer,victoryAlertTimer])if(timer!==null)window.clearTimeout(timer);
  turnAlertTimer=null;activityAlertTimer=null;victoryAlertTimer=null;
  for(const selector of ['.turn-alert','.activity-alert','.victory-alert'])document.querySelector(selector)?.remove();
@@ -1114,13 +1140,15 @@ const network=initializeNetwork({status:connectionStatus,enterRoom:enterNetworkR
  discardSubmitted=true;
  if(state?.phase==='discard')render();
 },reset:()=>{setPageControlsVisible(false);el('development-bank').hidden=true;
-  clearSupplement();loggedSupplements.clear();remoteActionClock=null;localActionDeadlines.clear();localPaused=false;localPauseAt=0;pendingClockCommand=null;discardSubmitted=false;clearBotTimer();localBotIds=new Set();botTurnKey='';botActionCount=0;activeLocalRoom=null;localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;el('local-restart').hidden=true;el('pass-local-restart').hidden=true;renderedRoadOwners=new Map();renderedBuildings=new Map();renderedRobberHex='';projection=null;networkRevision=0;state=null;specialTarget=null;targetMode=null;log=[];publicActivity='';lastTurnCue='';pendingActivityAlert='';pendingRollPresentation=null;boardRenderer?.clearRoll();lastWinnerAlert='';if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}if(activityAlertTimer!==null){window.clearTimeout(activityAlertTimer);activityAlertTimer=null;}if(victoryAlertTimer!==null){window.clearTimeout(victoryAlertTimer);victoryAlertTimer=null;}document.querySelector('.turn-alert')?.remove();document.querySelector('.activity-alert')?.remove();document.querySelector('.victory-alert')?.remove();el('game').hidden=!document.body.classList.contains('room-table');
-},snapshot:(value,playerId)=>{
+  clearSupplement();loggedSupplements.clear();remoteActionClock=null;localActionDeadlines.clear();localPaused=false;localPauseAt=0;pendingClockCommand=null;discardSubmitted=false;clearBotTimer();localBotIds=new Set();botTurnKey='';botActionCount=0;activeLocalRoom=null;localUndoState=null;localUndoPlayerId='';localUndoDeadlines=null;pendingLocalUndo=null;el('local-restart').hidden=true;el('pass-local-restart').hidden=true;renderedRoadOwners=new Map();renderedBuildings=new Map();renderedRobberHex='';projection=null;networkRevision=0;state=null;specialTarget=null;targetMode=null;log=[];publicActivity='';lastTurnCue='';pendingActivityAlert='';pendingRollPresentation=null;boardRenderer?.clearRoll();clearDevelopmentQueue();lastWinnerAlert='';if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}if(activityAlertTimer!==null){window.clearTimeout(activityAlertTimer);activityAlertTimer=null;}if(victoryAlertTimer!==null){window.clearTimeout(victoryAlertTimer);victoryAlertTimer=null;}document.querySelector('.turn-alert')?.remove();document.querySelector('.activity-alert')?.remove();document.querySelector('.victory-alert')?.remove();el('game').hidden=!document.body.classList.contains('room-table');
+},snapshot:(value,playerId,metadata)=>{
   if(projection&&value.gameId===projection.gameId&&value.revision<networkRevision)return;
   const sameGame=projection?.gameId===value.gameId;
   if(!sameGame){log=[];publicActivity='';}
   if(projection&&!sameGame){clearSupplement();loggedSupplements.clear();pendingRollPresentation=null;boardRenderer?.clearRoll();}
-  const gameplayUpdate=!sameGame||value.revision>networkRevision;
+  const baseline=metadata?.baseline??false;
+  if(baseline){clearDevelopmentQueue();pendingActivityAlert='';pendingRollPresentation=null;boardRenderer?.clearRoll();if(activityAlertTimer!==null){window.clearTimeout(activityAlertTimer);activityAlertTimer=null;}el('board').querySelector('.activity-alert')?.remove();}
+  const gameplayUpdate=!baseline&&(!sameGame||value.revision>networkRevision);
   const previousPublic=(sameGame?projection?.public:null) as unknown as PublicActivityState|null;
   const tradeSummary=value.public.tradeSummary;
   const publicName=(id:string)=>value.public.players.find(player=>player.id===id)?.name||id;
@@ -1130,13 +1158,15 @@ const network=initializeNetwork({status:connectionStatus,enterRoom:enterNetworkR
   const activity=gameplayUpdate?((value.public.harbor&&value.public.harbor.event!==(sameGame?projection?.public.harbor?.event:null)?value.public.harbor.event:null)??tradeActivity??derivePublicActivity(previousPublic,nextPublic)):null;
   if(gameplayUpdate&&projection?.gameId===value.gameId&&isNewRoll(projection.public,value.public)&&value.public.dice){clearSupplement();pendingRollPresentation=describeRoll(projection.public,value.public.dice,value.public);}
   if(activity){log.unshift(activity);publicActivity=activity;if(centralActivity(activity))pendingActivityAlert=activity;}else if(!projection&&!publicActivity)publicActivity='Game synchronized.';
-  if(!sameGame||projection?.public.lastRollPayout?.turn!==value.public.lastRollPayout?.turn)logRollPayout(log,value.public.lastRollPayout,value.public.players,publicName);
+  if(!baseline&&(!sameGame||projection?.public.lastRollPayout?.turn!==value.public.lastRollPayout?.turn))logRollPayout(log,value.public.lastRollPayout,value.public.players,publicName);
   if(gameplayUpdate&&value.public.catchUpReward)logSupplement(`${value.gameId}:${value.public.catchUpReward.turn}`,value.public.catchUpReward,publicName);
   if(!projection||value.gameId!==projection.gameId){specialTarget=null;targetMode=null;}else if(value.revision!==networkRevision&&!specialTarget)targetMode=null;
   projection=value;networkRevision=value.revision;viewer=playerId;remote=network;
   const pub=value.public;
   const privateView=value.private;
-  state={sleepMarks:pub.sleepMarks??{},pendingControlledRoll:pub.pendingControlledRoll??undefined,mode:pub.mode,harbor:pub.harbor??undefined,rules:pub.rules,catchUpReward:pub.catchUpReward??undefined,lastRollPayout:pub.lastRollPayout??undefined,version:pub.version,board:pub.board,players:pub.players.map(p=>({id:p.id,seat:p.seat,hand:privateView&&p.id===playerId?privateView.hand:{lumber:0,brick:0,wool:0,grain:0,ore:0},cards:privateView&&p.id===playerId?privateView.cards:[],roads:p.roads,settlements:p.settlements,cities:p.cities,knights:p.knights})),bank:pub.bank,deck:[],randomState:0,playedCards:pub.playedCards,startingSeat:pub.startingSeat,currentSeat:pub.currentSeat,turn:pub.turn,phase:pub.phase,setupStep:pub.setupStep,setupRoadEdges:pub.setupRoadEdges,pendingSettlement:pub.pendingSettlement,buildings:pub.buildings,roads:pub.roads,longestHolder:pub.longestHolder,armyHolder:pub.armyHolder,playedDevelopment:pub.playedDevelopment,resumePhase:pub.resumePhase,freeRoads:pub.freeRoads,winner:pub.winner,offer:pub.offer,dice:pub.dice,discards:pub.discards,victims:pub.victims};
+  const beforeState=state;
+  state={richmanDeckVersion:pub.richmanDeckVersion,lastDevelopmentEffect:pub.lastDevelopmentEffect,sleepMarks:pub.sleepMarks??{},pendingControlledRoll:pub.pendingControlledRoll??undefined,mode:pub.mode,harbor:pub.harbor??undefined,rules:pub.rules,catchUpReward:pub.catchUpReward??undefined,lastRollPayout:pub.lastRollPayout??undefined,version:pub.version,board:pub.board,players:pub.players.map(p=>({id:p.id,seat:p.seat,hand:privateView&&p.id===playerId?privateView.hand:{lumber:0,brick:0,wool:0,grain:0,ore:0},cards:privateView&&p.id===playerId?privateView.cards:[],roads:p.roads,settlements:p.settlements,cities:p.cities,knights:p.knights})),bank:pub.bank,deck:[],randomState:0,playedCards:pub.playedCards,startingSeat:pub.startingSeat,currentSeat:pub.currentSeat,turn:pub.turn,phase:pub.phase,setupStep:pub.setupStep,setupRoadEdges:pub.setupRoadEdges,pendingSettlement:pub.pendingSettlement,buildings:pub.buildings,roads:pub.roads,longestHolder:pub.longestHolder,armyHolder:pub.armyHolder,playedDevelopment:pub.playedDevelopment,resumePhase:pub.resumePhase,freeRoads:pub.freeRoads,winner:pub.winner,offer:pub.offer,dice:pub.dice,discards:pub.discards,victims:pub.victims};
+  if(sameGame&&gameplayUpdate&&beforeState)queueDevelopment(beforeState,state);else if(!sameGame&&!baseline)clearDevelopmentQueue();
   el('pass').hidden=true;el('game').hidden=false;el('switch-player').hidden=true;enterGame(!sameGame);render();
 }});
 roomMusic.attach(network);

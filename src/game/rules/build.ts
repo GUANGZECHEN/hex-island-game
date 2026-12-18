@@ -94,7 +94,7 @@ export function applyBuildCommand(original: GameState, command: BuildCommand, al
     state.buildings[vertex.id]={playerId:player.id,kind:'ship'};
   } else if (command.type === 'build-city') {
     if (state.buildings[command.vertexId]?.playerId !== player.id || state.buildings[command.vertexId]?.kind !== 'settlement' || !player.cities) throw new Error('City requires an owned settlement and available city.');
-    pay(state, player.id, CITY); state.buildings[command.vertexId].kind = 'city'; player.cities--; player.settlements++;
+    pay(state, player.id, CITY); state.buildings[command.vertexId].kind = 'city'; player.cities--; player.settlements=Math.max(0,5-Object.values(state.buildings).filter(b=>b.playerId===player.id&&b.kind==='settlement').length);
   } else throw new Error('Unknown building command.');
   updateLongestRoute(state); return state;
 }

@@ -1,6 +1,6 @@
 import type { GameState } from '../rules/state.ts';
 
-export type SpecialTarget={card:'swap-terrain'|'earthquake';playerId:string;turn:number;first?:string};
+export type SpecialTarget={card:'swap-terrain'|'earthquake'|'upgrade'|'missile';playerId:string;turn:number;first?:string};
 /** Pause does not invalidate a draft; legality and the identity of its owner do. */
 export function specialTargetValid(state:GameState,viewer:string,draft:SpecialTarget):boolean {
  const player=state.players.find(p=>p.id===viewer);
