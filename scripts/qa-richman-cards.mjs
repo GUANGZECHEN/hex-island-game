@@ -12,6 +12,7 @@ const url=fixtureUrl+'?renderer=2d&qa3d=1';
 const fixture=`
 import { createIslandBoard as fixtureGeometry } from './game/board/geometry.ts';
 import {projectState as fixtureProject,projectSpectatorState as fixtureSpectator} from './game/network/authority.ts';
+import {applyEconomyCommand as fixtureEconomy} from './game/rules/economy.ts';
 (window as any).__richmanFixture={
  load(card:Development){
   clearBotTimer();clearSupplement();boardRenderer?.clearRoll();clearDevelopmentQueue();remote=null;projection=null;networkRevision=0;localBotIds.clear();
@@ -27,13 +28,13 @@ import {projectState as fixtureProject,projectSpectatorState as fixtureSpectator
  },
  stagedRestart(){
   clearDevelopmentQueue();remote=null;projection=null;const old=createGame(24680,['Player 1','Player 2','Player 3','Player 4','Player 5','Player 6'],()=>0,{boardLayout:'expanded-5-6',rules:{catchUp:false,ships:false,richmanCards:true}});old.currentSeat=0;old.turn=10;old.phase='action';old.players[0].cards=[{type:'missile',boughtTurn:0}];const h=fixtureGeometry(old.board.layout,old.board.version).hexes[0],vertex=h.vertexIds[0],edge=h.edgeIds[0];old.buildings[vertex]={playerId:'Player 6',kind:'city'};old.roads[edge]='Player 6';state=old;viewer='Player 1';render();
-  const after=applyEconomyCommand(old,{type:'play-card',playerId:'Player 1',card:'missile',vertexId:vertex});queueDevelopment(old,after);state=after;render();
+  const after=fixtureEconomy(old,{type:'play-card',playerId:'Player 1',card:'missile',vertexId:vertex});queueDevelopment(old,after);state=after;render();
   state=createGame(13579,['Player 1','Player 2'],()=>0);clearDevelopmentQueue();
   const oldRoad=document.querySelector('[data-road-id="'+edge+'"] title')?.textContent,oldBuilding=document.querySelector('[data-vertex-id="'+vertex+'"] title')?.textContent;render();return {oldRoad,oldBuilding,players:state.players.length};
  },
  reconnect(spectator:boolean){
-  clearDevelopmentQueue();const before=createGame(12345,['Player 1','Player 2','Player 3'],()=>0,{rules:{catchUp:false,ships:false,richmanCards:true}});before.phase='action';before.turn=10;before.currentSeat=0;before.players[0].cards=[{type:'missile',boughtTurn:0}];const vertex=fixtureGeometry(before.board.layout,before.board.version).hexes[0].vertexIds[0];before.buildings[vertex]={playerId:'Player 2',kind:'city'};
-  const after=applyEconomyCommand(before,{type:'play-card',playerId:'Player 1',card:'missile',vertexId:vertex});const game=spectator?'reconnect-spectator':'reconnect-guest';const project=(s:GameState,revision:number)=>spectator?fixtureSpectator(s,revision,game):fixtureProject(s,'Player 2',revision,game);const id=spectator?'':'Player 2';
+  clearDevelopmentQueue();remote=null;projection=null;networkRevision=0;state=null;publicActivity='';const before=createGame(12345,['Player 1','Player 2','Player 3'],()=>0,{rules:{catchUp:false,ships:false,richmanCards:true}});before.phase='action';before.turn=10;before.currentSeat=0;before.players[0].cards=[{type:'missile',boughtTurn:0}];const vertex=fixtureGeometry(before.board.layout,before.board.version).hexes[0].vertexIds[0];before.buildings[vertex]={playerId:'Player 2',kind:'city'};
+  const after=fixtureEconomy(before,{type:'play-card',playerId:'Player 1',card:'missile',vertexId:vertex});const game=spectator?'reconnect-spectator':'reconnect-guest';const project=(s:GameState,revision:number)=>spectator?fixtureSpectator(s,revision,game):fixtureProject(s,'Player 2',revision,game);const id=spectator?'':'Player 2';
   (window as any).__richmanDeliver(project(before,0),id,{baseline:true});(window as any).__richmanDeliver(project(after,1),id,{baseline:true});(window as any).__richmanDeliver(project(after,1),id,{baseline:false});
   return {kind:state!.buildings[vertex].kind,activity:publicActivity,phase:(window as any).__hex3D.inspect().developmentPhase,alert:!!document.querySelector('.activity-alert')};
  },
