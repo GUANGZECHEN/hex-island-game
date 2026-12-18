@@ -2,12 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createGame, type Development } from '../src/game/rules/state.ts';
-import { developmentTypes } from '../src/game/rules/development-stock.ts';
+import { developmentCardCounts, developmentDeck, developmentTypes } from '../src/game/rules/development-stock.ts';
 import { HostAuthority, projectState, projectSpectatorState } from '../src/game/network/authority.ts';
 
 test('catalogue has fixed Classic and Richman types independent of deck composition',()=>{
  assert.deepEqual(developmentTypes(),['knight','road-building','invention','monopoly','victory-point']);
  assert.deepEqual(developmentTypes(true),[...developmentTypes(),'equalize-rich','equalize-poor','swap-terrain','earthquake','hibernate','controlled-roll']);
+ assert.deepEqual(developmentCardCounts(),{knight:14,'road-building':2,invention:2,monopoly:2,'victory-point':5});
+ assert.deepEqual(developmentCardCounts(true),{knight:12,'road-building':2,invention:2,'victory-point':2,monopoly:1,'equalize-rich':1,'equalize-poor':1,'swap-terrain':1,earthquake:1,hibernate:1,'controlled-roll':1});
+ const classicDeck=developmentDeck(),richmanDeck=developmentDeck(true);
+ assert.ok(classicDeck.slice(0,14).every(card=>card==='knight'));assert.deepEqual(classicDeck.slice(14,20),['monopoly','monopoly','road-building','road-building','invention','invention']);
+ assert.ok(richmanDeck.slice(0,12).every(card=>card==='knight'));assert.deepEqual(richmanDeck.slice(12,19),['road-building','road-building','invention','invention','victory-point','victory-point','monopoly']);
 });
 
 test('different purchased cards are indistinguishable to other players and spectators',()=>{
@@ -52,7 +57,9 @@ test('bank shows total and a static catalogue with help, ignoring legacy stock f
  const panel=ui.slice(ui.indexOf("const stockPanel=el('development-bank')"),ui.indexOf("el('cards').hidden=!usesDevelopmentCards(s)"));
  assert.match(panel,/projection\?\.public\.deckCount \?\? s\.deck\.length/);
  assert.match(panel,/developmentTypes\(!!s\.rules\?\.richmanCards\)/);
- assert.doesNotMatch(panel,/developmentStock|counts|depleted/);
+ assert.match(panel,/developmentCardCounts\(!!s\.rules\?\.richmanCards\)/);
+ assert.match(panel,/development-bank-count/);
+ assert.doesNotMatch(panel,/developmentStock|depleted/);
  assert.match(css,/@media\(max-width:1100px\)/);assert.match(panel,/attachDevelopmentHelp/);
 });
 

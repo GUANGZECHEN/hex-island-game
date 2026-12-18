@@ -30,6 +30,10 @@ try{
   await page.evaluate(richman=>window.__stockFixture.load(false,richman,['knight','knight']),richman);
   assert.match(await bank.locator(':scope > strong').innerText(),/Development cards left:\s*2/);
   assert.equal(await bank.locator('.development-bank-tile').count(),richman?11:5);
+  const expected=richman
+   ? [['knight','12'],['road-building','2'],['invention','2'],['monopoly','1'],['victory-point','2'],['equalize-rich','1'],['equalize-poor','1'],['swap-terrain','1'],['earthquake','1'],['hibernate','1'],['controlled-roll','1']]
+   : [['knight','14'],['road-building','2'],['invention','2'],['monopoly','2'],['victory-point','5']];
+  assert.deepEqual(await bank.locator('.development-bank-tile').evaluateAll(nodes=>nodes.map(node=>[node.dataset.development,node.querySelector('.development-bank-count')?.textContent?.replace('×','')??''])),expected,'catalogue shows fixed initial counts for the selected mode');
   const original=await snapshot();
   const help=[];for(const tile of await bank.locator('.development-bank-tile').all()){await tile.focus();help.push(await page.locator('[role=tooltip]').innerText());}
   await page.locator('body').click({position:{x:0,y:0}});

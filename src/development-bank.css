@@ -1,9 +1,11 @@
 #game .development-bank{min-width:0;padding:.4rem .5rem;border:1px solid #d8c7a7;border-radius:.55rem;background:#fffdf5;color:#493a56;font-size:.78rem}
 #game .development-bank[hidden]{display:none}
+#game .development-bank-legend{margin-left:.35rem;font-size:.68rem;color:#74667a}
 #game .development-bank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.2rem;margin-top:.25rem}
 #game .development-bank-tile{display:flex;align-items:center;gap:.2rem;min-width:0;padding:.18rem .25rem;border-radius:.3rem;background:#eee8f0;font-size:.68rem;line-height:1.15}
 #game .development-bank-tile .icon{width:1rem;height:1rem;flex:none}
 #game .development-bank-tile span{min-width:0;overflow-wrap:anywhere;flex:1}
+#game .development-bank-tile .development-bank-count{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:700}
 #game .has-development-help:focus-visible{outline:2px solid #604074;outline-offset:2px}
  .development-tooltip{display:none}
 @media(min-width:1101px){

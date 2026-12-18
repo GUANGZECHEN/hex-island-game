@@ -70,7 +70,7 @@ export function developmentHelp(card:Development, pirate=false, coop=false):stri
   'controlled-roll':'在你掷骰前，选择2、3、4、5、9、10、11或12；随后按所选总点数完成掷骰。',
   'victory-point':coop ? '隐藏的1点胜利点；合作模式的胜利由订单完成情况决定。' : '隐藏的1点胜利点；你在自己的回合宣告胜利时计入。',
  };
- return effects[card] + (card==='victory-point' ? '' : card==='controlled-roll' ? '只能在自己的掷骰前使用；本回合买到的牌或已使用另一张发展卡后不能使用。' : '只能在自己的掷骰或行动阶段使用；本回合买到的牌不能使用；每回合最多使用一张非胜利点发展卡。');
+ return effects[card] + (card==='victory-point' ? '' : card==='controlled-roll' ? '只能在自己的掷骰前使用。' : '只能在自己的掷骰或行动阶段使用。');
 }
 let helpId=0;
 if(typeof window!=='undefined'){const clearHelp=()=>document.querySelectorAll('.development-tooltip').forEach(node=>node.remove());window.addEventListener('resize',clearHelp);window.addEventListener('scroll',clearHelp,true);}

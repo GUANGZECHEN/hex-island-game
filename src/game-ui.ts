@@ -2,7 +2,7 @@ import { syncDisplayChildren } from './game/ui/sync-display';
 import { specialTargetValid, type SpecialTarget } from './game/ui/special-target.ts';
 import { effectiveTurnActor } from './game/rules/turn.ts';
 import './development-bank.css';
-import { developmentTypes } from './game/rules/development-stock.ts';
+import { developmentCardCounts, developmentTypes } from './game/rules/development-stock.ts';
 import { usesTradeStations, stationCost } from './game/rules/trade-stations';
 import './style.css';
 import './local-settings.css';
@@ -792,9 +792,11 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
   const catalogueKey=`${!!s.rules?.richmanCards}:${usesHarborPirate(s)}:${isHarbor(s)}`;
   if(stockPanel.dataset.catalogue!==catalogueKey || !stockPanel.querySelector('.development-bank-grid')){
    const heading=document.createElement('strong');
+   const legend=document.createElement('span');legend.className='development-bank-legend';legend.textContent='× initial deck';
    const grid=document.createElement('div');grid.className='development-bank-grid';
-   for(const card of developmentTypes(!!s.rules?.richmanCards)){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.textContent=DEVELOPMENT_LABELS[card];tile.append(developmentIcon(card),label);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s));grid.append(tile);}
-   stockPanel.replaceChildren(heading,grid);stockPanel.dataset.catalogue=catalogueKey;
+   const counts=developmentCardCounts(!!s.rules?.richmanCards);
+   for(const card of developmentTypes(!!s.rules?.richmanCards)){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.className='development-bank-name';label.textContent=DEVELOPMENT_LABELS[card];const count=document.createElement('span');count.className='development-bank-count';count.textContent=`×${counts[card] ?? 0}`;count.setAttribute('aria-label',`${counts[card] ?? 0} cards in initial deck`);tile.append(developmentIcon(card),label,count);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s));grid.append(tile);}
+   stockPanel.replaceChildren(heading,legend,grid);stockPanel.dataset.catalogue=catalogueKey;
   }
   stockPanel.querySelector('strong')!.textContent=`Development cards left: ${projection?.public.deckCount ?? s.deck.length}`;
  }

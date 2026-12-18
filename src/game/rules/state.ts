@@ -4,6 +4,7 @@ import { GENERATOR_VERSION, generateBoardSetup, type BoardSetup } from '../board
 import { beginHarbor, createHarborState, type GameMode, type HarborState } from './harbor.ts';
 import { usesTradeStations } from './trade-stations.ts';
 import { validateOptionalRules, type OptionalRules } from './optional-rules.ts';
+import { developmentDeck } from './development-stock.ts';
 
 export const RESOURCES = ['lumber', 'brick', 'wool', 'grain', 'ore'] as const;
 export type Resource = typeof RESOURCES[number];
@@ -90,7 +91,7 @@ export function createGame(seed: number, ids: readonly string[], secureRandom?: 
   const initialRandomSeed=options?.randomSeed??seed;
   if(!Number.isInteger(initialRandomSeed)||initialRandomSeed<0||initialRandomSeed>0xffffffff)throw new RangeError('Invalid random seed.');
   let randomState = initialRandomSeed;
-  const deck: Development[] = mode==='harbor-coop'?[]:rules.richmanCards?[...Array<Development>(12).fill('knight'), ...Array<Development>(2).fill('road-building'), ...Array<Development>(2).fill('invention'), ...Array<Development>(2).fill('victory-point'), 'monopoly', 'equalize-rich', 'equalize-poor', 'swap-terrain', 'earthquake', 'hibernate', 'controlled-roll']:[...Array<Development>(14).fill('knight'), ...Array<Development>(2).fill('monopoly'), ...Array<Development>(2).fill('road-building'), ...Array<Development>(2).fill('invention'), ...Array<Development>(5).fill('victory-point')];
+  const deck: Development[] = mode==='harbor-coop'?[]:developmentDeck(!!rules.richmanCards);
   for (let i = deck.length - 1; i > 0; i--) {
     const draw = secureRandom ? secureIndex(secureRandom, i + 1) : drawIndex(randomState, i + 1); randomState = draw.state ?? randomState;
     [deck[i], deck[draw.index]] = [deck[draw.index], deck[i]];
