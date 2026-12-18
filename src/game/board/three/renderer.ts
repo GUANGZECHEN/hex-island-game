@@ -1,4 +1,5 @@
 import { DevelopmentScene } from './development-scene.ts';
+import { createDevelopmentClock } from './development-timeline.ts';
 import type { DevelopmentPlayEffect } from '../../rules/state.ts';
 import { portDescription } from '../pirate-art.ts';
 import { makeTradeStation } from './trade-station-art.ts';
@@ -715,13 +716,13 @@ export class ThreeBoardRenderer {
     }
     const animation = new DevelopmentScene(effect, this.scene, this.tiles, this.pieces, this.geometry, city);
     this.developmentScene = animation;
-    const started = performance.now(), reduced = this.reducedMotion.matches;
+    const elapsed = createDevelopmentClock(), reduced = this.reducedMotion.matches;
     const tick = (now: number) => {
       if (this.developmentScene !== animation) return;
-      if (!animation.tick(now - started, reduced)) { this.clearDevelopment(); onComplete(); return; }
+      if (!animation.tick(elapsed(now), reduced)) { this.clearDevelopment(); onComplete(); return; }
       this.invalidate(); this.developmentFrameId = requestAnimationFrame(tick);
     };
-    tick(started);
+    this.developmentFrameId = requestAnimationFrame(tick);
   }
   clearDevelopment(): void {
     if (this.developmentFrameId !== null) cancelAnimationFrame(this.developmentFrameId);

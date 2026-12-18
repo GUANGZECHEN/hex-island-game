@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { developmentFrame, svgDevelopmentReplaces } from '../src/game/board/three/development-timeline.ts';
+import { developmentFrame, createDevelopmentClock, svgDevelopmentReplaces } from '../src/game/board/three/development-timeline.ts';
 
 test('targeted effects flash twice before their own action', () => {
   for (const [card, phase] of [['swap-terrain', 'flight'], ['earthquake', 'crack'], ['upgrade', 'transform']] as const) {
@@ -30,4 +30,18 @@ test('SVG retains committed visual across exact impact and reveal boundaries',()
   assert.equal(svgDevelopmentReplaces(card,developmentFrame(card,end)!.phase),true);
   assert.equal(developmentFrame(card,end+1),null);
  }
+});
+
+test('clock starts on first frame and retains both flashes after a long mid-effect stall',()=>{
+ const elapsed=createDevelopmentClock();let now=1000;
+ assert.equal(elapsed(now),0);
+ for(let i=0;i<10;i++)elapsed(now+=16);
+ assert.equal(developmentFrame('swap-terrain',elapsed(now))?.phase,'flash-one');
+ now+=2000;assert.equal(elapsed(now),224);
+ assert.equal(developmentFrame('swap-terrain',elapsed(now+=16))?.phase,'flash-gap');
+ for(let i=0;i<12;i++)elapsed(now+=16);
+ assert.equal(developmentFrame('swap-terrain',elapsed(now))?.phase,'flash-two');
+ for(let i=0;i<15;i++)elapsed(now+=16);
+ assert.equal(developmentFrame('swap-terrain',elapsed(now))?.phase,'flight');
+ const before=elapsed(now);assert.equal(elapsed(now-100),before);assert.equal(elapsed(now+16),before+16);
 });

@@ -35,3 +35,9 @@ export function svgDevelopmentReplaces(card:DevelopmentPlayEffect['card'], phase
     card==='earthquake' ? phase==='crack'||phase==='reveal' :
     card==='swap-terrain' ? phase==='flight'||phase==='reveal' : false;
 }
+
+/** Starts at the first paint opportunity, after any synchronous layout work. */
+export function createDevelopmentClock(): (frameTime:number)=>number {
+ let previous:number|undefined, elapsed=0;
+ return frameTime=>{if(previous===undefined){previous=frameTime;return 0;}const delta=Math.max(0,frameTime-previous);previous=Math.max(previous,frameTime);elapsed+=Math.min(delta,64);return elapsed;};
+}

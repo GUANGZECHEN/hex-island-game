@@ -13,7 +13,7 @@ Every played action card has a shared public notice. Monopoly includes the selec
 | Upgrade | The selected settlement flashes twice, then becomes its owner's city. |
 | Missile | A missile descends directly above the chosen city; an explosion and smoke reveal the same owner's settlement. |
 
-Flash phases are 240ms, separated by 180ms. Terrain flight is 1100ms, earthquake fragmentation is 1500ms and upgrading is 600ms. Missile descent is 700ms, its explosion is 350ms and clearing smoke is 1100ms. Terminal reveal frames retain the result and cannot briefly resurrect the original piece. Replacement city scaling matches the real model. Mobile retains compact controls without elaborate board effects; reduced motion uses a brief static indication.
+Flash phases are 240ms, separated by 180ms. Terrain flight is 1100ms, earthquake fragmentation is 1500ms and upgrading is 600ms. Missile descent is 700ms, its explosion is 350ms and clearing smoke is 1100ms. The presentation clock starts at the first animation frame and bounds frame advancement after a long main-thread stall, so unseen layout time cannot consume the flashes. Terminal reveal frames retain the result and cannot briefly resurrect the original piece. Replacement city scaling matches the real model. Mobile retains compact controls without elaborate board effects; reduced motion uses a brief static indication.
 
 ## Authoritative public event
 

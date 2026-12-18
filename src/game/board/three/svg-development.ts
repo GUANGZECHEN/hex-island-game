@@ -1,5 +1,5 @@
 import type { DevelopmentPlayEffect } from '../../rules/state.ts';
-import { developmentFrame, svgDevelopmentReplaces, type DevelopmentFrame } from './development-timeline.ts';
+import { developmentFrame, createDevelopmentClock, svgDevelopmentReplaces, type DevelopmentFrame } from './development-timeline.ts';
 
 const NS='http://www.w3.org/2000/svg';
 const el=(tag:string,attrs:Record<string,string>)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n;};
@@ -7,7 +7,7 @@ const select=(root:SVGSVGElement,attr:string,id:string)=>Array.from(root.querySe
 
 /** Transient SVG overlays; the underlying board stays mounted until completion. */
 export class SvgDevelopmentEffect {
- private raf=0; private started=performance.now(); private overlay:SVGGElement; private modified:SVGElement[]=[]; private frame:DevelopmentFrame|null=null;
+ private raf=0; private elapsed=createDevelopmentClock(); private overlay:SVGGElement; private modified:SVGElement[]=[]; private frame:DevelopmentFrame|null=null;
  private tiles:SVGElement[]=[]; private fragments:SVGElement[]=[]; private target?:SVGElement; private flying:SVGElement[]=[]; private replacement?:SVGElement; private missile?:SVGElement; private burst?:SVGElement; private smoke?:SVGElement;
  constructor(private svg:SVGSVGElement, private effect:DevelopmentPlayEffect, private complete:()=>void, private reduced:boolean){
   this.overlay=el('g',{'data-development-overlay':effect.card,'pointer-events':'none'}) as SVGGElement;svg.append(this.overlay);
@@ -24,7 +24,7 @@ export class SvgDevelopmentEffect {
   }
   this.raf=requestAnimationFrame(this.tick);
  }
- private tick=(now:number)=>{const frame=developmentFrame(this.effect.card,now-this.started,this.reduced);this.frame=frame;if(!frame){this.dispose();this.complete();return;}this.svg.dataset.developmentEffect=this.effect.card;this.svg.dataset.developmentPhase=frame.phase;this.svg.dataset.developmentProgress=frame.progress.toFixed(3);
+ private tick=(now:number)=>{const frame=developmentFrame(this.effect.card,this.elapsed(now),this.reduced);this.frame=frame;if(!frame){this.dispose();this.complete();return;}this.svg.dataset.developmentEffect=this.effect.card;this.svg.dataset.developmentPhase=frame.phase;this.svg.dataset.developmentProgress=frame.progress.toFixed(3);
   const flash=frame.phase==='flash-one'||frame.phase==='flash-two';for(const tile of this.tiles)tile.classList.toggle('development-flash',flash);this.target?.classList.toggle('development-flash',flash);
   const replaces=svgDevelopmentReplaces(this.effect.card,frame.phase),flight=this.effect.card==='swap-terrain'&&replaces;for(const n of this.modified)n.style.visibility=replaces?'hidden':'';
   if(this.flying.length===2){const a=(this.tiles[0] as SVGGraphicsElement).getBBox(),b=(this.tiles[1] as SVGGraphicsElement).getBBox(),dx=b.x+b.width/2-a.x-a.width/2,dy=b.y+b.height/2-a.y-a.height/2,p=frame.phase==='reveal'?1:frame.progress;this.flying.forEach((g,i)=>{g.style.display=flight?'':'none';const sign=i? -1:1;g.setAttribute('transform',`translate(${sign*dx*p} ${sign*dy*p-Math.sin(Math.PI*p)*.8})`);});}
