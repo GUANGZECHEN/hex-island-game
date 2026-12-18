@@ -4,7 +4,7 @@ Approved 2026-12-19, D060. Architect classification: complex; engineering route 
 
 ## Visible results
 
-Every played action card has a shared public notice. Monopoly includes the selected resource name and icon. Desktop widths above 1100px additionally present the following in both Three.js and SVG rendering:
+Every played action card has a shared public notice. Monopoly includes the selected resource name and icon. Starting a desktop effect dismisses an overlapping centered turn announcement so the target remains visible; ordinary turn cues keep their existing behavior. Desktop widths above 1100px additionally present the following in both Three.js and SVG rendering:
 
 | Card | Sequence |
 | --- | --- |
