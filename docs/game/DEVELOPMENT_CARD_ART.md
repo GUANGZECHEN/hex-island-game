@@ -30,7 +30,7 @@ Total delivery size: 608122 bytes.
 | --- | --- | --- |
 | `knight` | `dev-knight.webp` | Blue-cloaked guard, silver helmet and shield |
 | `road-building` | `dev-road-building.webp` | Warm stone road and bridge between cottages |
-| `invention` (Year of Plenty) | `dev-plenty.webp` | Golden wheat and creamy wool in a harvest basket |
+| `invention` (Invention) | `dev-plenty.webp` | Golden wheat and creamy wool in a harvest basket |
 | `monopoly` | `dev-monopoly.webp` | Brass balance, treasure chest and resource crates on purple cloth |
 | `victory-point` | `dev-victory.webp` | Gold laurel and star before an island town hall |
 
@@ -64,7 +64,9 @@ Primary request: ROAD BUILDING card. A sturdy newly built stone-and-timber bridg
 
 Original output filename: `exec-536819f5-806b-4ca0-aa27-e3b3cff55482.png`.
 
-### plenty
+### Invention
+
+The following original artwork prompt predates the card name change.
 
 ```text
 Primary request: YEAR OF PLENTY card. A generous handcrafted harvest basket overflowing with two prominent golden wheat sheaves and soft creamy wool bundles, with a few polished timber logs beside it. The abundant gathered resources form one strong central still life. Fresh green meadow and warm sunshine behind, minimal background. Verdant green, harvest gold and cream color identity. Clearly recognizable wheat and wool, no coins, no writing.

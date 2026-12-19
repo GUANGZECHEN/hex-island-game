@@ -74,7 +74,7 @@ try{
  for(let i=0;i<100;i++){try{if((await fetch(url)).ok)break;}catch{}await delay(200);}
  browser=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  page=await browser.newPage({viewport:{width:1280,height:720}});page.on('pageerror',e=>report.errors.push(String(e)));
- const labels={'road-building':'Play Road Building',knight:'Play Knight',monopoly:'Play Monopoly',invention:'Play Year of Plenty'};
+ const labels={'road-building':'Play Road Building',knight:'Play Knight',monopoly:'Play Monopoly',invention:'Play Invention'};
  for(const width of [1280,1600,1101])for(const card of Object.keys(labels)){
   await page.setViewportSize({width,height:720});await page.goto(url,{waitUntil:'networkidle'});await page.evaluate(card=>window.__cardCameraFixture.load(card),card);
   await page.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d');await stable();await moveCamera();const before=await inspect();

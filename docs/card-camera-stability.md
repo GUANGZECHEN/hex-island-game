@@ -6,7 +6,7 @@ The rendering instance and static board identity already survive card reducers. 
 
 OrbitControls interaction now marks the camera view as manual. Subsequent container resizes preserve camera position, orientation, target, zoom and world-units-per-CSS-pixel; only the orthographic bounds follow the new canvas dimensions. Initial display, a genuinely different board, Reset view and Top view retain explicit auto-fit. Hidden/zero-size containers do not corrupt the stored projection.
 
-Regression coverage uses a disposable fixture generated from the actual game UI and reducers, not a production debug-state setter. It plays Road Building through both free roads and Undo, plus Knight, Monopoly and Year of Plenty, before and after realistic header reflow and container resize. The fixture is deleted before any production build. Read-only 3D diagnostics expose projection/bounds to distinguish view jumps from unchanged camera coordinates.
+Regression coverage uses a disposable fixture generated from the actual game UI and reducers, not a production debug-state setter. It plays Road Building through both free roads and Undo, plus Knight, Monopoly and Invention, before and after realistic header reflow and container resize. The fixture is deleted before any production build. Read-only 3D diagnostics expose projection/bounds to distinguish view jumps from unchanged camera coordinates.
 
 ## 2026-11-17: persistent camera for every gameplay operation
 

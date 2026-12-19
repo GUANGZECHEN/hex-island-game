@@ -19,7 +19,7 @@ Product Owner approval: 2026-12-11, amended 2026-12-19 by D059/D060. Architect c
 | Missile / 飞弹 | 1 |
 | Controlled Roll / 遥控骰子 | 1 |
 | Road Building | 2 |
-| Year of Plenty / Invention | 2 |
+| Invention | 2 |
 | Victory Point | 2 |
 | Knight | 11 |
 
@@ -35,7 +35,7 @@ Both require the caster's resource-hand count to be no more than four below the 
 
 Equalize Rich randomly grants bank resources to every player until each reaches the frozen maximum. Equalize Poor randomly discards resources from every player until each reaches the frozen minimum. The caster is included. The Product Owner explicitly selected random grants and random discards; neither effect opens a player resource-selection prompt. All transfers use the unlimited-bank ledger and authoritative randomness.
 
-### Monopoly, Road Building, Year of Plenty, Victory Point, Knight
+### Monopoly, Road Building, Invention, Victory Point, Knight
 
 Their existing effects remain unchanged. Only their quantities differ in this optional deck.
 

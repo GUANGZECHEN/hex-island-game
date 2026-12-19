@@ -114,7 +114,7 @@ test('monopoly and invention resource choices use icon buttons instead of resour
  const ui=readFileSync('src/game-ui.ts','utf8');
  const css=readFileSync('src/style.css','utf8');
  assert.ok(ui.includes('function resourceChoice'));
- assert.ok(ui.includes('choice.append(resourceIcon(resource))'));
+ assert.ok(ui.includes('choice.append(illustratedIcon(resource,resourceIcon(resource)))'));
  assert.ok(ui.includes("resourceChoice(box,'Choose Monopoly resource')"));
  assert.ok(ui.includes("resourceChoice(box,'First resource',"));
  assert.ok(ui.includes("resourceChoice(box,'Second resource',"));
@@ -460,7 +460,7 @@ test('board workspace contains player, map, and simultaneous actions/trades with
  assert.ok(!ui.includes('function setPanel('));
  assert.ok(!ui.includes("document.querySelectorAll<HTMLButtonElement>('[data-panel]')"));
  assert.ok(ui.includes("incomingTradeCard(trade,s.offer,actor.hand)"));
- assert.ok(ui.includes('bankTradeButtons(trade,s,actor,base,reason)'));
+ assert.ok(ui.includes('bankTradeButtons(trade,s,actor,base,reason,previousTradeArt)'));
  assert.ok(css.includes('grid-template-areas:"status status" "actions trade"'));
  assert.ok(css.includes('grid-template-columns:minmax(230px,280px) minmax(0,1fr) minmax(330px,400px)'));
 });

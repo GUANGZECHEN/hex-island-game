@@ -13,7 +13,8 @@ const fixture=`
   clearBotTimer();clearSupplement();boardRenderer?.clearRoll();remote=null;projection=null;networkRevision=0;localBotIds.clear();activeLocalRoom=null;
   const s=createGame(24681,['Player 1','Player 2'],()=>0,{rules:{catchUp:false,ships:false}});
   s.phase='roll';s.currentSeat=0;s.turn=2;s.deck=['knight','monopoly'];s.players[0].cards=[{type:'knight',boughtTurn:0}];
-  s.players[0].hand={lumber:3,brick:3,wool:3,grain:3,ore:3};
+  s.players[0].cards.push({type:'invention',boughtTurn:0});
+  s.players[0].hand={lumber:3,brick:3,wool:6,grain:3,ore:6};
   for(let seed=1;seed<1000;seed++){s.randomState=seed;const r=applyTurnCommand(s,{type:'roll',playerId:'Player 1'});if(r.dice&&r.dice[0]+r.dice[1]!==7)break;}
   state=s;viewer='Player 1';localPaused=false;localPauseAt=0;localActionDeadlines.clear();targetMode=null;discardSubmitted=false;log=[];publicActivity='Fixture';lastTurnCue='2:0';pendingActivityAlert='';pendingRollPresentation=null;
   el('pass').hidden=true;el('game').hidden=false;enterGame(true);render();
@@ -55,6 +56,40 @@ try{
  await page.evaluate(selector=>{window.__newCardImage=document.querySelector(selector);window.__renderFixture.render();},newCard);
  assert.equal(await page.evaluate(selector=>{const image=document.querySelector(selector);return image===window.__newCardImage&&image.complete&&image.naturalWidth>0&&image.parentElement.classList.contains('art-loaded')&&getComputedStyle(image).opacity==='1';},newCard),true,'later-inserted artwork stays loaded and visible');await checkRaster('render after new card');
  await page.setViewportSize({width:375,height:812});await page.evaluate(()=>window.__renderFixture.render());await check('mobile render');assert.ok(await page.evaluate(selectors=>selectors.every(selector=>getComputedStyle(document.querySelector(selector)).display==='none'),rasterSelectors),'mobile raster artwork is intentionally hidden');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
- assert.deepEqual(errors,[]);console.log('PASS unchanged DOM and art across render, dice, purchase, resource update and mobile');
+ // Exercise the exchange the player reported, plus both Invention rows.
+ const trade=page.getByRole('button',{name:'Trade 4 wool for 1 grain',exact:true});
+ const invention=page.locator('.development-effect').filter({has:page.getByRole('button',{name:'Play Invention',exact:true})});
+ const grain=invention.getByRole('button',{name:'Choose grain',exact:true});
+ assert.equal(await grain.count(),2);
+ for(const control of [trade,grain.first(),grain.last()]){
+  assert.equal(await control.locator('svg.resource-icon:visible').count(),control===trade?2:1);
+  assert.equal(await control.locator('img:visible').count(),0);
+ }
+ await page.setViewportSize({width:1280,height:900});
+ await page.evaluate(()=>window.__renderFixture.render());
+ const exchange=page.locator('.bank-trade-section');
+ const handArt=await page.locator('#hand [data-resource] img').evaluateAll(images=>Object.fromEntries(images.map(img=>[img.closest('[data-resource]').dataset.resource,img.src])));
+ const checkArt=async (control,resources)=>{
+  const art=control.locator('.art-loaded img');
+  await art.nth(resources.length-1).waitFor({state:'visible',timeout:10000});
+  const sources=await art.evaluateAll(images=>images.filter(img=>img.getBoundingClientRect().width>20&&getComputedStyle(img).opacity==='1').map(img=>img.src));
+  assert.deepEqual(sources,resources.map(r=>handArt[r]));
+ };
+ await checkArt(trade,['wool','grain']);
+ for(const choice of await grain.all())await checkArt(choice,['grain']);
+ const woolImage=await trade.locator('img').first().elementHandle();
+ await page.evaluate(()=>window.__renderFixture.render());
+ assert.ok(await trade.locator('img').first().evaluate((img,prior)=>img===prior,woolImage),'unchanged exchanges keep their artwork');
+ await exchange.screenshot({path:join(root,'richman-evidence','bank-exchange.png')});
+ await trade.click();
+ const exchanged=(await page.evaluate(()=>window.__renderFixture.read())).players[0].hand;
+ assert.deepEqual(exchanged,{...boughtAgain.players[0].hand,wool:0,grain:boughtAgain.players[0].hand.grain+1});
+ await grain.first().click();
+ await grain.last().click();
+ await invention.screenshot({path:join(root,'richman-evidence','invention-choices.png')});
+ await invention.getByRole('button',{name:'Play Invention',exact:true}).click();
+ assert.equal((await page.evaluate(()=>window.__renderFixture.read())).players[0].hand.grain,exchanged.grain+2);
+ assert.match(await page.locator('#public-action').innerText(),/played Invention/);
+ assert.deepEqual(errors,[]);console.log('PASS stable artwork, mobile symbols, bank exchange and Invention');
 }catch(error){console.error(error?.stack||error);process.exitCode=1;}
 finally{await browser?.close();server?.kill('SIGTERM');await rm(join(root,source),{force:true});await rm(join(root,html),{force:true});}

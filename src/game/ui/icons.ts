@@ -47,7 +47,7 @@ export type ActionIcon = keyof typeof ACTION_PATHS;
 export const DEVELOPMENT_LABELS: Readonly<Record<Development,string>> = {
   knight:'Knight',
   'road-building':'Road Building',
-  invention:'Year of Plenty',
+  invention:'Invention',
   monopoly:'Monopoly',
   'victory-point':'Victory Point',
   'equalize-rich':'Equalize Rich', 'equalize-poor':'Equalize Poor', 'swap-terrain':'Swap Terrain', earthquake:'Earthquake', upgrade:'Upgrade', missile:'Missile', hibernate:'Hibernate', 'controlled-roll':'Controlled Roll',

@@ -42,7 +42,7 @@ try{
   const hand=document.querySelector('#cards');const publicCards=document.querySelectorAll('#player-strip .development-art,.player-summary .development-card-label');
   return {labels,counts,faces,labelMetrics,artMetrics,actions,newBadge:document.querySelector('#cards .development-new')?.textContent,publicCardCount:publicCards.length,overflow:hand?hand.scrollWidth-hand.clientWidth:999,columns:hand?getComputedStyle(hand).gridTemplateColumns.split(' ').length:0};
  });
- assert.deepEqual(normal.labels,['Knight','Road Building','Year of Plenty','Monopoly','Victory Point']);
+ assert.deepEqual(normal.labels,['Knight','Road Building','Invention','Monopoly','Victory Point']);
  assert.deepEqual(normal.counts,['2','1','1','1','1']);
  assert.equal(new Set(normal.faces).size,5,'each development face uses distinct artwork');
  for(const file of ['dev-knight','dev-monopoly','dev-road-building','dev-plenty','dev-victory'])assert.ok(normal.faces.some(name=>name===(file+'.webp')||(name?.startsWith(file+'-')&&name.endsWith('.webp'))),file+' face art loaded');

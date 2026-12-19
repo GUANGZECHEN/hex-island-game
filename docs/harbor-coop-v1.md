@@ -20,7 +20,7 @@ Connected partners may send cards for free or exchange a normal negotiated offer
 
 ## Cooperative adaptations
 
-The team objective replaces individual 10-point wins. Road/army bonuses do not decide the match. A seven retains exact discards and robber movement, but no teammate theft. Knight moves the robber without stealing. Monopoly becomes a bank requisition of up to two cards of the chosen resource. The five victory-point cards are replaced by Year of Plenty; other development-card timing and limits are retained. These adaptations apply only to Harbor Co-op.
+The team objective replaces individual 10-point wins. Road/army bonuses do not decide the match. A seven retains exact discards and robber movement, but no teammate theft. Knight moves the robber without stealing. Monopoly becomes a bank requisition of up to two cards of the chosen resource. The five victory-point cards are replaced by Invention; other development-card timing and limits are retained. These adaptations apply only to Harbor Co-op.
 
 All ships fulfilled produces team victory. The third missed ship produces team defeat. No individual winner is fabricated. Current players remain in the room and can restart. No lighthouse/second victory condition is implemented in this first release.
 

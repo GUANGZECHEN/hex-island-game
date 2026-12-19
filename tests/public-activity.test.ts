@@ -97,6 +97,12 @@ test('Hibernate falls back to generic card activity when its target cannot be in
  assert.equal(derivePublicActivity(previous,next),'Player 1 played hibernate.');
 });
 
+test('Invention falls back to its public card label without an effect payload',()=>{
+ const previous={...base(),phase:'action'};
+ const next={...previous,playedCards:['invention']};
+ assert.equal(derivePublicActivity(previous,next),'Player 1 played Invention.');
+});
+
 
 test('public activity announces development-card purchases without exposing the card type',()=>{
   const a={...base(),phase:'action',players:[
@@ -110,7 +116,7 @@ test('public activity announces development-card purchases without exposing the 
     {id:'Player 3',resources:3,developmentCards:0},
   ],bank:{...a.bank,wool:20,grain:20,ore:20},deckCount:19};
   assert.equal(derivePublicActivity(a,next),'Player 1 bought a development card.');
-  assert.ok(!derivePublicActivity(a,next)!.match(/knight|monopoly|victory|road building|year of plenty/i));
+  assert.ok(!derivePublicActivity(a,next)!.match(/knight|monopoly|victory|road building|invention/i));
 });
 
 test('public activity reports only bank or port trade ratio',()=>{

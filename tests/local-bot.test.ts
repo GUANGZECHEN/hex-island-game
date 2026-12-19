@@ -326,7 +326,7 @@ test('Twin Capes bot can build a third legal ship through the usual reducer',()=
 });
 
 
-test('bot chooses Year of Plenty resources when every bank ledger is empty',()=>{
+test('bot chooses Invention resources when every bank ledger is empty',()=>{
  const s=createGame(51,['Player 1','Bot']),board=createIslandBoard();s.phase='action';s.currentSeat=1;s.turn=5;
  const first=board.edges[0],shared=first.vertexIds[1];const second=board.edges.find(e=>e.id!==first.id&&e.vertexIds.includes(shared))!;
  s.buildings={[first.vertexIds[0]]:{playerId:'Bot',kind:'settlement'}};s.roads={[first.id]:'Bot',[second.id]:'Bot'};

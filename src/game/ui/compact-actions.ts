@@ -21,7 +21,7 @@ const LABELS: Readonly<Record<string, string>> = Object.freeze({
   'Play Knight': 'Knight',
   'Play Road Building': 'Free roads',
   'Play Monopoly': 'Monopoly',
-  'Play Year of Plenty': 'Plenty',
+  'Play Invention': 'Invention',
 });
 
 export function compactActionLabel(fullLabel: string): string {

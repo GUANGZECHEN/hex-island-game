@@ -59,7 +59,7 @@ export function derivePublicActivity(previous:PublicActivityState|null,next:Publ
       const targets=Object.entries(nextMarks).filter(([target,caster])=>caster===actorId&&previousMarks[target]!==caster).map(([target])=>target);
       if(targets.length===1)return `${actor} 使用了冬眠卡：${label(next,targets[0])} 将在下一回合冬眠。`;
     }
-    if(card)return `${actor} played ${card.replaceAll('-',' ')}.`;
+    if(card)return `${actor} played ${card==='invention' ? DEVELOPMENT_LABELS[card] : card.replaceAll('-',' ')}.`;
   }
 
 

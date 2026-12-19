@@ -300,3 +300,7 @@ Use a host-produced, public-only card-effect event and each transition's before/
 ## 2026-12-19: Separate map symbols from resource illustrations
 
 D061: The Product Owner restored the pre-D058 map symbols for wool and grain and selected W1 loose fleece for the wool illustration. Keep G2 crossed wheat ears in the hand and other off-board controls. Board previews, terrain, port signs and on-board gain badges use the original fleece outline and single upright wheat stalk from revision 089fd69. This supersedes the resource artwork portion of D058. The change affects presentation only. Architect classification: simple.
+
+## 2026-12-19: Exchange artwork and Invention
+
+D062: The desktop Bank / port trades panel uses the hand illustrations for both the resource paid and the one received. The two Invention pickers and the shared Monopoly picker also use those illustrations, including G2 wheat. Retain the rate, direction, availability, compact mobile symbols and D061 map artwork. Use Invention as the displayed card name in all decks, actions and announcements. It still grants any two resources, including two of the same type. This presentation update supersedes earlier display names. Architect classification: simple.
