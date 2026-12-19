@@ -46,7 +46,8 @@ try{
  const bought=await page.evaluate(()=>window.__renderFixture.read());assert.equal(bought.deck.length,rolled.deck.length-1);assert.equal(bought.players[0].hand.wool,rolled.players[0].hand.wool-1);assert.equal(bought.players[0].cards.length,rolled.players[0].cards.length+1);
  await check('purchase and resource update');await checkRaster('purchase and resource update');assert.match(await page.locator('#hand .resource-chip[data-resource="wool"]').getAttribute('aria-label'),new RegExp(`wool: ${bought.players[0].hand.wool}`));
  assert.match(await page.locator('#development-bank > strong').innerText(),/Development cards left:\s*1/);
- assert.match(await page.locator('#cards .development-chip').getAttribute('aria-label'),/Knight:\s*2/i);
+ assert.match(await page.locator('#cards [data-card-type="knight"]').getAttribute('aria-label'),/Knight:\s*2/i);
+ assert.equal(await page.locator('#cards [data-card-type="invention"]').getAttribute('aria-label'),'Invention: 1');
  // A second click must use the latest game state, not a handler captured before the first purchase.
  await page.getByRole('button',{name:'Buy development card',exact:true}).click();
  const boughtAgain=await page.evaluate(()=>window.__renderFixture.read());assert.equal(boughtAgain.deck.length,0);assert.equal(boughtAgain.players[0].cards.length,bought.players[0].cards.length+1);assert.equal(boughtAgain.players[0].hand.wool,bought.players[0].hand.wool-1);await check('second purchase');await checkRaster('second purchase');
