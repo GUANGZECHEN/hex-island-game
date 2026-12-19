@@ -2,16 +2,16 @@
 
 Created for the Product Owner-approved player-panel and resource-card art upgrade on 2026-12-10 (Asia/Shanghai).
 
-## Current W1/G2 selection (2026-12-19)
+## Current W1 and original wheat selection (2026-12-19)
 
-D061 selects W1, the loose ivory fleece at the upper left of comparison sheet `exec-4a404b6d-906d-4633-bbb0-cbb3ec6e5c13.png`. G2 retains the two crossed golden wheat ears. The resource hand and costs use these illustrations. Compact controls use vector equivalents. The map, including ports and previews, keeps the original fleece outline and upright wheat stalk from revision 089fd69.
+D061 selects W1, the loose ivory fleece at the upper left of comparison sheet `exec-4a404b6d-906d-4633-bbb0-cbb3ec6e5c13.png`. D063 restores the original tied golden sheaf byte for byte from revision 089fd69. The resource hand and costs use these illustrations. Compact controls use vector equivalents. The map, including ports and previews, keeps the original fleece outline and upright wheat stalk from revision 089fd69.
 
-Both illustrations use the built-in imagegen tool with the comparison sheet as reference. Delivery processing resizes and encodes the generated artwork as transparent 512 × 512 WebP at quality 88. The game renders its own labels and counts.
+The W1 reference is the comparison sheet. The wheat reference is the December 10 concept documented below. Delivery processing resizes and encodes the generated artwork as transparent 512 × 512 WebP at quality 88. The game renders its own labels and counts.
 
 | Runtime asset | Selected source PNG | Bytes | SHA-256 |
 | --- | --- | ---: | --- |
 | wool.webp | exec-6e58b654-5884-4e72-a076-ff274f03d561.png | 36492 | `2c9c27ae2e14432b4e5ddf880d67cc2379b37117674ef630bc9a964107e27c91` |
-| wheat.webp | exec-7cd443c2-bc5f-40fa-9e19-47bd2f9dd8ba.png | 54198 | `e7f2eabc56c63dfa20afa79af3f5706885adf032fc4dfa9285adc767bb0181d0` |
+| wheat.webp | wheat.png | 63154 | `9abfad79356a267b891f02fee43717ad308f64bdfd08f7364f58da12634ad236` |
 
 ### W1 final extraction prompt
 
@@ -19,7 +19,7 @@ Both illustrations use the built-in imagegen tool with the comparison sheet as r
 Use case: background-extraction. Edit target: the large W1 icon in the upper LEFT of this reference sheet. Extract only this exact single fluffy mound of loose, unspun sheep fleece as a square transparent game resource icon. Keep the original proportions, warm ivory palette, painterly tactile strands, rounded high tuft at back, two flanking tufts and the small spiral lock overlapping in front, with warm taupe inner shadows. Preserve the graphic silhouette and natural contrast on a light interface. Center the complete object with about 7% transparent margin on each side. Clean true alpha, no colored halos, no stray pixels, no floor or broad shadow. Remove the sheet, letters, labels, thumbnail and all other objects. No band, no yarn, no animal, no text.
 ```
 
-### G2 final recreation prompt
+## Superseded G2 wheat artwork (exec-7cd443c2-bc5f-40fa-9e19-47bd2f9dd8ba.png)
 
 ```text
 Use case: precise-object-edit. Asset type: production resource icon for the existing cozy tabletop browser game. The reference is the approved comparison sheet; the user selected ONLY G2, the two crossed wheat ears in the LOWER MIDDLE. Recreate that chosen G2 object faithfully as ONE isolated icon: exactly two gracefully crossed honey-gold ripe wheat ears on long slender golden stems, the left ear taller, naturally tapered large distinct kernels, modest fine awns and soft painterly highlights, no binding cord, no extra third ear. Match G2's shape and warm refined hand-painted tabletop illustration. Square 1024 by 1024 image, TRUE transparent background with clean alpha edges, centered object occupying about 84 percent of canvas and every tip/stem fully visible. Strong clean silhouette readable at32pixels, natural matte gold and ochre rather than metal or orange plastic. No scene, leaves, other comparison specimens, thumbnail, G2 label, text, letters, logo, watermark, frame, or background.

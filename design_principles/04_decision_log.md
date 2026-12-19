@@ -304,3 +304,7 @@ D061: The Product Owner restored the pre-D058 map symbols for wool and grain and
 ## 2026-12-19: Exchange artwork and Invention
 
 D062: The desktop Bank / port trades panel uses the hand illustrations for both the resource paid and the one received. The two Invention pickers and the shared Monopoly picker also use those illustrations, including G2 wheat. Retain the rate, direction, availability, compact mobile symbols and D061 map artwork. Use Invention as the displayed card name in all decks, actions and announcements. It still grants any two resources, including two of the same type. This presentation update supersedes earlier display names. Architect classification: simple.
+
+## 2026-12-19: Restore the original wheat icons everywhere
+
+D063: The Product Owner restored the pre-D058 wheat artwork in all views, including Trade. Use the original tied golden sheaf from revision 089fd69 for illustrated resources and the original upright stalk for line icons. This supersedes the G2 selections in D058, D061 and D062. W1 wool, layouts, exchange rates and game rules are unchanged. Architect classification: simple.

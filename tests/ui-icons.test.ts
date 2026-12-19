@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { ACTION_PATHS, BOARD_BUILDING_PATHS, BOARD_RESOURCE_PATHS, DESERT_PATH, DEVELOPMENT_PATHS, RESOURCE_PATHS, affordable, desertIcon, developmentChip, developmentHelp, resourceChip } from '../src/game/ui/icons.ts';
 
@@ -33,12 +35,16 @@ test('development chips expose card type, count and new-card state',()=>{
 });
 
 
-test('W1 wool and G2 UI wheat stay distinct from original map resource glyphs and B3 artwork stays local SVG path data',()=>{
+test('resource controls use the original golden wheat sheaf and the same upright stalk as the map',()=>{
+ const wheat=readFileSync(new URL('../src/assets/tabletop/wheat.webp',import.meta.url));
+ assert.equal(createHash('sha256').update(wheat).digest('hex'),'9abfad79356a267b891f02fee43717ad308f64bdfd08f7364f58da12634ad236');
+ assert.equal(RESOURCE_PATHS.grain,'M12 21V3m0 14-4-3m4 0 4-3m-4 0L8 8m4 0 4-3');
+ assert.equal(BOARD_RESOURCE_PATHS.grain,RESOURCE_PATHS.grain);
+});
+
+test('W1 wool and B3 buildings retain local SVG path data',()=>{
  assert.match(RESOURCE_PATHS.wool,/M7 18\.5c-2\.5 0-4\.5-1\.9/);
- assert.match(RESOURCE_PATHS.grain,/M5 20 18 4M19 20 6 4/);
  assert.equal(BOARD_RESOURCE_PATHS.wool,RESOURCE_PATHS.wool);
- assert.match(BOARD_RESOURCE_PATHS.grain,/M12 21V3m0 14-4-3/);
- assert.notEqual(BOARD_RESOURCE_PATHS.grain,RESOURCE_PATHS.grain);
  assert.deepEqual(Object.keys(BOARD_BUILDING_PATHS).sort(),['city','settlement']);
  for(const kind of ['settlement','city'] as const){
   assert.ok(BOARD_BUILDING_PATHS[kind].shell.length>10);

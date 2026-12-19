@@ -14,7 +14,7 @@ const fixture=`
   const s=createGame(24681,['Player 1','Player 2'],()=>0,{rules:{catchUp:false,ships:false}});
   s.phase='roll';s.currentSeat=0;s.turn=2;s.deck=['knight','monopoly'];s.players[0].cards=[{type:'knight',boughtTurn:0}];
   s.players[0].cards.push({type:'invention',boughtTurn:0});
-  s.players[0].hand={lumber:3,brick:3,wool:6,grain:3,ore:6};
+  s.players[0].hand={lumber:3,brick:3,wool:6,grain:6,ore:6};
   for(let seed=1;seed<1000;seed++){s.randomState=seed;const r=applyTurnCommand(s,{type:'roll',playerId:'Player 1'});if(r.dice&&r.dice[0]+r.dice[1]!==7)break;}
   state=s;viewer='Player 1';localPaused=false;localPauseAt=0;localActionDeadlines.clear();targetMode=null;discardSubmitted=false;log=[];publicActivity='Fixture';lastTurnCue='2:0';pendingActivityAlert='';pendingRollPresentation=null;
   el('pass').hidden=true;el('game').hidden=false;enterGame(true);render();
@@ -58,6 +58,17 @@ try{
  assert.equal(await page.evaluate(selector=>{const image=document.querySelector(selector);return image===window.__newCardImage&&image.complete&&image.naturalWidth>0&&image.parentElement.classList.contains('art-loaded')&&getComputedStyle(image).opacity==='1';},newCard),true,'later-inserted artwork stays loaded and visible');await checkRaster('render after new card');
  await page.setViewportSize({width:375,height:812});await page.evaluate(()=>window.__renderFixture.render());await check('mobile render');assert.ok(await page.evaluate(selectors=>selectors.every(selector=>getComputedStyle(document.querySelector(selector)).display==='none'),rasterSelectors),'mobile raster artwork is intentionally hidden');assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
  // Exercise the exchange the player reported, plus both Invention rows.
+ const stalk='M12 21V3m0 14-4-3m4 0 4-3m-4 0L8 8m4 0 4-3';
+ const checkPlayerTrade=async desktop=>{
+  const offer=page.locator('.domestic-trade-card');
+  const toggle=offer.locator('summary');
+  await toggle.click();
+  const wheat=offer.locator('.resource-stepper-name svg.resource-grain:visible path');
+  assert.deepEqual(await wheat.evaluateAll(paths=>paths.map(p=>p.getAttribute('d'))),[stalk,stalk],'offer and request both use the original wheat');
+  if(desktop)await offer.screenshot({path:join(root,'richman-evidence','player-trade.png')});
+  await toggle.click();
+ };
+ await checkPlayerTrade(false);
  const trade=page.getByRole('button',{name:'Trade 4 wool for 1 grain',exact:true});
  const invention=page.locator('.development-effect').filter({has:page.getByRole('button',{name:'Play Invention',exact:true})});
  const grain=invention.getByRole('button',{name:'Choose grain',exact:true});
@@ -65,9 +76,11 @@ try{
  for(const control of [trade,grain.first(),grain.last()]){
   assert.equal(await control.locator('svg.resource-icon:visible').count(),control===trade?2:1);
   assert.equal(await control.locator('img:visible').count(),0);
+  assert.equal(await control.locator('svg.resource-grain path').getAttribute('d'),stalk);
  }
  await page.setViewportSize({width:1280,height:900});
  await page.evaluate(()=>window.__renderFixture.render());
+ await checkPlayerTrade(true);
  const exchange=page.locator('.bank-trade-section');
  const handArt=await page.locator('#hand [data-resource] img').evaluateAll(images=>Object.fromEntries(images.map(img=>[img.closest('[data-resource]').dataset.resource,img.src])));
  const checkArt=async (control,resources)=>{
@@ -77,6 +90,7 @@ try{
   assert.deepEqual(sources,resources.map(r=>handArt[r]));
  };
  await checkArt(trade,['wool','grain']);
+ await checkArt(page.getByRole('button',{name:'Trade 4 grain for 1 wool',exact:true}),['grain','wool']);
  for(const choice of await grain.all())await checkArt(choice,['grain']);
  const woolImage=await trade.locator('img').first().elementHandle();
  await page.evaluate(()=>window.__renderFixture.render());
