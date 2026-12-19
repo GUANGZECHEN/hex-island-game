@@ -89,12 +89,19 @@ try{
   const sources=await art.evaluateAll(images=>images.filter(img=>img.getBoundingClientRect().width>20&&getComputedStyle(img).opacity==='1').map(img=>img.src));
   assert.deepEqual(sources,resources.map(r=>handArt[r]));
  };
- await checkArt(trade,['wool','grain']);
- await checkArt(page.getByRole('button',{name:'Trade 4 grain for 1 wool',exact:true}),['grain','wool']);
+ const sides=exchange.locator('.bank-trade-side');
+ assert.equal(await exchange.locator('img').count(),0,'bank and port exchanges use only line icons');
+ assert.equal(await sides.locator('svg.resource-icon:visible').count(),await sides.count());
+ const reverse=page.getByRole('button',{name:'Trade 4 grain for 1 wool',exact:true});
+ for(const [button,expected] of [[trade,['wool','grain']],[reverse,['grain','wool']]]){
+  assert.deepEqual(await button.locator('svg.resource-icon').evaluateAll(icons=>icons.map(i=>i.dataset.resourceIcon)),expected);
+  assert.equal(await button.locator('svg.resource-grain path').getAttribute('d'),stalk);
+ }
+ await page.locator('#hand').screenshot({path:join(root,'richman-evidence','resource-hand.png')});
  for(const choice of await grain.all())await checkArt(choice,['grain']);
- const woolImage=await trade.locator('img').first().elementHandle();
+ const woolIcon=await trade.locator('svg.resource-wool').elementHandle();
  await page.evaluate(()=>window.__renderFixture.render());
- assert.ok(await trade.locator('img').first().evaluate((img,prior)=>img===prior,woolImage),'unchanged exchanges keep their artwork');
+ assert.ok(await trade.locator('svg.resource-wool').evaluate((svg,prior)=>svg===prior,woolIcon),'unchanged exchanges keep their artwork');
  await exchange.screenshot({path:join(root,'richman-evidence','bank-exchange.png')});
  await trade.click();
  const exchanged=(await page.evaluate(()=>window.__renderFixture.read())).players[0].hand;

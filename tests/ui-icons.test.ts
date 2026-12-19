@@ -35,9 +35,9 @@ test('development chips expose card type, count and new-card state',()=>{
 });
 
 
-test('resource controls use the original golden wheat sheaf and the same upright stalk as the map',()=>{
+test('illustrations use G2 wheat while line icons keep the original upright stalk',()=>{
  const wheat=readFileSync(new URL('../src/assets/tabletop/wheat.webp',import.meta.url));
- assert.equal(createHash('sha256').update(wheat).digest('hex'),'9abfad79356a267b891f02fee43717ad308f64bdfd08f7364f58da12634ad236');
+ assert.equal(createHash('sha256').update(wheat).digest('hex'),'e7f2eabc56c63dfa20afa79af3f5706885adf032fc4dfa9285adc767bb0181d0');
  assert.equal(RESOURCE_PATHS.grain,'M12 21V3m0 14-4-3m4 0 4-3m-4 0L8 8m4 0 4-3');
  assert.equal(BOARD_RESOURCE_PATHS.grain,RESOURCE_PATHS.grain);
 });

@@ -258,9 +258,13 @@ function resourceChoice(parent:HTMLElement,label:string,initial:Resource=RESOURC
  for(const resource of RESOURCES){const choice=document.createElement('button');choice.type='button';choice.className='resource-choice-button';choice.title=resource;choice.setAttribute('aria-label',`Choose ${resource}`);choice.append(illustratedIcon(resource,resourceIcon(resource)));choice.onclick=()=>{if(field.disabled)return;selected=resource;draftChoices.set(key,resource);refresh();onChange();};buttons.set(resource,choice);field.append(choice);}
  refresh();parent.append(field);return ()=>selected;
 }
-function bankTradeButtons(parent:HTMLElement,s:GameState,actor:GameState['players'][number],availability:ActionAvailability,reason:string,previousTradeArt:Map<string,HTMLElement> = new Map()){
+function bankTradeButtons(parent:HTMLElement,s:GameState,actor:GameState['players'][number],availability:ActionAvailability,reason:string,previousTradeArt:Map<string,SVGSVGElement> = new Map()){
  const section=document.createElement('section');section.className='bank-trade-section';const title=document.createElement('h2');title.textContent='Bank / port trades';const hint=document.createElement('p');hint.className='trade-rate-hint';hint.textContent=usesHarborPirate(s)?'The pirate closes the marked harbor. Your other ports and the bank still offer trades.':'Rates update automatically when you build on a port.';const grid=document.createElement('div');grid.className='bank-trade-grid';section.append(title,hint,grid);
- const tradeArt=(resource:Resource,key:string):HTMLElement=>{const existing=previousTradeArt.get(key);if(existing){previousTradeArt.delete(key);return existing;}const wrapper=illustratedIcon(resource,resourceIcon(resource));wrapper.dataset.tradeArt=key;return wrapper;};
+ const tradeArt=(resource:Resource,key:string):SVGSVGElement=>{
+  const glyph=previousTradeArt.get(key)??resourceIcon(resource);
+  glyph.dataset.tradeArt=key;
+  return glyph;
+ };
  for(const give of RESOURCES){const rate=bankTradeRate(s,viewer,give);for(const receive of RESOURCES){if(receive===give||!availability.bankTrades[`${give}:${receive}`]?.enabled)continue;const tradeButton=document.createElement('button');tradeButton.type='button';tradeButton.className=`bank-trade-button bank-trade-rate-${rate}`;tradeButton.dataset.rate=String(rate);tradeButton.setAttribute('aria-label',`Trade ${rate} ${give} for 1 ${receive}`);tradeButton.title=`${rate} ${give} → 1 ${receive}`;
    const from=document.createElement('span');from.className='bank-trade-side';const rateBadge=document.createElement('span');rateBadge.className='bank-trade-rate';rateBadge.textContent=String(rate);from.append(rateBadge,tradeArt(give,`${give}:${receive}:from`));
    const arrow=document.createElement('span');arrow.className='bank-trade-arrow';arrow.textContent='→';arrow.setAttribute('aria-hidden','true');const to=document.createElement('span');to.className='bank-trade-side';to.append(tradeArt(receive,`${give}:${receive}:to`));
@@ -861,7 +865,7 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
   const event=pendingRollPresentation,generation=rollGeneration;
   if(boardRenderer){rollPlaying=true;boardRenderer.playRoll(event,()=>{if(generation!==rollGeneration)return;rollPlaying=false;pendingSupplement=event.supplement;showSupplement();scheduleLocalBot();});}diceSound.playRoll();pendingRollPresentation=null;
  }
- showActivityAlert(s);showVictoryAlert(s);showSupplement();scheduleLocalBot();const actions=el('actions'),trade=el('trade-actions');const previousLearning=actions.querySelector<HTMLElement>(':scope > .learn-action-panel');const previousTradeArt=new Map<string,HTMLElement>();trade.querySelectorAll<HTMLElement>('.bank-trade-side [data-trade-art]').forEach(icon=>{const key=icon.dataset.tradeArt;if(key)previousTradeArt.set(key,icon);});Array.from(actions.children).forEach(child=>{if(child!==previousLearning)child.remove();});trade.replaceChildren();actions.dataset.phase=s.phase;trade.dataset.phase=s.phase;const targets=el('targets');targets.replaceChildren();
+ showActivityAlert(s);showVictoryAlert(s);showSupplement();scheduleLocalBot();const actions=el('actions'),trade=el('trade-actions');const previousLearning=actions.querySelector<HTMLElement>(':scope > .learn-action-panel');const previousTradeArt=new Map<string,SVGSVGElement>();trade.querySelectorAll<SVGSVGElement>('.bank-trade-side svg[data-trade-art]').forEach(icon=>{const key=icon.dataset.tradeArt;if(key)previousTradeArt.set(key,icon);});Array.from(actions.children).forEach(child=>{if(child!==previousLearning)child.remove();});trade.replaceChildren();actions.dataset.phase=s.phase;trade.dataset.phase=s.phase;const targets=el('targets');targets.replaceChildren();
  const actionPane=el('board-action-pane'),tradePane=el('board-trade-pane');
  actionPane.hidden=spectating;tradePane.hidden=spectating;
  el('harbor-panel').inert=isPaused();

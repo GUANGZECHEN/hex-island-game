@@ -308,3 +308,7 @@ D062: The desktop Bank / port trades panel uses the hand illustrations for both 
 ## 2026-12-19: Restore the original wheat icons everywhere
 
 D063: The Product Owner restored the pre-D058 wheat artwork in all views, including Trade. Use the original tied golden sheaf from revision 089fd69 for illustrated resources and the original upright stalk for line icons. This supersedes the G2 selections in D058, D061 and D062. W1 wool, layouts, exchange rates and game rules are unchanged. Architect classification: simple.
+
+## 2026-12-19: G2 illustrations and line icons in bank exchanges
+
+D064: The Product Owner clarified D063. Replace the tied wheat sheaf with the G2 illustration wherever it appears. Keep the existing upright wheat line symbol and all other resource symbols. Both sides of Bank / port trades use the original line icons for all five resources, superseding the illustrated exchange buttons in D062. This change preserves W1 fleece, layout, rates and gameplay. Architect classification: simple.
