@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { RESOURCE_PATHS } from '../../ui/icons.ts';
+import { BOARD_RESOURCE_PATHS } from '../../ui/icons.ts';
 import type { Resource } from '../../rules/state.ts';
 import type { RollPresentation } from './roll-presentation.ts';
 
@@ -249,7 +249,7 @@ export class BoardDiceScene {
         const offset=24+186*index;
         ctx.save();ctx.translate(offset,32);ctx.scale(2.15,2.15);
         ctx.strokeStyle=RESOURCE_COLORS[gain.resource];ctx.lineWidth=2.8;ctx.lineCap='round';ctx.lineJoin='round';
-        ctx.stroke(new Path2D(RESOURCE_PATHS[gain.resource]));ctx.restore();
+        ctx.stroke(new Path2D(BOARD_RESOURCE_PATHS[gain.resource]));ctx.restore();
         ctx.fillStyle=playerColor;ctx.font='bold 39px system-ui,sans-serif';ctx.textBaseline='middle';
         ctx.fillText('+'+gain.count,offset+68,59,105);
       }

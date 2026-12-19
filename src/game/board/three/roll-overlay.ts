@@ -1,6 +1,6 @@
 import { createBoardView } from '../presentation.ts';
 import { createIslandBoard } from '../geometry.ts';
-import { resourceIcon } from '../../ui/icons.ts';
+import { BOARD_RESOURCE_PATHS, resourceIcon } from '../../ui/icons.ts';
 import type { Resource } from '../../rules/state.ts';
 import type { RollPresentation } from './roll-presentation.ts';
 import type { BoardSceneView } from './model.ts';
@@ -80,7 +80,7 @@ export class BoardRollOverlay {
       for(const gain of gains){
         const item=document.createElement('span');item.className='board-roll-gain-resource';
         item.dataset.resource=gain.resource;
-        item.append(resourceIcon(gain.resource as Resource),document.createTextNode('+'+gain.count));
+        item.append(resourceIcon(gain.resource as Resource, BOARD_RESOURCE_PATHS),document.createTextNode('+'+gain.count));
         tag.append(item);
       }
       this.root.append(tag);this.gains.push(tag);

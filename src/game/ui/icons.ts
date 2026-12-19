@@ -6,11 +6,16 @@ import type { Development, Resource } from '../rules/state.ts';
 export const RESOURCE_PATHS: Readonly<Record<Resource, string>> = {
   lumber: 'M12 2 5 10h3l-4 5h6v5h4v-5h6l-4-5h3L12 2Z',
   brick: 'M3 6h18v12H3zM3 12h18M9 6v6m6 0v6',
-  // Compact fleece roll with a central tie, and two crossed wheat ears.
-  wool: 'M6 7c-2 0-3 2-3 5s1 5 3 5h12c2 0 3-2 3-5s-1-5-3-5H6ZM6 7c2 0 3 2 3 5s-1 5-3 5M5 12c0-2 2-2 2 0s-2 2-2 0M12 7v10m3-10v10',
+  // W1: loose, unwrapped fluffy fleece mound; keep G2 wheat in non-map UI.
+  wool: 'M7 18.5c-2.5 0-4.5-1.9-4.5-4.3 0-1.6.9-3 2.3-3.8-.1-.4-.2-.8-.2-1.2 0-2.3 1.9-4.2 4.2-4.2 1 0 1.9.3 2.6.9A4.8 4.8 0 0 1 15 4.5c2.6 0 4.7 2.1 4.7 4.7v.3c1.2.7 1.9 2 1.9 3.5 0 2.3-1.9 4.2-4.2 4.2-.6 0-1.2-.1-1.7-.4-.8 1.1-2.1 1.7-3.5 1.7-.9 0-1.8-.3-2.5-.8-.7.5-1.7.8-2.7.8Z',
   grain: 'M5 20 18 4M19 20 6 4M8 16l-4-1m6-2-4-1m7-2-4-1m7-2-4-1M16 16l4-1m-6-2 4-1m-7-2 4-1M8 5 6 4v3m10-2 2-1v3',
   ore: 'm4 17 3-9 5-4 5 3 3 10-4 3H8Zm3-9 5 3 5-4m-5 4v9',
 };
+/** Original map vocabulary from 089fd69: W1 fleece and a single upright wheat stalk. */
+export const BOARD_RESOURCE_PATHS: Readonly<Record<Resource, string>> = Object.freeze({
+  ...RESOURCE_PATHS,
+  grain: 'M12 21V3m0 14-4-3m4 0 4-3m-4 0L8 8m4 0 4-3',
+});
 export const BOARD_BUILDING_PATHS = {
   settlement: {
     shell: 'M3 11 12 4l9 7v10H3V11Z',
@@ -89,7 +94,7 @@ export function icon(path:string, className='icon'):SVGSVGElement {
   const svg=document.createElementNS(NS,'svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('class',className);svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');
   const shape=document.createElementNS(NS,'path');shape.setAttribute('d',path);shape.setAttribute('fill','none');shape.setAttribute('stroke','currentColor');shape.setAttribute('stroke-width','2');shape.setAttribute('stroke-linecap','round');shape.setAttribute('stroke-linejoin','round');svg.append(shape);return svg;
 }
-export function resourceIcon(resource:Resource):SVGSVGElement {const svg=icon(RESOURCE_PATHS[resource],`icon resource-icon resource-${resource}`);svg.setAttribute('data-resource-icon',resource);return svg;}
+export function resourceIcon(resource:Resource, paths:Readonly<Record<Resource,string>>=RESOURCE_PATHS):SVGSVGElement {const svg=icon(paths[resource],`icon resource-icon resource-${resource}`);svg.setAttribute('data-resource-icon',resource);return svg;}
 export function desertIcon():SVGSVGElement {const svg=icon(DESERT_PATH,'icon desert-icon');svg.setAttribute('data-terrain-icon','desert');return svg;}
 export function developmentIcon(card:Development):SVGSVGElement {const svg=icon(DEVELOPMENT_PATHS[card],`icon development-icon development-${card}`);svg.setAttribute('data-development-icon',card);return svg;}
 export function developmentChip(card:Development,count:number,newCount=0,pirate=false,coop=false):HTMLElement {

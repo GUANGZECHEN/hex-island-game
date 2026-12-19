@@ -3,7 +3,7 @@ import { createIslandBoard, type Board } from './geometry.ts';
 import { DRAWN_WHEAT, grainPreviewMask, SVG_WHEAT_OFFSETS } from './grain-clearance.ts';
 import { createSetupView, lakeDividers } from './presentation.ts';
 import type { BoardSetup, HexSetup, PortType } from './setup.ts';
-import { desertIcon, resourceIcon } from '../ui/icons.ts';
+import { BOARD_RESOURCE_PATHS, desertIcon, resourceIcon } from '../ui/icons.ts';
 import type { Resource } from '../rules/state.ts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -128,7 +128,7 @@ function appendTradingBoat(face: SVGElement, type: PortType): void {
   if(type==='generic'){
     label.setAttribute('y','.02');label.textContent='3:1';label.classList.add('port-label-generic');face.append(label);
   }else{
-    const symbol=resourceIcon(type as Resource);
+    const symbol=resourceIcon(type as Resource, BOARD_RESOURCE_PATHS);
     symbol.setAttribute('x','-.28');
     symbol.setAttribute('y','-.40');
     symbol.setAttribute('width','.56');
@@ -196,7 +196,7 @@ export function renderIslandBoard(container: HTMLElement, setup: BoardSetup): vo
       const symbol=desertIcon();symbol.setAttribute('x',String(hex.center.x-.25));symbol.setAttribute('y',String(hex.center.y-.50));symbol.setAttribute('width','.50');symbol.setAttribute('height','.50');group.append(symbol);
     }
     if (hex.resource) {
-      const symbol=resourceIcon(hex.resource);symbol.setAttribute('x',String(hex.center.x-.21));symbol.setAttribute('y',String(hex.center.y-.51));symbol.setAttribute('width','.42');symbol.setAttribute('height','.42');symbol.setAttribute('class',`tile-resource resource-${hex.resource}`);group.append(symbol);
+      const symbol=resourceIcon(hex.resource, BOARD_RESOURCE_PATHS);symbol.setAttribute('x',String(hex.center.x-.21));symbol.setAttribute('y',String(hex.center.y-.51));symbol.setAttribute('width','.42');symbol.setAttribute('height','.42');symbol.setAttribute('class',`tile-resource resource-${hex.resource}`);group.append(symbol);
     }
     if (hex.token !== null) appendNumberToken(group,hex.center.x,hex.center.y,hex.token);
     if (hex.robber) appendRobber(group,hex.center.x,hex.center.y);

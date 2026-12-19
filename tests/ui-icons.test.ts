@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACTION_PATHS, BOARD_BUILDING_PATHS, DESERT_PATH, DEVELOPMENT_PATHS, RESOURCE_PATHS, affordable, desertIcon, developmentChip, developmentHelp, resourceChip } from '../src/game/ui/icons.ts';
+import { ACTION_PATHS, BOARD_BUILDING_PATHS, BOARD_RESOURCE_PATHS, DESERT_PATH, DEVELOPMENT_PATHS, RESOURCE_PATHS, affordable, desertIcon, developmentChip, developmentHelp, resourceChip } from '../src/game/ui/icons.ts';
 
 test('the five resources and common actions have distinct local SVG paths',()=>{
  assert.deepEqual(Object.keys(RESOURCE_PATHS).sort(),['brick','grain','lumber','ore','wool']);
@@ -33,9 +33,12 @@ test('development chips expose card type, count and new-card state',()=>{
 });
 
 
-test('wool and grain use distinct compact roll and crossed-ear glyphs and B3 settlement/city artwork stays local SVG path data',()=>{
- assert.match(RESOURCE_PATHS.wool,/M12 7v10m3-10v10/);
+test('W1 wool and G2 UI wheat stay distinct from original map resource glyphs and B3 artwork stays local SVG path data',()=>{
+ assert.match(RESOURCE_PATHS.wool,/M7 18\.5c-2\.5 0-4\.5-1\.9/);
  assert.match(RESOURCE_PATHS.grain,/M5 20 18 4M19 20 6 4/);
+ assert.equal(BOARD_RESOURCE_PATHS.wool,RESOURCE_PATHS.wool);
+ assert.match(BOARD_RESOURCE_PATHS.grain,/M12 21V3m0 14-4-3/);
+ assert.notEqual(BOARD_RESOURCE_PATHS.grain,RESOURCE_PATHS.grain);
  assert.deepEqual(Object.keys(BOARD_BUILDING_PATHS).sort(),['city','settlement']);
  for(const kind of ['settlement','city'] as const){
   assert.ok(BOARD_BUILDING_PATHS[kind].shell.length>10);

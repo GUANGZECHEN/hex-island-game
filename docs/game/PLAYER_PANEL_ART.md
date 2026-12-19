@@ -90,6 +90,6 @@ D053 extends board/camera stability to the surrounding panels. Ordinary rolls an
 
 ## Follow-up: selected resources and card effects (2026-12-19)
 
-D058 replaces resource art with the selected W3 ivory wool roll and G2 pair of crossed golden wheat ears. Compact vector symbols follow the same motifs. D059 adds the current Upgrade and Missile card faces and Chinese descriptions; new-game catalogues omit Hibernate and show eleven Knights while retaining 25 total cards. Archived v1 games preserve their original catalogue.
+D061 updates the D058 artwork selection. The hand and building costs show W1 loose ivory fleece and G2 crossed golden wheat ears. Map previews, tile symbols, port signs and resource gains over the board use the original fleece outline and single upright wheat stalk. D059 adds the current Upgrade and Missile card faces and Chinese descriptions; new-game catalogues omit Hibernate and show eleven Knights while retaining 25 total cards. Archived v1 games preserve their original catalogue.
 
 D060 adds shared card notices, the selected resource in Monopoly notices, and desktop board effects for terrain exchange, earthquakes, upgrades and missiles. Exact staging, queue cancellation, reconnect behavior and verification are specified in [DEVELOPMENT_EFFECTS.md](DEVELOPMENT_EFFECTS.md). Mobile keeps its existing compact layout and avoids the elaborate board animations.

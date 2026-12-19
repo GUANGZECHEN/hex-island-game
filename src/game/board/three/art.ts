@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { EMBLEM_INK, EMBLEM_ON_SAIL, HULL_STRIPE, PLAYER_SAIL_OUTLINE, SAIL_CLOTH, seatEmblem, type SeatEmblem } from '../../ui/player-emblem.ts';
 import { PIRATE_CLOTH, PIRATE_COLORS, PIRATE_CROSS, PIRATE_PENNANT } from '../pirate-art.ts';
-import { RESOURCE_PATHS } from '../../ui/icons.ts';
+import { BOARD_RESOURCE_PATHS } from '../../ui/icons.ts';
 import type { Resource } from '../../rules/state.ts';
 import type { HexSetup, PortType } from '../setup.ts';
 import { duneHeight, type GroundPoint, type PortBoatPlan } from './model.ts';
@@ -64,7 +64,7 @@ export class ArtAssets {
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           ctx.strokeStyle = ({ lumber: '#25553c', brick: '#9c4735', wool: '#4d7845', grain: '#806017', ore: '#4b5b68' })[resource];
-          ctx.stroke(new Path2D(RESOURCE_PATHS[resource])); ctx.restore();
+          ctx.stroke(new Path2D(BOARD_RESOURCE_PATHS[resource])); ctx.restore();
         }
       }
     });
