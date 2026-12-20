@@ -101,7 +101,7 @@ function clearSupplement():void {
  document.querySelector('.supplement-alert')?.remove();
 }
 function showSupplement():void {
- if(!pendingSupplement||!boardVisible()||!state||el('board').querySelector('.turn-alert,.activity-alert,.victory-alert'))return;
+ if(developmentPlaying||!pendingSupplement||!boardVisible()||!state||el('board').querySelector('.turn-alert,.activity-alert,.victory-alert'))return;
  const reward=pendingSupplement;pendingSupplement=undefined;
  const player=state.players.find(p=>p.id===reward.playerId);
  const alert=document.createElement('div');alert.className=`supplement-alert player-${(player?.seat??0)+1}`;
@@ -210,7 +210,7 @@ el('pass').addEventListener('click',event=>{
 },{capture:true});
 function handoff(id:string){viewer=id;setPageControlsVisible(false);el('game').hidden=true;el('pass').hidden=false;el('pass-message').textContent=`Pass the device to ${id}.`;}
 function centralActivity(message:string){return /^.+ 使用了冬眠卡：.+ 将在下一回合冬眠。$|built a ship|built a road|built a settlement|upgraded a settlement|bought a development card|moved the robber|moved the pirate|stole 1 card|played |traded /i.test(message);}
-function commit(next:GameState | null, description:string){if(!next)return;const commandActor=pendingClockCommand?.playerId;if(!remote){localUndoState=pendingLocalUndo?.state??null;localUndoPlayerId=pendingLocalUndo?.playerId??'';localUndoDeadlines=pendingLocalUndo?.deadlines??null;pendingLocalUndo=null;}const old=state!,beforeActivity=activityState(old);queueDevelopment(old,next);state=next;if(!remote){syncLocalActionClock(pendingClockCommand?effectiveActionResetActors(old,pendingClockCommand):[]);pendingClockCommand=null;}const afterActivity=activityState(next),message=(next.harbor&&next.harbor.event!==old.harbor?.event?next.harbor.event:null)??derivePublicActivity(beforeActivity,afterActivity)??description;if(message){log.unshift(message);publicActivity=message;if(centralActivity(message))pendingActivityAlert=message;}if(next.lastRollPayout?.turn!==old.lastRollPayout?.turn)logRollPayout(log,next.lastRollPayout,next.players,playerName);if(isNewRoll(old,next)&&next.dice){clearSupplement();pendingRollPresentation=describeRoll(old,next.dice,next);logSupplement(`local:${next.turn}`,next.catchUpReward,playerName);}if((!commandActor||commandActor===viewer)&&!specialTarget)targetMode=null;if(localBotIds.size===0&&next.phase!=='finished'&&effectiveTurnActor(old)!==effectiveTurnActor(next))handoff(effectiveTurnActor(next));if(isHarbor(next)&&!localBotIds.size&&next.phase!=='finished'){const nextViewer=next.phase==='discard'?Object.keys(next.discards)[0]:old.phase==='discard'?next.players[next.currentSeat].id:null;if(nextViewer&&nextViewer!==viewer)handoff(nextViewer);}render();}
+function commit(next:GameState | null, description:string){if(!next)return;const commandActor=pendingClockCommand?.playerId;if(!remote){localUndoState=pendingLocalUndo?.state??null;localUndoPlayerId=pendingLocalUndo?.playerId??'';localUndoDeadlines=pendingLocalUndo?.deadlines??null;pendingLocalUndo=null;}const old=state!,beforeActivity=activityState(old);const staged=queueDevelopment(old,next);state=next;if(!remote){syncLocalActionClock(pendingClockCommand?effectiveActionResetActors(old,pendingClockCommand):[]);pendingClockCommand=null;}const afterActivity=activityState(next),message=(next.harbor&&next.harbor.event!==old.harbor?.event?next.harbor.event:null)??derivePublicActivity(beforeActivity,afterActivity)??description;if(message){log.unshift(message);publicActivity=message;if(!staged&&centralActivity(message))pendingActivityAlert=message;}if(next.lastRollPayout?.turn!==old.lastRollPayout?.turn)logRollPayout(log,next.lastRollPayout,next.players,playerName);if(isNewRoll(old,next)&&next.dice){clearSupplement();pendingRollPresentation=describeRoll(old,next.dice,next);logSupplement(`local:${next.turn}`,next.catchUpReward,playerName);}if((!commandActor||commandActor===viewer)&&!specialTarget)targetMode=null;if(localBotIds.size===0&&next.phase!=='finished'&&effectiveTurnActor(old)!==effectiveTurnActor(next))handoff(effectiveTurnActor(next));if(isHarbor(next)&&!localBotIds.size&&next.phase!=='finished'){const nextViewer=next.phase==='discard'?Object.keys(next.discards)[0]:old.phase==='discard'?next.players[next.currentSeat].id:null;if(nextViewer&&nextViewer!==viewer)handoff(nextViewer);}render();}
 function attempt(f:()=>void){try{f();el('game-error').textContent='';}catch(error){el('game-error').textContent=error instanceof Error?error.message:'Action failed.';}}
 function clearBotTimer(){if(botTimer!==null){window.clearTimeout(botTimer);botTimer=null;}}
 function botDescription(command:ReturnType<typeof chooseBotCommand>,before:GameState){if(!command)return 'Bot acted.';if(command.type==='accept-offer'&&before.offer)return domesticTradeMessage(before.offer,command.playerId);if(command.type==='reject-offer')return `${playerName(command.playerId)} rejected a trade.`;return `${playerName(command.playerId)} acted.`;}
@@ -509,7 +509,7 @@ function moveTarget(id:string){if(!state||isPaused())return;const current=effect
  else if(targetMode==='robber')commit(applyTurnCommand(state,{type:'move-robber',playerId:viewer,hexId:id}),`${viewer} moved the robber.`);
 }
 function dismissTurnAlert(){if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}el('board').querySelector('.turn-alert')?.remove();}
-function flashTurnCue(s:GameState){const game=el('game');if(game.hidden||s.phase==='finished'||developmentTurnCueSuppressed)return;const key=`${s.turn}:${s.currentSeat}`;if(key===lastTurnCue)return;lastTurnCue=key;const banner=el('turn-banner'),card=el('player-strip').querySelector<HTMLElement>('.active-player');for(const target of [banner,card]){if(!target)continue;target.classList.remove('turn-cue-flash');void target.offsetWidth;target.classList.add('turn-cue-flash');target.addEventListener('animationend',()=>target.classList.remove('turn-cue-flash'),{once:true});}
+function flashTurnCue(s:GameState){const game=el('game');if(game.hidden||s.phase==='finished'||developmentPlaying)return;const key=`${s.turn}:${s.currentSeat}`;if(key===lastTurnCue)return;lastTurnCue=key;const banner=el('turn-banner'),card=el('player-strip').querySelector<HTMLElement>('.active-player');for(const target of [banner,card]){if(!target)continue;target.classList.remove('turn-cue-flash');void target.offsetWidth;target.classList.add('turn-cue-flash');target.addEventListener('animationend',()=>target.classList.remove('turn-cue-flash'),{once:true});}
  const active=s.players[s.currentSeat],board=el('board');board.querySelector('.turn-alert')?.remove();if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}
  const alert=document.createElement('div');alert.className=`turn-alert player-${active.seat+1}`;alert.setAttribute('role','alert');alert.setAttribute('aria-live','assertive');
  const lead=document.createElement('span');lead.className='turn-alert-lead';lead.textContent=active.id===viewer?'YOUR TURN':'NEXT TURN';
@@ -532,21 +532,35 @@ function motionCard(card:Development|null,label:string){
  const caption=document.createElement('span');caption.className='motion-card-caption';caption.textContent=label;face.append(caption);visual.append(face);return visual;
 }
 function showActivityAlert(s:GameState){
- if(!pendingActivityAlert||el('game').hidden)return;
+ if(developmentPlaying||!pendingActivityAlert||el('game').hidden)return;
  const activity=pendingActivityAlert;pendingActivityAlert='';
+ presentActivity(activity,s.players[s.currentSeat],s.lastDevelopmentEffect);
+}
+function presentActivity(activity:string,active:{id:string;seat:number},effect?:DevelopmentPlayEffect,onRemoved?:()=>void){
  const board=el('board');board.querySelector('.activity-alert')?.remove();if(activityAlertTimer!==null){window.clearTimeout(activityAlertTimer);activityAlertTimer=null;}
- const active=s.players[s.currentSeat],actorName=playerName(active.id),activityBody=activity.startsWith(actorName)?activity.slice(actorName.length):activity,kind=activity.includes(' 使用了冬眠卡：')?'development':activityMotionKind(activityBody),alert=document.createElement('div');alert.className=`activity-alert activity-${kind} player-${active.seat+1}`;alert.dataset.motionKind=kind;alert.setAttribute('role','status');alert.setAttribute('aria-live','polite');
+ const actorName=playerName(active.id),activityBody=activity.startsWith(actorName)?activity.slice(actorName.length):activity,kind=activity.includes(' 使用了冬眠卡：')?'development':activityMotionKind(activityBody),alert=document.createElement('div');alert.className=`activity-alert activity-${kind} player-${active.seat+1}`;alert.dataset.motionKind=kind;alert.setAttribute('role','status');alert.setAttribute('aria-live','polite');
  if(kind==='development'&&window.innerWidth>1100)dismissTurnAlert();
  const lead=document.createElement('span');lead.className='activity-alert-lead';lead.textContent=kind==='development'?'CARD PLAY':kind==='card-buy'?'NEW CARD':kind==='build'?'BUILD':kind==='pirate'?'PIRATE':kind==='robber'?'ROBBER':kind==='trade'?'TRADE':'TABLE ACTION';
  const message=document.createElement('strong');message.className='activity-alert-message';message.textContent=activity;
- if(kind==='development'){const card=s.lastDevelopmentEffect?.card && activityBody.startsWith(` played ${DEVELOPMENT_LABELS[s.lastDevelopmentEffect.card]}`)?s.lastDevelopmentEffect.card:playedDevelopment(activityBody)??(activity.includes(' 使用了冬眠卡：')?'hibernate':null);alert.append(lead,motionCard(card,card?DEVELOPMENT_LABELS[card]:'Development card'),message);if(card==='monopoly'&&s.lastDevelopmentEffect?.resource&&activityBody.includes(` with ${s.lastDevelopmentEffect.resource}`)){const choice=document.createElement('span');choice.className='activity-resource';choice.append(resourceIcon(s.lastDevelopmentEffect.resource),document.createTextNode(s.lastDevelopmentEffect.resource));alert.append(choice);}}
+ if(kind==='development'){const card=effect?.card && activityBody.startsWith(` played ${DEVELOPMENT_LABELS[effect.card]}`)?effect.card:playedDevelopment(activityBody)??(activity.includes(' 使用了冬眠卡：')?'hibernate':null);alert.append(lead,motionCard(card,card?DEVELOPMENT_LABELS[card]:'Development card'),message);if(card==='monopoly'&&effect?.resource&&activityBody.includes(` with ${effect.resource}`)){const choice=document.createElement('span');choice.className='activity-resource';choice.append(resourceIcon(effect.resource),document.createTextNode(effect.resource));alert.append(choice);}}
  else if(kind==='card-buy')alert.append(lead,motionCard(null,'Development card'),message);
  else alert.append(lead,message);
  board.append(alert);
  const hold=kind==='development'||kind==='card-buy'?1900:1700;
- activityAlertTimer=window.setTimeout(()=>{alert.classList.add('activity-alert-out');activityAlertTimer=window.setTimeout(()=>{alert.remove();activityAlertTimer=null;},240);},hold);
+ // Release the staged board only once the notice has left the DOM, including its exit transition.
+ const remove=()=>{
+  if(activityAlertTimer!==null)window.clearTimeout(activityAlertTimer);
+  activityAlertTimer=null;
+  alert.remove();
+ };
+ activityAlertTimer=window.setTimeout(()=>{
+  alert.classList.add('activity-alert-out');
+  activityAlertTimer=window.setTimeout(()=>{remove();onRemoved?.();},240);
+ },hold);
+ return remove;
 }
 function showVictoryAlert(s:GameState){
+ if(developmentPlaying)return;
  if(s.harbor&&s.harbor.outcome!=='playing'){
   const key='harbor-'+s.harbor.outcome;if(lastWinnerAlert===key||el('game').hidden)return;lastWinnerAlert=key;
   el('board').querySelector('.turn-alert')?.remove();el('board').querySelector('.activity-alert')?.remove();
@@ -628,23 +642,50 @@ function renderPlayerStrip(s:GameState,activeId:string){
  if(focusedSeat&&!document.activeElement?.isConnected)Array.from(strip.querySelectorAll<HTMLDetailsElement>('details')).find(details=>details.dataset.playerId===focusedSeat)?.querySelector('summary')?.focus({preventScroll:true});
 }
 let boardRenderer:BoardRendererController|null=null,rememberedBoardCamera:BoardCameraView|null=null;
-let developmentQueue:{effect:DevelopmentPlayEffect;before:BoardSceneView;after:BoardSceneView}[]=[];
-let developmentPlaying=false, developmentTurnCueSuppressed=false, developmentGeneration=0;
+let developmentQueue:{effect:DevelopmentPlayEffect;actor:{id:string;seat:number};before:BoardSceneView;after:BoardSceneView}[]=[];
+let developmentPlaying=false, developmentGeneration=0;
 function developmentScene(s:GameState):BoardSceneView {
  return {board:s.board,roads:s.roads,buildings:s.buildings,players:s.players.map(p=>({id:p.id,name:playerName(p.id),seat:p.seat,color:PLAYER_PIECE_PALETTE[p.seat]?.body??'#68767b'})),stations:s.harbor?.stations,harborPorts:isHarbor(s),setupCity:s.phase==='setup-city',placementPlayerId:viewer,targetMode:null,legalTargets:[]};
 }
-function clearDevelopmentQueue(){developmentGeneration++;developmentQueue=[];developmentPlaying=false;developmentTurnCueSuppressed=false;boardRenderer?.clearDevelopment();}
-function queueDevelopment(before:GameState,after:GameState){
- if(after.playedCards.length<before.playedCards.length||(after.lastDevelopmentEffect?.sequence??0)<(before.lastDevelopmentEffect?.sequence??0)){clearDevelopmentQueue();return;}
- const effect=after.lastDevelopmentEffect;
- if(!effect||after.playedCards.length!==before.playedCards.length+1||effect.sequence<=(before.lastDevelopmentEffect?.sequence??0)||after.playedCards.at(-1)!==effect.card||effect.playerId!==before.players[before.currentSeat]?.id)return;
- developmentQueue.push({effect,before:developmentScene(before),after:developmentScene(after)});
+function clearDevelopmentQueue(){
+ developmentGeneration++;
+ developmentQueue=[];
+ developmentPlaying=false;
+ boardRenderer?.clearDevelopment();
+}
+function queueDevelopment(before:GameState,after:GameState):boolean{
+ if(after.playedCards.length<before.playedCards.length||(after.lastDevelopmentEffect?.sequence??0)<(before.lastDevelopmentEffect?.sequence??0)){
+  clearDevelopmentQueue();
+  return false;
+ }
+ const effect=after.lastDevelopmentEffect,actor=before.players[before.currentSeat];
+ if(!effect||after.playedCards.length!==before.playedCards.length+1||effect.sequence<=(before.lastDevelopmentEffect?.sequence??0)||after.playedCards.at(-1)!==effect.card||effect.playerId!==actor?.id)return false;
+ // Only cards with desktop board effects own their notice. Other cards use the ordinary activity path.
+ if(window.innerWidth<=1100||document.hidden||!developmentFrame(effect.card,0))return false;
+ developmentQueue.push({effect,actor:{id:actor.id,seat:actor.seat},before:developmentScene(before),after:developmentScene(after)});
+ return true;
 }
 function startDevelopment(){
- if(developmentPlaying||!boardRenderer||!developmentQueue.length)return;
- const item=developmentQueue.shift()!,generation=developmentGeneration;developmentPlaying=true;
- if(window.innerWidth>1100&&!document.hidden&&developmentFrame(item.effect.card,0)){developmentTurnCueSuppressed=true;dismissTurnAlert();if(state)lastTurnCue=`${state.turn}:${state.currentSeat}`;}
- boardRenderer.playDevelopment(item.effect,item.before,item.after,()=>{if(generation!==developmentGeneration)return;developmentPlaying=false;developmentTurnCueSuppressed=false;startDevelopment();});
+ if(developmentPlaying||!boardRenderer||!developmentQueue.length||el('game').hidden)return;
+ const item=developmentQueue.shift()!,generation=developmentGeneration;
+ developmentPlaying=true;
+ dismissTurnAlert();
+ if(state)lastTurnCue=`${state.turn}:${state.currentSeat}`;
+ const message=`${playerName(item.actor.id)} played ${DEVELOPMENT_LABELS[item.effect.card]}.`;
+ boardRenderer.playDevelopment(item.effect,item.before,item.after,
+  begin=>presentActivity(message,item.actor,item.effect,begin),
+  cancelled=>{
+   if(generation!==developmentGeneration)return;
+   developmentPlaying=false;
+   if(cancelled)developmentQueue=[];
+   else startDevelopment();
+   if(!developmentPlaying&&state&&!document.hidden){
+    showActivityAlert(state);
+    showVictoryAlert(state);
+    showSupplement();
+    flashTurnCue(state);
+   }
+  });
 }
 function drawBoard(legalTargets:readonly string[]){
  if(!state)return;
@@ -1166,7 +1207,7 @@ const network=initializeNetwork({status:connectionStatus,enterRoom:enterNetworkR
   if(value.public.phase!=='discard'||!value.public.discards[playerId])discardSubmitted=false;
   const activity=gameplayUpdate?((value.public.harbor&&value.public.harbor.event!==(sameGame?projection?.public.harbor?.event:null)?value.public.harbor.event:null)??tradeActivity??derivePublicActivity(previousPublic,nextPublic)):null;
   if(gameplayUpdate&&projection?.gameId===value.gameId&&isNewRoll(projection.public,value.public)&&value.public.dice){clearSupplement();pendingRollPresentation=describeRoll(projection.public,value.public.dice,value.public);}
-  if(activity){log.unshift(activity);publicActivity=activity;if(centralActivity(activity))pendingActivityAlert=activity;}else if(!projection&&!publicActivity)publicActivity='Game synchronized.';
+  if(activity){log.unshift(activity);publicActivity=activity;}else if(!projection&&!publicActivity)publicActivity='Game synchronized.';
   if(!baseline&&(!sameGame||projection?.public.lastRollPayout?.turn!==value.public.lastRollPayout?.turn))logRollPayout(log,value.public.lastRollPayout,value.public.players,publicName);
   if(gameplayUpdate&&value.public.catchUpReward)logSupplement(`${value.gameId}:${value.public.catchUpReward.turn}`,value.public.catchUpReward,publicName);
   if(!projection||value.gameId!==projection.gameId){specialTarget=null;targetMode=null;}else if(value.revision!==networkRevision&&!specialTarget)targetMode=null;
@@ -1175,7 +1216,9 @@ const network=initializeNetwork({status:connectionStatus,enterRoom:enterNetworkR
   const privateView=value.private;
   const beforeState=state;
   state={richmanDeckVersion:pub.richmanDeckVersion,lastDevelopmentEffect:pub.lastDevelopmentEffect,sleepMarks:pub.sleepMarks??{},pendingControlledRoll:pub.pendingControlledRoll??undefined,mode:pub.mode,harbor:pub.harbor??undefined,rules:pub.rules,catchUpReward:pub.catchUpReward??undefined,lastRollPayout:pub.lastRollPayout??undefined,version:pub.version,board:pub.board,players:pub.players.map(p=>({id:p.id,seat:p.seat,hand:privateView&&p.id===playerId?privateView.hand:{lumber:0,brick:0,wool:0,grain:0,ore:0},cards:privateView&&p.id===playerId?privateView.cards:[],roads:p.roads,settlements:p.settlements,cities:p.cities,knights:p.knights})),bank:pub.bank,deck:[],randomState:0,playedCards:pub.playedCards,startingSeat:pub.startingSeat,currentSeat:pub.currentSeat,turn:pub.turn,phase:pub.phase,setupStep:pub.setupStep,setupRoadEdges:pub.setupRoadEdges,pendingSettlement:pub.pendingSettlement,buildings:pub.buildings,roads:pub.roads,longestHolder:pub.longestHolder,armyHolder:pub.armyHolder,playedDevelopment:pub.playedDevelopment,resumePhase:pub.resumePhase,freeRoads:pub.freeRoads,winner:pub.winner,offer:pub.offer,dice:pub.dice,discards:pub.discards,victims:pub.victims};
-  if(sameGame&&gameplayUpdate&&beforeState)queueDevelopment(beforeState,state);else if(!sameGame&&!baseline)clearDevelopmentQueue();
+  if(!sameGame&&!baseline)clearDevelopmentQueue();
+  const staged=sameGame&&gameplayUpdate&&beforeState&&queueDevelopment(beforeState,state);
+  if(!staged&&activity&&centralActivity(activity))pendingActivityAlert=activity;
   el('pass').hidden=true;el('game').hidden=false;el('switch-player').hidden=true;enterGame(!sameGame);render();
 }});
 roomMusic.attach(network);

@@ -15,7 +15,7 @@ import '../../../target-feedback.css';
 export class BoardRendererController {
   private instance: ThreeBoardRenderer | null = null;
   private svgDevelopment: SvgDevelopmentEffect | null = null;
-  private activeDevelopment: { complete:()=>void } | null = null;
+  private activeDevelopment: { complete:(cancelled:boolean)=>void; dismissNotice?:()=>void } | null = null;
   private rollOverlay: BoardRollOverlay | null = null;
   private activeRoll: {event:RollPresentation; complete:()=>void; started:number; reduced:boolean} | null = null;
   private rememberedCamera: BoardCameraView | null;
@@ -183,17 +183,46 @@ export class BoardRendererController {
     this.host.dispatchEvent(new Event('board-layout-ready'));
   }
   /** The snapshots are authoritative; this only stages their presentation. */
-  playDevelopment(effect:DevelopmentPlayEffect, before:BoardSceneView, after:BoardSceneView, onComplete:()=>void):void {
+  playDevelopment(effect:DevelopmentPlayEffect, before:BoardSceneView, after:BoardSceneView,
+    showNotice:(begin:()=>void)=>()=>void, onComplete:(cancelled:boolean)=>void):void {
     this.clearDevelopment();
-    const latest=this.last;this.update(before);this.last=latest??after;
-    const active={complete:onComplete};this.activeDevelopment=active;
-    const finish=()=>{if(this.activeDevelopment!==active)return;this.activeDevelopment=null;this.svgDevelopment=null;const latest=this.last;this.update(after);this.last=latest;active.complete();if(!this.activeDevelopment&&this.last)this.update(this.last);};
-    if(document.hidden||window.innerWidth<=1100||!developmentFrame(effect.card,0)){finish();return;}
-    if(this.instance)this.instance.playDevelopment(effect,finish);
-    else {const svg=this.host.querySelector<SVGSVGElement>('svg.island-board');if(!svg){finish();return;}this.svgDevelopment=new SvgDevelopmentEffect(svg,effect,finish,window.matchMedia('(prefers-reduced-motion: reduce)').matches);}
+    // Keep the pre-play view mounted throughout the notice, even as newer snapshots arrive.
+    const latest=this.last;
+    this.update(before);
+    this.last=latest??after;
+    const active:NonNullable<typeof this.activeDevelopment>={complete:onComplete};
+    this.activeDevelopment=active;
+    const finish=()=>{
+      if(this.activeDevelopment!==active)return;
+      this.activeDevelopment=null;
+      this.svgDevelopment=null;
+      const latest=this.last;
+      this.update(after);
+      this.last=latest;
+      active.complete(false);
+      if(!this.activeDevelopment&&this.last)this.update(this.last);
+    };
+    const begin=()=>{
+      if(this.activeDevelopment!==active)return;
+      active.dismissNotice=undefined;
+      if(document.hidden||window.innerWidth<=1100||!developmentFrame(effect.card,0)){finish();return;}
+      if(this.instance){this.instance.playDevelopment(effect,finish);return;}
+      const svg=this.host.querySelector<SVGSVGElement>('svg.island-board');
+      if(!svg){finish();return;}
+      this.svgDevelopment=new SvgDevelopmentEffect(svg,effect,finish,window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    };
+    active.dismissNotice=showNotice(begin);
   }
   clearDevelopment():void {
-    const active=this.activeDevelopment;if(!active)return;this.activeDevelopment=null;this.svgDevelopment?.dispose();this.svgDevelopment=null;this.instance?.clearDevelopment();if(this.last)this.update(this.last);queueMicrotask(active.complete);
+    const active=this.activeDevelopment;
+    if(!active)return;
+    this.activeDevelopment=null;
+    active.dismissNotice?.();
+    this.svgDevelopment?.dispose();
+    this.svgDevelopment=null;
+    this.instance?.clearDevelopment();
+    if(this.last)this.update(this.last);
+    queueMicrotask(()=>active.complete(true));
   }
   /** Gameplay state is already committed before this local display event arrives. */
   playRoll(event: RollPresentation, onComplete:()=>void):void {

@@ -32,10 +32,10 @@ import {applyEconomyCommand as fixtureEconomy} from './game/rules/economy.ts';
   state=createGame(13579,['Player 1','Player 2'],()=>0);clearDevelopmentQueue();
   const oldRoad=document.querySelector('[data-road-id="'+edge+'"] title')?.textContent,oldBuilding=document.querySelector('[data-vertex-id="'+vertex+'"] title')?.textContent;render();return {oldRoad,oldBuilding,players:state.players.length};
  },
- reconnect(spectator:boolean){
+ reconnect(spectator:boolean,live=false){
   clearDevelopmentQueue();remote=null;projection=null;networkRevision=0;state=null;publicActivity='';const before=createGame(12345,['Player 1','Player 2','Player 3'],()=>0,{rules:{catchUp:false,ships:false,richmanCards:true}});before.phase='action';before.turn=10;before.currentSeat=0;before.players[0].cards=[{type:'missile',boughtTurn:0}];const vertex=fixtureGeometry(before.board.layout,before.board.version).hexes[0].vertexIds[0];before.buildings[vertex]={playerId:'Player 2',kind:'city'};
   const after=fixtureEconomy(before,{type:'play-card',playerId:'Player 1',card:'missile',vertexId:vertex});const game=spectator?'reconnect-spectator':'reconnect-guest';const project=(s:GameState,revision:number)=>spectator?fixtureSpectator(s,revision,game):fixtureProject(s,'Player 2',revision,game);const id=spectator?'':'Player 2';
-  (window as any).__richmanDeliver(project(before,0),id,{baseline:true});(window as any).__richmanDeliver(project(after,1),id,{baseline:true});(window as any).__richmanDeliver(project(after,1),id,{baseline:false});
+  (window as any).__richmanDeliver(project(before,0),id,{baseline:true});(window as any).__richmanDeliver(project(after,1),id,{baseline:!live});(window as any).__richmanDeliver(project(after,1),id,{baseline:false});
   return {kind:state!.buildings[vertex].kind,activity:publicActivity,phase:(window as any).__hex3D.inspect().developmentPhase,alert:!!document.querySelector('.activity-alert')};
  },
  sleeping(){
@@ -115,6 +115,17 @@ try{
  await capture('mobile');
  const restart=await page.evaluate(()=>window.__richmanFixture.stagedRestart());assert.match(restart.oldRoad,/Player 6 road/);assert.match(restart.oldBuilding,/Player 6 settlement/);assert.equal(restart.players,2);
  for(const spectator of [false,true]){const result=await page.evaluate(spectator=>window.__richmanFixture.reconnect(spectator),spectator);assert.equal(result.kind,'settlement');assert.equal(result.phase,null);assert.equal(result.alert,false);assert.doesNotMatch(result.activity,/played Missile/);}
+ await page.setViewportSize({width:1280,height:900});
+ for(const spectator of [false,true]){
+  const delivered=await page.evaluate(spectator=>window.__richmanFixture.reconnect(spectator,true),spectator);
+  assert.equal(delivered.kind,'settlement','a remote play is already committed');
+  assert.equal(delivered.alert,true);
+  assert.equal(delivered.phase,null);
+  assert.equal(await page.locator('#board .motion-card-missile').count(),1,'duplicate snapshot does not duplicate the card');
+  await page.waitForFunction(()=>window.__hex3D.inspect().developmentPhase==='fall',null,{timeout:8000});
+  assert.equal(await page.locator('#board .activity-alert').count(),0,'guest or spectator sees the missile unobstructed');
+  await page.waitForFunction(()=>window.__hex3D.inspect().developmentPhase==null,null,{timeout:8000});
+ }
  await page.close();browser3d=await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader'],...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{})});page=await browser3d.newPage({viewport:{width:1280,height:900},reducedMotion:'no-preference'});page.on('pageerror',error=>errors.push(String(error)));await page.goto(fixtureUrl+'?qa3d=1',{waitUntil:'networkidle'});await page.evaluate(()=>window.__richmanFixture.load('swap-terrain'));
  await page.waitForFunction(()=>window.__hex3D?.inspect().mode==='3d',null,{timeout:15000});
  const visualBefore=await page.evaluate(()=>window.__hex3D.inspect()),dataBefore=(await page.evaluate(()=>window.__richmanFixture.read())).state;

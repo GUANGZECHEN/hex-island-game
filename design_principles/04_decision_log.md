@@ -312,3 +312,7 @@ D063: The Product Owner restored the pre-D058 wheat artwork in all views, includ
 ## 2026-12-19: G2 illustrations and line icons in bank exchanges
 
 D064: The Product Owner clarified D063. Replace the tied wheat sheaf with the G2 illustration wherever it appears. Keep the existing upright wheat line symbol and all other resource symbols. Both sides of Bank / port trades use the original line icons for all five resources, superseding the illustrated exchange buttons in D062. This change preserves W1 fleece, layout, rates and gameplay. Architect classification: simple.
+
+## 2026-12-20: Card notice before board animation
+
+D065: The Product Owner requested that each card notice finish before its board effect starts. The desktop presentation holds the previous board during the notice and fade, starts the effect after removal, and finishes that effect before showing the next queued notice. This amends D060. Preserve rule timing, mobile layout, reduced motion and cancellation on reset, renderer changes and reconnect baselines. Architect classification: complex.
