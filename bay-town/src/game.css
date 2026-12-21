@@ -85,7 +85,7 @@ dialog::backdrop{background:#102c31a6}dialog #close{width:100%;margin-top:14px}
  #players{width:100%;align-items:stretch;gap:4px;overflow:auto;padding:3px}
  .player{min-width:84px;border-left-width:4px;padding:4px;flex:1}
  .player .nameplate{font-size:11px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.player .icon{display:none}.player .cols{gap:3px;font-size:10px}.cash{font-size:15px}
- #action{order:3;padding:10px 12px}#log{order:4;padding:12px}
+ #action{order:3;padding:10px 12px;align-self:stretch}#log{order:4;padding:12px;align-self:stretch}
  #tools{font-size:12px;gap:4px;margin-top:6px}#tools>*{padding:5px}#info{min-width:126px}
  .roll{min-height:46px}.heading{margin-bottom:3px}.hand{min-width:48px}.hand .icon{width:29px;height:29px}
  #notice{font-size:15px;padding:10px}

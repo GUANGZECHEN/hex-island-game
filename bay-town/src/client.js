@@ -72,7 +72,7 @@ function paint(){
  const opts=c!==null&&c!==0?targets(g,c,first):[]
  const range=c===4&&aim!==null?blast(aim):c===2?ahead(actor().pos,7):[]
  map.draw(g,chosen,opts,range);map.focus(chosen,zoom)
- $('location').value=chosen;$('zoom').textContent=zoom?'全图':'近景'
+ $('location').value=chosen;$('zoom').textContent=zoom?'全岛':'跟随'
  $('info').textContent=describe(chosen)+(g.blocks.includes(chosen)?' · 路障':'')
 }
 function heroes(){
@@ -81,12 +81,13 @@ function heroes(){
 function landing(){
  $('frame').className='welcome';$('home').hidden=true;$('tools').hidden=true;$('status').textContent='环湾地产棋'
  map.focus(0,false);map.draw(null,-1)
- const last=get('save')
+ const last=get('save'),testSave=get('testSave')
  $('lobby').innerHTML=`<div><div class="eyebrow">环岛一周 · 四十格</div><h1>海湾小镇</h1></div>
  <div><div class="heading"><b>选择头像</b><small>可重复选择</small></div>${heroes()}</div>
  <input id="nick" maxlength="10" placeholder="输入昵称，最多 10 个字" aria-label="昵称" value="${esc(name)}">
  <div class="row stretch"><select id="count" aria-label="总人数">${[2,3,4,5].map(n=>opt(n,n+' 人局',n===count)).join('')}</select>${btn('solo','电脑陪练','yellow')}${btn('pass','同屏玩')}</div>
  ${btn('test','自定义测试','testEntry')}
+ ${testSave?.g?btn('resumeTest','继续测试局 · 第 '+testSave.g.round+' 轮'):''}
  ${last?.g?btn('resume','继续上次'+({solo:'陪练',pass:'同屏',test:'测试'}[last.mode]||'')+'局 · 第 '+last.g.round+' 轮','go'):''}
  ${localFile?'<small>离线版可直接试玩，好友联机请打开服务器版。</small>':`<div class="row">${btn('create','创建房间','go')}<input id="roomId" placeholder="六位房号" aria-label="六位房间号" maxlength="6" inputmode="numeric" value="${esc(invite||get('lastRoom')||'')}">${btn('join','加入')}</div>`}
  <small>2～5 人 · 买地建房，留到最后获胜</small>`
@@ -104,7 +105,7 @@ function lobby(){
 }
 function localStart(type,old,custom){
  save('name',name.trim());save('hero',hero)
- mode=type;me=0;historyStack=[];testEvent=-1;forced=0;handOff=false
+ mode=type;me=0;historyStack=[];testEvent=old?.testEvent??-1;forced=old?.forced??0;handOff=false;zoom=true
  const pool=[hero,...[4,5,3,0,1,2].filter(h=>h!==hero)]
  const seats=custom||pool.slice(0,count).map((h,i)=>({hero:h,name:i?chars[h]:name.trim()||chars[h],bot:type==='solo'&&!!i}))
  g=old?.g||newGame(seats)
@@ -119,7 +120,7 @@ function selectedTurn(){
  clearTarget();chosen=actor().pos
  if(mode!=='online'){
    deadline=g.phase==='choice'&&mode!=='test'?Date.now()+12000:0
-   save('save',g.phase==='end'&&mode!=='test'?null:{g,mode})
+   save(mode==='test'?'testSave':'save',g.phase==='end'&&mode!=='test'?null:{g,mode,forced,testEvent})
  }
  render()
 }
@@ -200,7 +201,7 @@ function snapshot(){
 function mutate(change){
  if(mode!=='test')return
  snapshot();change();g.seq++;g.fx=[];clearTarget();$('dialog').close()
- save('save',{g,mode});render()
+ save('testSave',{g,mode,forced,testEvent});render()
 }
 function testTurn(id){
  g.active=id;g.phase='roll';g.choice=null;g.pending=null;g.used=null
@@ -211,7 +212,7 @@ function editor(id=g.active,tile=chosen){
  const p=g.ps[id],land=!!prices[tile],names=g.ps.map(a=>opt(a.id,a.name,id===a.id)).join('')
  const positions=sel=>map.tiles.map(o=>opt(o.i,landTitle(o.i),sel===o.i)).join('')
  modal(`<div class="heading"><h2>自定义测试</h2><small>只影响本局 · 可撤销</small></div>
- <div class="actions">${btn('preset:0','飞弹与医院')}${btn('preset:1','同街收租')}${btn('preset:2','台风破产')}${btn('preset:3','路障与换铺')}</div>
+ <div class="actions">${btn('preset:4','三维街景','go')}${btn('preset:0','飞弹与医院')}${btn('preset:1','同街收租')}${btn('preset:2','台风破产')}${btn('preset:3','路障与换铺')}</div>
  <hr><h3>操控玩家</h3><div class="actions"><select id="who">${names}</select>${btn('take','切到该玩家行动','go')}</div>
  <div class="row edit"><input id="editname" maxlength="10" aria-label="昵称" value="${esc(p.name)}"><select id="editface">${chars.map((n,j)=>opt(j,n,j===p.hero)).join('')}</select></div><div class="row edit"><label>现金<input id="cash" type="number" min="0" max="999999" value="${p.money}"></label>
  <label>住院次数<select id="rest">${[0,1,2].map(v=>opt(v,v,p.rest===v)).join('')}</select></label></div>
@@ -235,7 +236,11 @@ function preset(n){
  g.ps.forEach((p,i)=>{p.pos=10+i*6;p.hand=[0,1,2,3,4]})
  const set=(i,owner,level)=>{g.owner[i]=owner;g.level[i]=level}
  forced=0;testEvent=-1
- if(n===0){
+ if(n===4){
+   zoom=true
+   sites.forEach((i,k)=>set(i,k%g.ps.length,1+k%4))
+   g.ps.forEach((p,k)=>{p.pos=[4,6,2,8,0][k]})
+ }else if(n===0){
    a.pos=10;b.pos=39;chosen=0
    set(39,1,3);set(1,0,1);set(2,1,4)
  }else if(n===1){
@@ -246,7 +251,7 @@ function preset(n){
    a.pos=0;a.hand=[0,1,2,3,5];g.blocks=[1,7,8];set(1,0,1);set(9,1,1)
  }
  if(n!==0)chosen=a.pos
- g.log=[{round:1,text:['用飞弹瞄准 01 格，检查跨起点伤害。','走 1 格，合收 2,560 元。','走 1 格，六栋房付 600 元。可先补 1 元。','拆障只清前七格，也可交换 02、10 格。'][n]}]
+ g.log=[{round:1,text:['用飞弹瞄准 01 格，检查跨起点伤害。','走 1 格，合收 2,560 元。','走 1 格，六栋房付 600 元。可先补 1 元。','拆障只清前七格，也可交换 02、10 格。','拖动街景旋转视角，滚轮缩放。点房子可以查看等级和租金。'][n]}]
 }
 function testAction(key,v){
  if(mode!=='test')return false
@@ -254,7 +259,7 @@ function testAction(key,v){
  else if(key==='speed'){fast=!fast;panel()}
  else if(key==='undo'){
    const state=historyStack.pop()
-   if(state){({g,chosen,forced,testEvent}=state);clearTarget();save('save',{mode,g});render()}
+   if(state){({g,chosen,forced,testEvent}=state);clearTarget();save('testSave',{mode,g,forced,testEvent});render()}
  }else if(key==='preset')mutate(()=>preset(v))
  else if(key==='skip')mutate(()=>{next(g);chosen=actor().pos})
  else if(key==='take')mutate(()=>testTurn(+$('who').value))
@@ -368,7 +373,7 @@ function connect(create=false,retry=false){
  mode='online';fast=false;waiting=true
  $('home').hidden=false;$('status').textContent=retry?'正在重连…':'正在连接…'
  const socket=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room/'+code)
- socket.onopen=()=>socket.send(JSON.stringify({op:'hello',name:name.trim()||'玩家一',hero,create,token:create?null:get('token-'+code)}))
+ socket.onopen=()=>socket.send(JSON.stringify({op:'hello',name:name.trim()||chars[hero],hero,create,token:create?null:get('token-'+code)}))
  socket.onmessage=e=>{
    const data=JSON.parse(e.data)
    if(socket!==ws)return
@@ -387,10 +392,11 @@ function connect(create=false,retry=false){
      waiting=false
      const old=g
      room=data;me=data.id
-     if(!data.game){g=null;deadline=0;map.draw(null,-1);map.focus(0,false);lobby();return}
+     if(!data.game){g=null;deadline=0;clearTimeout(timer);clearTarget();map.focus(0,false);map.draw(null,-1);lobby();return}
      const changed=!old||data.game.seq!==old.seq
      if(old&&changed&&data.game.seq===old.seq+1)await animate(structuredClone(old),data.game)
      if(socket!==ws||epoch!==edition){busy=false;return}
+     if(!old)zoom=true
      g=data.game;deadline=received+data.deadline-data.now
      if(changed){clearTarget();chosen=actor().pos}
      render()
@@ -431,6 +437,7 @@ document.addEventListener('click',e=>{
  }
  if(['solo','test'].includes(key))return localStart(key)
  if(key==='resume'){const old=get('save');return localStart(old.mode,old)}
+ if(key==='resumeTest'){const old=get('testSave');return localStart('test',old)}
  if(key==='create'||key==='join')return connect(key==='create')
  if(key==='rename'){name=$('rename').value.trim();save('name',name);return sendOp({op:'name',name})}
  if(key==='start')return sendOp({op:'start'})
@@ -449,6 +456,7 @@ document.addEventListener('click',e=>{
  if(key==='card'){
     const old=slot;clearTarget()
     if(old!==v)slot=v
+    if(slot!==null&&[1,3,4,5].includes(actor().hand[slot]))zoom=false
  }else if(key==='cancel')clearTarget()
  else if(key==='step'||key==='use')return execute({type:'card',slot,target:key==='step'?v:first??aim,second:aim})
  else if(key==='roll')return execute({type:'roll'})

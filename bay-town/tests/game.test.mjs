@@ -1,0 +1,101 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {newGame,act,privateView,board,hospital,sites,street,prices,rent,blast,own,automatic} from '../src/game.mjs'
+function start(n=3){
+ const game=newGame(Array.from({length:n},(_,i)=>({hero:1,name:'玩家'+i})))
+ game.order=game.ps.map(p=>p.id);game.active=0;return game
+}
+function site(g,j,id,h){g.owner[j]=id;g.level[j]=h}
+function use(g,card,target,second){
+ g.ps[g.active].hand=[card]
+ act(g,g.active,{type:'card',slot:0,target,second})
+}
+test('四十格、八街等值、事件邻接地产',()=>{
+ assert.equal(board.length,40)
+ assert.equal(hospital,20)
+ assert.equal(sites.length,24)
+ assert.equal([...board].filter(c=>c==='事').length,6)
+ for(let i=0;i<8;i++){
+  const t=sites.filter(j=>street(j)===i)
+  assert.equal(t.length,3)
+  assert.equal(t.reduce((s,k)=>s+prices[k],0),3000)
+ }
+ for(const [i,c] of [...board].entries())if(c==='事')assert.ok(prices[i-1]&&prices[i+1])
+})
+test('头像可重复、隐私与回合校验',()=>{
+ const g=start(5),v=privateView(g,2)
+ assert.deepEqual(v.ps[0].hand,[null,null])
+ assert.equal(v.ps[2].hand[0],0)
+ assert.equal(v.deck,undefined)
+ assert.throws(()=>act(g,3,{type:'roll'}))
+ assert.throws(()=>use(g,0,6))
+ assert.throws(()=>use(g,0,0))
+})
+test('购地、建设、加盖和同街合收',()=>{
+ const g=start()
+ use(g,0,1);assert.equal(g.phase,'buy')
+ act(g,0,{type:'decide',value:true})
+ assert.equal(g.ps[0].money,7200);assert.equal(g.level[1],0)
+ g.active=0;g.ps[0].pos=0;use(g,0,1);act(g,0,{type:'decide',value:true})
+ assert.equal(g.ps[0].money,6800);assert.equal(g.level[1],1)
+ site(g,2,0,0);site(g,4,0,2);site(g,5,0,3)
+ assert.equal(rent(g,1),2560);assert.equal(rent(g,2),200)
+ g.active=0;use(g,3,2);assert.equal(rent(g,2),3360)
+ assert.throws(()=>use(g,4,0))
+})
+test('跨起点路障、7 格边界、路障停下照常购买',()=>{
+ const g=start();g.ps[0].pos=39;g.blocks=[0,6,7]
+ use(g,2);assert.deepEqual(g.blocks,[7])
+ g.used=null;use(g,1,1);g.used=null;use(g,0,5)
+ assert.equal(g.ps[0].money,9000);assert.equal(g.ps[0].pos,1)
+ assert.equal(g.phase,'buy');assert.deepEqual(g.blocks,[7])
+})
+test('飞弹跨起点、自己和对手同时住院，严格跳过两次个人行动',()=>{
+ const g=start();g.ps[1].pos=39;g.ps[2].pos=10
+ site(g,39,1,4);site(g,1,0,1);site(g,4,1,2)
+ use(g,4,0)
+ assert.deepEqual(blast(0),[37,38,39,0,1,2,3])
+ assert.equal(g.level[39],3);assert.equal(g.level[1],0);assert.equal(g.owner[1],0);assert.equal(g.level[4],2)
+ assert.equal(g.ps[0].rest,2);assert.equal(g.ps[1].rest,1)
+ assert.equal(g.ps[0].pos,hospital);assert.equal(g.active,2)
+ for(let n=0;n<2;n++){g.ps[2].pos=19;use(g,0,1)}
+ assert.equal(g.active,1);assert.equal(g.ps[1].rest,0);assert.equal(g.ps[0].rest,0)
+ g.ps[1].pos=19;use(g,0,1);g.ps[2].pos=19;use(g,0,1);assert.equal(g.active,0)
+})
+test('换铺限同价一级房屋',()=>{
+ const g=start()
+ site(g,1,0,1);site(g,9,1,1);site(g,7,1,1)
+ assert.throws(()=>use(g,5,1,7))
+ use(g,5,1,9);assert.equal(g.owner[1],1);assert.equal(g.owner[9],0)
+})
+for(const balance of [0,599,600,601])test('六栋房台风，现金 '+balance,()=>{
+ const g=start(2);g.deck=[5];g.ps[0].pos=5;g.ps[0].money=balance
+ sites.slice(0,6).forEach(i=>site(g,i,0,4));site(g,sites[6],0,0)
+ use(g,0,1)
+ assert.equal(g.ps[0].out,balance<600)
+ assert.equal(g.ps[0].money,Math.max(balance-600,0))
+ assert.equal(own(g,0).length,balance<600?0:7)
+ assert.equal(g.phase==='end',balance<600)
+})
+test('所有事件均可结算，选择事件有默认选项',()=>{
+ for(let i=0;i<12;i++){
+  const g=start(5);g.deck=[i];g.ps[0].pos=5
+  use(g,0,1);assert.equal(g.lastEvent,i)
+  if(i>=9){assert.equal(g.phase,'choice');act(g,0,automatic(g))}
+  assert.equal(g.active,1)
+ }
+})
+test('五张牌替换，抽牌信息仅当前玩家可见',()=>{
+ const g=start()
+ g.ps[0].hand=[0,0,0,0,0];g.ps[0].pos=2
+ const rng=Math.random
+ try{Math.random=()=>0;act(g,0,{type:'roll'})}finally{Math.random=rng}
+ assert.equal(g.phase,'replace')
+ assert.equal(privateView(g,1).pending,null)
+ act(g,0,{type:'replace',value:0});assert.equal(g.ps[0].hand.length,5)
+})
+test('租金不足只支付现款，破产清空建筑，余下玩家继续',()=>{
+ const g=start();g.ps[0].money=60;site(g,1,1,3);site(g,4,0,3)
+ use(g,0,1);assert.equal(g.ps[1].money,8060);assert.equal(g.owner[4],-1);assert.equal(g.level[4],0)
+ assert.equal(g.active,1);assert.equal(g.phase,'roll')
+})
