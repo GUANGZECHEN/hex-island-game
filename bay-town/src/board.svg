@@ -1,0 +1,79 @@
+<svg id="hv2-drawing" viewBox="0 0 1200 916" role="img" aria-label="顺时针环湾路，八条街以弯道相连，四十块地产分列内外两侧">
+   <defs>
+    <linearGradient id="hv2-water" x2=".25" y2="1"><stop stop-color="#a6e2d7"/><stop offset=".54" stop-color="#60c2cd"/><stop offset="1" stop-color="#489db6"/></linearGradient>
+    <linearGradient id="hv2-land" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d8e5a2"/><stop offset=".45" stop-color="#c0d68a"/><stop offset="1" stop-color="#96c482"/></linearGradient>
+    <pattern id="hv2-ripples" width="98" height="58" patternUnits="userSpaceOnUse">
+     <path d="M8 13q6 3 13 0t13 0m13 26h22m7-6h7" fill="none" stroke="#e1fcdf" stroke-opacity=".45" stroke-width="2.6" stroke-linecap="round"/>
+    </pattern>
+    <pattern id="hv2-grass" width="85" height="79" patternUnits="userSpaceOnUse"><path d="M12 8l4 4 2-6M60 53l3 4 4-5" fill="none" stroke="#719a5a" stroke-width="2" opacity=".42"/><circle cx="22" cy="43" r="2" fill="#eff0a2"/><circle cx="26" cy="47" r="1.7" fill="#fff7d3"/></pattern>
+    <path id="hv2-island" d="M62 244C137 193 113 53 251 39Q334 1 438 43C513 70 541 139 624 113S841-15 967 44C1072 88 1046 190 1150 254Q1217 290 1204 455Q1195 612 1102 698C1019 784 1063 845 935 865Q726 910 561 889C462 876 424 824 346 812Q204 765 138 657C103 598 31 563 27 493Q8 371 62 244Z"/>
+    <path id="hv2-lagoon" d="M329 412C340 360 425 348 485 366Q555 391 624 365C696 336 739 381 799 365C898 332 944 390 918 465Q903 510 842 534C790 554 750 593 662 574Q589 553 539 581C472 618 395 571 404 520C408 489 295 477 329 412Z"/>
+    <g id="hv2-tree" class="tree">
+     <ellipse rx="17" ry="6" cy="2" cx="5" fill="#577943" opacity=".26"/>
+     <path d="M-3 1v-23h6V1z" fill="#976238"/>
+     <path d="M0-48Q-12-46-14-30C-28-19-14-6-3-10Q12-6 17-17Q20-28 11-34Q10-47 0-48" stroke="#437354" stroke-width="1.6" fill="#518d55"/>
+     <path d="M10-33Q6-44-3-44Q-11-44-12-29Q-23-17-9-15Q2-12 7-25Z" fill="#82b858"/>
+     <path d="M-8-33q1-8 8-7M-14-23l4-4" stroke="#c6d96a" stroke-width="3" fill="none"/>
+    </g>
+    <g id="hv2-pine" class="tree"><ellipse rx="20" ry="7" cy="3" cx="4" fill="#477a53" opacity=".3"/><path d="M0-12V0" stroke="#694a38" stroke-width="6"/><path d="M0-66l-13 28h5L-19-21h7l-10 14q19 8 44 0L12-21h6L8-38h5Z" fill="#276956" stroke="#376449" stroke-width="1.6"/><path d="M0-64l-12 25h6l-10 17h6L-19-8l19 2Z" fill="#509565"/><path d="M-11-38l11 3 9-3m-24 17 15 4 12-4" stroke="#88ba71" fill="none" stroke-width="2"/></g>
+    <g id="hv2-boat">
+     <ellipse rx="36" ry="7" cy="4" fill="#226d82" opacity=".35"/>
+     <path d="M-32-7H34L20 4h-39Z" fill="#74452f" stroke="#5f4432" stroke-width="1.5"/>
+     <path d="M-31-7h63" stroke="#ffe5a1" stroke-width="4"/><path d="M0-9v-55" stroke="#70422c" stroke-width="3"/>
+     <path d="M-4-57L-28-13l24-3Z" fill="#ffefd1"/><path d="M4-54q24 18 24 41L4-17Z" fill="#fffcdd"/>
+     <path d="M3-54l18 23-18-4zM1-65l16 3-16 5Z" fill="#e66f41"/>
+     <path d="M-42 2h13m9 7h41M30 3h13" stroke="#d7fff1" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <g id="hv2-dock"><path d="M-18 0H18V74H-18z" fill="#8b6344" stroke="#785032" stroke-width="3"/><path d="M-15 4h30m-30 9h30m-30 9h30m-30 9h30m-30 9h30m-30 9h30m-30 9h30m-30 9h30" stroke="#d9a264" stroke-width="7"/><path d="M-18 4v8m36-8v8m-36 47v8m36-8v8" stroke="#694430" stroke-width="6"/></g>
+    <g id="hv2-house" class="home" stroke="#684931" stroke-width="1.65">
+     <path d="M-21-7L7-14l16 7v19L-6 20l-15-9Z" fill="#ffe1a1"/>
+     <path d="M-6 20v-20l29-7v19Z" fill="#f7c681"/>
+     <path d="M-21-7l7-14 8 20v21l-15-9Z" fill="#fff2c8"/>
+     <path d="M-25-5l11-19L16-30l12 18L-6-3l-8-15-9 16Z" fill="currentColor"/>
+     <path d="M-14-24l10 18L26-13M-8-21l24-5M-5-16l24-5" fill="none" stroke="#fff2bc" stroke-opacity=".43" stroke-width="2"/>
+     <path d="M-18 12V1l7 3v12Z" fill="#965b38"/><path d="M0 3l6-2v7L0 10Zm12-3 6-2v7l-6 2Z" fill="#376275"/>
+     <path d="M-6 19l29-8" stroke="#997242" stroke-width="2"/>
+    </g>
+    <g id="hv2-lighthouse" stroke-linejoin="round">
+     <path d="M-13-88L-25 0Q0 12 25 0L12-88Z" fill="#fff1cf" stroke="#714b3c" stroke-width="2"/>
+     <path d="M-16-65q17 5 32 0l3 22q-20 5-38 0ZM-22-20q22 5 44 0l3 20Q0 12-25 0Z" fill="#d5533c"/>
+     <path d="M3-84L5 5l19-5-12-88Z" fill="#855441" opacity=".2"/>
+     <path d="M-11-90v-17h22v17Z" fill="#ffd861" stroke="#244c54" stroke-width="3"/>
+     <path d="M0-112v-14M-5-108v20m10-20v20m-25-10v13h40v-13m-39 5h38" stroke="#325057" stroke-width="2" fill="none"/>
+     <path d="M-17-107l17-12 17 12ZM-22-89h44v6h-44Z" fill="#a84932"/>
+     <path d="M-5 4v-14q5-10 10 0V4m-8-40h6v8h-6m0-42h6v8h-6" fill="#284b51"/>
+    </g>
+   </defs>
+   <rect width="1200" height="916" fill="url(#hv2-water)"/><rect width="1200" height="916" fill="url(#hv2-ripples)"/>
+   <use href="#hv2-island" stroke="#b3ece2" stroke-width="58" fill="#81cfd2"/>
+   <use href="#hv2-island" stroke="#fcffe3" stroke-width="39" fill="#d4ae6c"/>
+   <use href="#hv2-island" stroke="#f4d896" stroke-width="29" fill="#f4d896"/>
+   <use href="#hv2-island" fill="url(#hv2-land)"/><use href="#hv2-island" fill="url(#hv2-grass)"/>
+   <use href="#hv2-lagoon" stroke="#f6e6af" stroke-width="24" fill="#f5d494"/>
+   <use href="#hv2-lagoon" stroke="#fbf6cf" stroke-width="11" fill="#94dfd0"/>
+   <use href="#hv2-lagoon" fill="url(#hv2-water)"/><use href="#hv2-lagoon" fill="url(#hv2-ripples)"/>
+   <use href="#hv2-dock" transform="translate(373 366) rotate(-14) scale(.73)"/>
+   <use href="#hv2-dock" transform="translate(884 438) rotate(75) scale(.8)"/>
+   <use href="#hv2-boat" transform="translate(464 461) scale(.96)"/>
+   <use href="#hv2-boat" transform="translate(805 490) scale(.75)"/>
+   <use href="#hv2-boat" transform="translate(85 183) scale(.88)"/>
+   <use href="#hv2-boat" transform="translate(1117 863) scale(.86)"/>
+   <path d="M516 499Q505 479 545 463Q634 423 698 462T690 513Q586 539 516 499Z" fill="#479591"/>
+   <path d="M511 489Q533 457 575 462Q628 430 684 450L722 475L678 502L574 512Z" fill="#f4d089" stroke="#fbf1d4" stroke-width="4"/>
+   <path d="M528 484Q566 451 606 463Q637 439 697 471L664 492L580 498Z" fill="#91ba64"/>
+   <use href="#hv2-tree" x="570" y="470"/><use href="#hv2-pine" x="663" y="472"/>
+   <use href="#hv2-lighthouse" transform="translate(621 470) scale(1.08)"/>
+   <use href="#hv2-house" transform="translate(588 478) scale(.85)" color="#d3793d"/>
+   <g fill="none" stroke="#356967" stroke-width="3" stroke-linecap="round"><path d="M701 405q10-5 17 5 6-10 17-7M738 430q8-4 13 4 4-9 13-5M490 410q8-3 14 3 6-9 13-6"/></g>
+   <g id="hv2-trees"></g><g id="hv2-links"></g><g id="hv2-road" class="road"></g>
+   <g id="hv2-houses"></g>
+   <g transform="translate(1151 446)">
+    <path d="M-30-21h60v40h-60z" fill="#fff0d6" stroke="#87634d" stroke-width="2"/>
+    <path d="M-34-18l6-15h55l7 15Z" fill="#d46951" stroke="#964b34" stroke-width="2"/>
+    <rect x="-13" y="-36" width="26" height="55" fill="#fff9e6" stroke="#ad9470" stroke-width="2"/>
+    <path d="M0-31v20m-10-10h20" stroke="#cc4940" stroke-width="6"/>
+    <path d="M-7 18V1H7v17M-26-9h9v9h-9Zm43 0h9v9h-9Z" fill="#498194"/>
+   </g>
+   <g transform="translate(75 391)"><path d="M0-28V23" stroke="#845235" stroke-width="5"/><path d="M0-28H40l-10 12 10 10H0Z" fill="#d9613e" stroke="#9f4a32" stroke-width="2"/><path d="M5-24H27M5-10H27" stroke="#fff7c8" stroke-width="2.5"/></g>
+   <g id="hv2-cells"></g><g id="hv2-labels"></g>
+  </svg>

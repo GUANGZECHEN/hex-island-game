@@ -1,0 +1,15 @@
+name = "bay-town-friends"
+main = "src/worker.mjs"
+compatibility_date = "2026-05-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "BayRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BayRoom"]
