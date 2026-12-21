@@ -1,11 +1,37 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {BayRoom} from '../src/worker.mjs'
 import {newGame,act,privateView,board,hospital,sites,street,prices,rent,blast,own,automatic} from '../src/game.mjs'
 function start(n=3){
  const game=newGame(Array.from({length:n},(_,i)=>({hero:1,name:'玩家'+i})))
  game.order=game.ps.map(p=>p.id);game.active=0;return game
 }
 function site(g,j,id,h){g.owner[j]=id;g.level[j]=h}
+test('无人在线时暂停，一天内凭原座位恢复，过期后清理',async()=>{
+ const sockets=[],data={game:start(2),rev:0,deadline:0,seats:[{key:'a'},{key:'b'}]}
+ let alarm,deleted=false
+ const storage={get:async()=>data,put:async()=>{},setAlarm:async n=>{alarm=n},deleteAll:async()=>{deleted=true}}
+ let ready=Promise.resolve()
+ const room=new BayRoom({storage,getWebSockets:()=>sockets,blockConcurrencyWhile:fn=>ready=ready.then(fn)})
+ await ready
+ await room.alarm()
+ assert.ok(room.room.paused)
+ assert.ok(alarm>Date.now()+86399000)
+ assert.deepEqual(room.room.game,data.game)
+ const s={readyState:1,send(){},serializeAttachment(v){this.v=v},deserializeAttachment(){return this.v}}
+ sockets.push(s)
+ await room.webSocketMessage(s,JSON.stringify({op:'hello',token:'a'}))
+ assert.ok(!room.room.paused)
+ assert.ok(alarm>Date.now()&&alarm<=Date.now()+45000)
+ assert.deepEqual(room.room.game,data.game)
+ sockets.length=0
+ room.room.deadline=0
+ await room.alarm()
+ room.room.deadline=0
+ await room.alarm()
+ assert.equal(room.room,null)
+ assert.ok(deleted)
+})
 function use(g,card,target,second){
  g.ps[g.active].hand=[card]
  act(g,g.active,{type:'card',slot:0,target,second})

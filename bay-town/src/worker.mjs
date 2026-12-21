@@ -78,7 +78,9 @@ export class BayRoom{
           }
           ws.serializeAttachment({key:seat.key})
           send(ws,{token:seat.key})
-          await this.save(r)
+          const resume=!!r.paused
+          delete r.paused
+          await this.save(r,resume)
           return
         }
         requireThat(r)
@@ -124,9 +126,17 @@ export class BayRoom{
       const r=structuredClone(this.room)
       if(!r)return
       if(Date.now()<r.deadline){await this.db.setAlarm(r.deadline);return}
-      if(!r.game||r.game.phase==='end'){
+      if(!r.game||r.game.phase==='end'||r.paused){
         for(const s of this.ctx.getWebSockets())s.close(4002,'房间已过期')
         this.room=null;await this.db.deleteAll();return
+      }
+      // 所有玩家都离开后暂停回合，避免空房间一直触发定时器。
+      const present=this.online()
+      if(!r.seats.some(s=>present.has(s.key))){
+        r.paused=true
+        r.deadline=Date.now()+day
+        await this.save(r)
+        return
       }
       act(r.game,r.game.active,automatic(r.game))
       await this.save(r,true)
