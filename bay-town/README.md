@@ -38,8 +38,10 @@ Cloudflare Worker 通过 WebSocket 连接每个房间对应的 Durable Object。
 | Worker 名称 | `bay-town-friends` |
 | 生产分支 | `bay-town` |
 | 项目根目录 | `bay-town` |
-| 构建命令 | `pnpm install --frozen-lockfile && node build.mjs` |
-| 部署命令 | `pnpm exec wrangler deploy` |
+| 构建命令 | `test "$WORKERS_CI_BRANCH" = "bay-town" && pnpm install --frozen-lockfile && node build.mjs` |
+| 部署命令 | `test "$WORKERS_CI_BRANCH" = "bay-town" && pnpm exec wrangler deploy --name bay-town-friends` |
+
+这个 Worker 仅为 `bay-town` 分支启用生产构建，其他分支的预览构建已关闭。手动重试时须核对提交来源，旧的 `main` 构建不能用于发布本项目。
 
 这款游戏的静态页面和五人房间使用同一个 Worker 地址。房间路径为 `/room/六位房号`。不需要修改仓库根目录部署配置或原游戏的信令地址。也可在本机登录 Cloudflare 后从此目录运行 `pnpm deploy`。
 
