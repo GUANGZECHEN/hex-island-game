@@ -36,7 +36,7 @@ function help(){
  <p>空地只收本格地价的 20%。一至四级房租分别为地价的 80%、160%、260%、400%。停在对手的房屋上，须支付该业主在同一街上所有房屋的租金总和。</p>
  <p>现金不足以支付租金或强制费用，立即破产，地产恢复无主。付清剩零元仍能继续。</p>
  <p>停在抽卡格时，只有落在该格的玩家领 1 张牌，路过不领。事为事件，医为医院。普通路过或停在医院无需住院。住院期间跳过两次行动，名下空地和房屋全部免租。轮到本人出院时恢复收租。</p>
- <hr><h3>手牌 · 移动前最多用一张</h3><p>开局固定发 1 张骰子卡，再随机抽 1 张。每次随机抽取的概率相同，可以重复。手牌上限 5 张，满手时可以换掉一张或放弃新牌。</p>${cards.map((c,i)=>`<div class="guide">${cardArt(i)}<div><b>${c}</b>　${cardWeights[i]}/${drawPool.length}（${(100*cardWeights[i]/drawPool.length).toFixed(2)}%）<br>${tips[i]}</div></div>`).join('')}
+ <hr><h3>手牌 · 移动前可连续使用</h3><p>每回合掷骰前可连续使用多张卡，同种卡也能连用，每次消耗一张。骰子卡选点后立即移动。若被自己的飞弹炸进医院，回合立即结束。</p><p>开局固定发 1 张骰子卡，再随机抽 1 张。每次随机抽取的概率相同，可以重复。手牌上限 5 张，满手时可以换掉一张或放弃新牌。</p>${cards.map((c,i)=>`<div class="guide">${cardArt(i)}<div><b>${c}</b>　${cardWeights[i]}/${drawPool.length}（${(100*cardWeights[i]/drawPool.length).toFixed(2)}%）<br>${tips[i]}</div></div>`).join('')}
  <hr><h3>十二种事件</h3>${events.map((e,i)=>`<p><b>${e}</b>　${story[i]}</p>`).join('')}`)
 }
 $('sound').textContent=sound?'音效开':'音效关'
@@ -187,8 +187,10 @@ function panel(){
  }else if(handOff){
    box+=btn('unlock','交给 '+esc(displayName(p))+' 后查看','go')
  }else{
-   const use=mine&&g.phase==='roll'&&g.used===null
-   box+=`<div class="handLabel">${isTest||mode==='pass'?esc(displayName(self))+' 的手牌':'我的手牌'}</div>
+   const use=mine&&g.phase==='roll'
+   const countPlayed=g.played?.length||0
+   const hint=use&&p.hand.length?(countPlayed?'本回合已用 '+countPlayed+' 张':'可连续出牌'):''
+   box+=`<div class="handLabel">${isTest||mode==='pass'?esc(displayName(self))+' 的手牌':'我的手牌'}${hint?`　<small>${hint}</small>`:''}</div>
    <div class="cards" id="visibleHand" data-player="${self.id}">${self.hand.map((c,i)=>btn('card:'+i,cardArt(c)+cards[c],'hand '+(slot===i?'on':''),!use)).join('')||'<small>暂无手牌</small>'}</div>`
    if(!mine)box+=`<p>${self.out?'你已破产，正在观战':p.bot?'电脑正在行动…':'等待对方行动…'}</p>`
    else if(g.phase==='roll'){
@@ -245,7 +247,7 @@ function mutate(change){
  save('testSave',{g,mode,forced,testEvent});render()
 }
 function testTurn(id){
- g.active=id;g.phase='roll';g.choice=null;g.pending=null;g.used=null
+ g.active=id;g.phase='roll';g.choice=null;g.pending=null;g.played=[]
  const p=actor();p.out=false;p.rest=0;p.inHospital=false;chosen=p.pos
 }
 function editor(id=g.active,tile=chosen){

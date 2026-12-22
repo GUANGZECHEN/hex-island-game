@@ -15,7 +15,7 @@ export const pieceColor=p=>colors[p.hero]
 export const displayName=p=>p.name||marks[p.id]
 export const marks=['●','◆','▲','★','■']
 export const cards=['骰子卡','路障卡','拆障卡','加盖卡','飞弹卡','换铺卡']
-export const tips=['代替掷骰，选定前进 1～5 步。','在前方 1～8 格设置路障，下次有人到达时拦停。','移除自己前方 7 格内的全部路障。','当前位置及前后各 5 格内，自有地产免费升一级，本次不能再付费建设。','可瞄准当前位置及前后各 5 格。落点及前后各 3 格的房屋降一级，玩家住院两轮，包括自己。','交换自己与对手各一处同地价的一级房屋。两处都须在你所在格或前后各 5 格内。']
+export const tips=['代替掷骰，选定后立即前进 1～5 步。想连用其他卡时，请最后使用骰子卡。','在前方 1～8 格设置路障，下次有人到达时拦停。','移除自己前方 7 格内的全部路障。','当前位置及前后各 5 格内，自有地产免费升一级，本次不能再付费建设。','可瞄准当前位置及前后各 5 格。落点及前后各 3 格的房屋降一级，玩家住院两轮，包括自己。','交换自己与对手各一处同地价的一级房屋。两处都须在你所在格或前后各 5 格内。']
 export const events=['失物招领','海湾摄影奖','最美街坊','海鸥抢餐','打碎古董','台风过境','今天我请客','生日惊喜','寄错包裹','巷口抄近路','码头盲盒','海湾猜大小']
 export const story=['物归原主，游客送你 200 元谢礼。','你的照片印上明信片，获得 400 元。','奖励 100 元，每栋房再加 100 元，最多 500 元。','午餐被抢，补买花费 100 元。','打碎茶壶，赔偿 300 元。','每栋房维修费 100 元，不设上限。','向其他每位玩家发 100 元红包。','每位对手送你至多 100 元。','与随机对手交换一张牌，无法交换则获 100 元。','前后各一条小巷，也可以不动。','码头商人送你一只神秘包裹。','领 200 元，或掷出 4～6 点赢 500 元，小点无奖励。']
 export const startingCash=12000
@@ -73,11 +73,14 @@ export function newGame(seats){
   const drops=landingSpots(seats.length)
   const ps=seats.map(({name,hero,bot=false},id)=>({id,name:name?.trim()||"",hero,bot,money:startingCash,hand:[0,drawOne()],pos:drops[id],distance:0,out:false,rest:0,inHospital:false}))
   const order=shuffle(ps.map(p=>p.id))
-  return {layout:2,ps,order,active:order[0],round:1,turn:1,seq:0,phase:'roll',used:null,owner:Array(size).fill(-1),level:Array(size).fill(0),blocks:[],deck:[],lastEvent:null,log:[{round:1,text:displayName(ps[order[0]])+' 先行，空降不触发格子效果。'}],fx:[]}
+  return {layout:2,ps,order,active:order[0],round:1,turn:1,seq:0,phase:'roll',played:[],owner:Array(size).fill(-1),level:Array(size).fill(0),blocks:[],deck:[],lastEvent:null,log:[{round:1,text:displayName(ps[order[0]])+' 先行，空降不触发格子效果。'}],fx:[]}
 }
 // 将旧八街存档按格子种类和地价一一迁移，避免覆盖已购地块。
 export function upgradeLayout(g){
-  if(!g||g.layout===2)return g
+  if(!g)return g
+  // 旧存档只记得本回合用过的一张牌。
+  if(!g.played){g.played=g.used==null?[]:[g.used];delete g.used}
+  if(g.layout===2)return g
   const previous=['事地地卡地','地事地卡地','地卡地事地','地事地卡地','医地地卡地','地事地卡地','地卡地事地','地事地卡地'].join('')
   const dest=[],available=new Set([...board].keys())
   let j=0
@@ -101,7 +104,7 @@ export function privateView(g,id){
 }
 function next(g){
   const left=g.ps.filter(p=>!p.out)
-  g.pending=null;g.used=null;g.choice=null;g.phase='roll'
+  g.pending=null;g.played=[];g.choice=null;g.phase='roll'
   if(left.length===1){g.phase='end';g.active=left[0].id;report(g,displayName(left[0])+' 成为海湾首富！');return}
   while(true){
     const idx=(g.order.indexOf(g.active)+1)%g.order.length
@@ -185,7 +188,7 @@ function move(g,p,steps,dice=false){
   if(prices[i]){
     const owner=g.owner[i]
     if(owner===-1 && p.money>=prices[i]){g.phase='buy';return}
-    if(owner===p.id && g.used!==3 && g.level[i]<4 && p.money>=costs[g.level[i]]){g.phase='build';return}
+    if(owner===p.id && !g.played.includes(3) && g.level[i]<4 && p.money>=costs[g.level[i]]){g.phase='build';return}
     if(owner!==-1&&owner!==p.id){
       const amount=rent(g,i)
       if(!amount)report(g,num(i)+' 格业主 '+displayName(g.ps[owner])+' 正在住院，本次免租')
@@ -215,9 +218,9 @@ export function targets(g,c,first){
 }
 function playCard(g,p,{slot,target:i,second:j}){
   const c=p.hand[slot],t=targets(g,c)
-  check(Number.isInteger(slot)&&c!=null&&g.used===null&&t.length&&(c===2||t.includes(i)),'没有可用目标')
+  check(Number.isInteger(slot)&&c!=null&&t.length&&(c===2||t.includes(i)),'没有可用目标')
   if(c===5)check(targets(g,5,i).includes(j),'请选择同价的一级房屋')
-  p.hand.splice(slot,1);g.used=c
+  p.hand.splice(slot,1);g.played.push(c)
   const remaining=p.hand.length
   const msg=displayName(p)+' 使用了'+cards[c]+'，手牌 '+(remaining+1)+' → '+remaining+' 张'
   report(g,msg,{kind:'card',card:c,id:p.id,remaining,target:c===2?null:i})
@@ -281,8 +284,9 @@ export function automatic(g,bot=false){
   if(g.phase==='replace')return {type:'replace',value:-1}
   if(g.phase==='choice')return {type:'choose',value:0}
   if(g.phase!=='roll')return {type:'decide',value:bot&&p.money>=(g.phase==='buy'?prices[p.pos]+1000:costs[g.level[p.pos]]+350)}
-  if(bot&&g.used===null){
+  if(bot){
     for(const c of [3,4,0,2,1,5]){
+      if(c===2&&g.played.includes(1))continue // 避免立刻拆掉自己刚放的路障
       const slot=p.hand.indexOf(c)
       if(slot<0)continue
       const t=targets(g,c)

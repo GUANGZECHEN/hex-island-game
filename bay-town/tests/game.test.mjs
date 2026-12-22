@@ -115,12 +115,52 @@ test('购地、建设、加盖和同街合收',()=>{
  site(g,2,0,0);site(g,3,0,2);site(g,10,0,3)
  assert.equal(rent(g,1),2560);assert.equal(rent(g,2),200)
  g.active=0;use(g,3,2);assert.equal(rent(g,2),3360)
- assert.throws(()=>use(g,4,0))
+ assert.deepEqual(g.played,[3])
+})
+test('连续使用五张卡，重复加盖逐张消耗，掷骰后仍不能付费建设',()=>{
+ const g=start(2),p=g.ps[0]
+ p.hand=[3,3,1,2,0];site(g,1,0,1)
+ for(const [j,target] of [1,1,2,undefined,1].entries()){
+   act(g,0,{type:'card',slot:0,target})
+   assert.equal(p.hand.length,4-j)
+   if(j<4){assert.equal(g.active,0);assert.equal(g.phase,'roll');assert.equal(g.played.length,j+1)}
+ }
+ assert.equal(g.level[1],3);assert.equal(p.pos,1)
+ assert.equal(g.active,1);assert.deepEqual(g.played,[])
+ assert.equal(p.money,startingCash);assert.deepEqual(g.blocks,[])
+})
+test('连用时目标按最新等级重新校验，满级不耗卡，移动后不能用卡',()=>{
+ const g=start(2),p=g.ps[0]
+ site(g,1,0,3);p.hand=[3,3,0]
+ act(g,0,{type:'card',slot:0,target:1})
+ assert.throws(()=>act(g,0,{type:'card',slot:0,target:1}))
+ assert.deepEqual(p.hand,[3,0]);assert.deepEqual(g.played,[3])
+ act(g,0,{type:'card',slot:1,target:2})
+ assert.equal(g.phase,'buy')
+ assert.throws(()=>act(g,0,{type:'card',slot:0,target:2}))
+ assert.deepEqual(p.hand,[3])
+})
+test('连用后飞弹命中自己结束回合，保留未使用的牌',()=>{
+ const g=start(2),p=g.ps[0];p.hand=[1,4,0];g.ps[1].pos=12
+ act(g,0,{type:'card',slot:0,target:4})
+ act(g,0,{type:'card',slot:0,target:0})
+ assert.ok(p.inHospital);assert.deepEqual(p.hand,[0])
+ assert.equal(g.active,1);assert.deepEqual(g.played,[])
+ assert.throws(()=>act(g,0,{type:'card',slot:0,target:1}))
+})
+test('旧档保留加盖记录，读档后电脑可接着用牌，下一回合恢复付费建设',()=>{
+ const g=start(2);delete g.played;g.used=3;upgradeLayout(g)
+ assert.deepEqual(g.played,[3])
+ const p=g.ps[0];p.hand=[3,0];site(g,1,0,1)
+ act(g,0,automatic(g,true));assert.deepEqual(g.played,[3,3])
+ act(g,0,automatic(g,true));assert.equal(g.active,1)
+ g.ps[1].pos=19;use(g,0,1);site(g,2,0,1);use(g,0,1)
+ assert.equal(g.phase,'build')
 })
 test('首尾路障、7 格边界、路障停下照常购买',()=>{
  const g=start();g.ps[0].pos=39;g.ps[0].distance=38;g.blocks=[0,6,7]
  use(g,2);assert.deepEqual(g.blocks,[7])
- g.used=null;use(g,1,1);g.used=null;use(g,0,5)
+ use(g,1,1);use(g,0,5)
  assert.equal(g.ps[0].money,startingCash+1000);assert.equal(g.ps[0].pos,1)
  assert.equal(g.phase,'buy');assert.deepEqual(g.blocks,[7])
 })
@@ -142,7 +182,7 @@ test('加盖跨首尾，拒绝六格、满级和他人地产，五格可用',()=
  site(g,1,0,0);site(g,2,0,0);site(g,35,0,4);site(g,37,1,1)
  for(const i of [2,35,37]){
    assert.throws(()=>use(g,3,i))
-   assert.equal(g.used,null);assert.deepEqual(g.ps[0].hand,[3])
+   assert.deepEqual(g.played,[]);assert.deepEqual(g.ps[0].hand,[3])
  }
  use(g,3,1);assert.equal(g.level[1],1)
 })
@@ -150,7 +190,7 @@ test('飞弹拒绝正反六格，五格落点仍能波及第八格',()=>{
  for(const sign of [-1,1]){
    const g=start(2);g.ps[1].pos=(40+8*sign)%40
    assert.throws(()=>use(g,4,(40+6*sign)%40))
-   assert.equal(g.used,null);assert.deepEqual(g.ps[0].hand,[4])
+   assert.deepEqual(g.played,[]);assert.deepEqual(g.ps[0].hand,[4])
    use(g,4,(40+5*sign)%40)
    assert.equal(g.ps[1].pos,hospital);assert.equal(g.ps[0].pos,0)
  }
@@ -273,7 +313,7 @@ test('换铺任一方在前后第六格都不能交换，手牌和房屋不变',
  site(g,5,0,1);site(g,3,1,1);site(g,10,1,1)
  assert.deepEqual(targets(g,5,5),[3])
  assert.throws(()=>use(g,5,5,10))
- assert.deepEqual(g.ps[0].hand,[5]);assert.equal(g.used,null)
+ assert.deepEqual(g.ps[0].hand,[5]);assert.deepEqual(g.played,[])
  assert.equal(g.owner[5],0);assert.equal(g.owner[10],1)
  const action=automatic(g,true)
  assert.equal(action.target,5);assert.equal(action.second,3)
