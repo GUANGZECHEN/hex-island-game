@@ -35,7 +35,7 @@ function help(){
  <p>停在无主地可以买下空地，之后恰好停在自己的地上才能盖房。升至一至四级依次花费 400、600、800、1,000 元。</p>
  <p>空地只收本格地价的 20%。一至四级房租分别为地价的 80%、160%、260%、400%。停在对手的房屋上，须支付该业主在同一街上所有房屋的租金总和。</p>
  <p>现金不足以支付租金或强制费用，立即破产，地产恢复无主。付清剩零元仍能继续。</p>
- <p>卡为抽卡，事为事件，医为医院。普通路过或停在医院无需住院。住院期间跳过两次行动，仍可收租。</p>
+ <p>卡为抽卡，事为事件，医为医院。普通路过或停在医院无需住院。住院期间跳过两次行动，名下空地和房屋全部免租。轮到本人出院时恢复收租。</p>
  <hr><h3>手牌 · 移动前最多用一张</h3>${cards.map((c,i)=>`<div class="guide">${cardArt(i)}<div><b>${c}</b><br>${tips[i]}</div></div>`).join('')}
  <hr><h3>十二种事件</h3>${events.map((e,i)=>`<p><b>${e}</b>　${story[i]}</p>`).join('')}`)
 }
@@ -68,7 +68,7 @@ function describe(i){
  if(!prices[i])return labels[board[i]]
  const id=g.owner[i]
  if(id===-1)return '无主空地 · '+money(prices[i])
- return displayName(g.ps[id])+' · '+(g.level[i]?g.level[i]+' 级':'空地')+' · 收租 '+money(rent(g,i))
+ return displayName(g.ps[id])+' · '+(g.level[i]?g.level[i]+' 级':'空地')+(g.ps[id].inHospital?' · 业主住院，免租':' · 收租 '+money(rent(g,i)))
 }
 function paint(){
  const c=slot!==null?actor().hand[slot]:null
@@ -156,7 +156,7 @@ function render(){
     <div class="nameplate">${face(p.hero)}<span><span style="color:${p.hero===5?'#796000':pieceColor(p)}">${marks[i]}</span> ${esc(p.name)}${i===me&&!['pass','test'].includes(mode)?'（我）':''}</span></div>
     <div class="cash">${p.out?'已破产':money(p.money)}</div>
     <div class="cols"><span>地 ${own(g,i).length}</span><span>房 ${houses(g,i).length}</span><span>牌 ${p.hand.length}</span><span title="个人环岛进度">${p.distance}/40 格</span></div>
-    ${p.inHospital?`<small>住院 · 剩 ${p.rest} 次</small>`:''}${mode==='online'&&!room.seats[i].online?'<small> · 暂离</small>':''}</div>`
+    ${p.inHospital?`<small>住院免租 · ${p.rest?'还需跳过 '+p.rest+' 次':'下次行动出院'}</small>`:''}${mode==='online'&&!room.seats[i].online?'<small> · 暂离</small>':''}</div>`
  }).join('')
  $('log').innerHTML=`<div class="heading"><b>小镇动态</b><small>${g.ps.filter(p=>!p.out).length} 人在局</small></div><div class="logs">${g.log.map(x=>`<div class="entry"><b>${x.round}</b>${esc(x.text)}</div>`).join('')}</div>`
  paint();panel();schedule()
@@ -235,7 +235,7 @@ function editor(id=g.active,tile=chosen){
  const p=g.ps[id],land=!!prices[tile],names=g.ps.map(a=>opt(a.id,marks[a.id]+' '+a.name,id===a.id)).join('')
  const positions=sel=>map.tiles.map(o=>opt(o.i,landTitle(o.i),sel===o.i)).join('')
  modal(`<div class="heading"><h2>自定义测试</h2><small>只影响本局 · 可撤销</small></div>
- <div class="actions">${btn('preset:4','三维街景','go')}${btn('preset:0','飞弹与医院')}${btn('preset:1','同街收租')}${btn('preset:2','台风破产')}${btn('preset:3','路障与换铺')}</div>
+ <div class="actions">${btn('preset:4','三维街景','go')}${btn('preset:0','飞弹与医院')}${btn('preset:1','同街收租')}${btn('preset:5','住院免租')}${btn('preset:2','台风破产')}${btn('preset:3','路障与换铺')}</div>
  <hr><h3>操控玩家</h3><div class="actions"><select id="who">${names}</select>${btn('take','切到该玩家行动','go')}</div>
  <div class="row edit"><input id="editname" placeholder="自填昵称" maxlength="10" aria-label="昵称" value="${esc(p.name)}"><select id="editface">${pieces.map((n,j)=>opt(j,n,j===p.hero)).join('')}</select></div><div class="row edit"><label>现金<input id="cash" type="number" min="0" max="999999" value="${p.money}"></label>
  <label>住院次数<select id="rest">${[0,1,2].map(v=>opt(v,v,p.rest===v)).join('')}</select></label></div>
@@ -266,15 +266,16 @@ function preset(n){
  }else if(n===0){
    a.pos=5;b.pos=39;chosen=0
    set(37,1,3);set(1,0,1);set(2,1,4)
- }else if(n===1){
+ }else if(n===1||n===5){
    a.pos=0;set(1,1,1);set(3,1,2);set(2,1,0);forced=1
+   if(n===5){b.pos=hospital;b.inHospital=true;b.rest=2}
  }else if(n===2){
    a.pos=6;a.money=599;sites.slice(0,6).forEach(i=>set(i,0,1));forced=1;testEvent=5
  }else{
    a.pos=0;a.hand=[0,1,2,3,5];g.blocks=[1,7,8];set(1,0,1);set(12,1,1)
  }
  if(n!==0)chosen=a.pos
- g.log=[{round:1,text:['从 06 格向后瞄准 01 格，正好相距 5 格。爆炸会波及 40 格。','走 1 格，合收 2,560 元。','走 1 格，六栋房付 600 元。可先补 1 元。','拆障只清前七格，也可交换 02、13 格。','鱼市街的四块空地有各自的棋子和色框。拖动旋转，滚轮缩放。'][n]}]
+ g.log=[{round:1,text:['从 06 格向后瞄准 01 格，正好相距 5 格。爆炸会波及 40 格。','走 1 格，合收 2,560 元。','走 1 格，六栋房付 600 元。可先补 1 元。','拆障只清前七格，也可交换 02、13 格。','鱼市街的四块空地有各自的棋子和色框。拖动旋转，滚轮缩放。','走 1 格，业主住院，免付同街租金 2,560 元。'][n]}]
 }
 function testAction(key,v){
  if(mode!=='test')return false

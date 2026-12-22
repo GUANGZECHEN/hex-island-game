@@ -175,6 +175,35 @@ test('飞弹跨首尾、自己和对手同时住院，严格跳过两次个人�
  assert.equal(g.active,1);assert.equal(g.ps[1].rest,0);assert.equal(g.ps[0].rest,0)
  g.ps[1].pos=19;use(g,0,1);g.ps[2].pos=19;use(g,0,1);assert.equal(g.active,0)
 })
+test('住院期间免除同街租金和空地租金，跳过两次后到本人出院时恢复',()=>{
+ const g=start(2),[guest,host]=g.ps
+ site(g,1,1,1);site(g,2,1,0);site(g,3,1,2)
+ host.pos=hospital;host.inHospital=true;host.rest=2
+ guest.money=1
+ for(const i of [1,2,3]){
+   assert.equal(host.inHospital,true)
+   assert.equal(rent(g,i),0)
+   use(g,0,1)
+   assert.equal(guest.money,1);assert.equal(host.money,8000)
+   assert.equal(guest.out,false)
+   assert.ok(g.fx.some(f=>f.text.includes('本次免租')))
+   assert.ok(g.fx.every(f=>f.kind!=='rent'&&f.cash==null))
+ }
+ assert.equal(g.active,1);assert.equal(host.inHospital,false)
+ assert.equal(rent(g,1),2560);assert.equal(rent(g,2),200)
+ assert.equal(host.pos,hospital)
+ host.pos=19;use(g,0,1)
+ assert.equal(host.pos,hospital);assert.equal(host.inHospital,false)
+ guest.pos=0;guest.money=3000;use(g,0,1)
+ assert.equal(guest.money,440);assert.equal(host.money,10560)
+})
+test('飞弹命中业主后立即免租，同街其他业主正常收租',()=>{
+ const g=start(3);g.ps[1].pos=35
+ site(g,1,1,3);site(g,2,2,1)
+ use(g,4,35)
+ assert.equal(rent(g,1),0);assert.equal(rent(g,2),800)
+ assert.equal(g.owner[1],1);assert.equal(g.level[1],3)
+})
 test('换铺限同价一级房屋',()=>{
  const g=start()
  site(g,1,0,1);site(g,12,1,1);site(g,10,1,1)

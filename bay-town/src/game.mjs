@@ -31,7 +31,7 @@ export const hasHouse=(g,i)=>g.level[i]>0
 export const own=(g,id)=>sites.filter(i=>g.owner[i]===id)
 export const houses=(g,id)=>own(g,id).filter(i=>hasHouse(g,i))
 export const group=(g,i)=>g.level[i]?houses(g,g.owner[i]).filter(j=>street(i)===street(j)):[i]
-export const rent=(g,i)=>g.owner[i]===-1?0:group(g,i).reduce((v,t)=>v+prices[t]*rates[g.level[t]]/100,0)
+export const rent=(g,i)=>g.owner[i]===-1||g.ps[g.owner[i]].inHospital?0:group(g,i).reduce((v,t)=>v+prices[t]*rates[g.level[t]]/100,0)
 const random=n=>Math.floor(Math.random()*n)
 function shuffle(list){
   for(let i=list.length-1;i>0;i--){const j=random(i+1);[list[i],list[j]]=[list[j],list[i]]}
@@ -107,7 +107,11 @@ function next(g){
     const p=g.ps[g.active]
     if(p.out)continue
     if(p.rest){p.rest--;report(g,displayName(p)+' 正在住院，跳过本次行动');continue}
-    p.inHospital=false;g.turn++;return
+    if(p.inHospital){
+      p.inHospital=false
+      report(g,displayName(p)+' 出院，恢复收租')
+    }
+    g.turn++;return
   }
 }
 function income(g,p,value){
@@ -178,8 +182,13 @@ function move(g,p,steps,dice=false){
     if(owner===-1 && p.money>=prices[i]){g.phase='buy';return}
     if(owner===p.id && g.used!==3 && g.level[i]<4 && p.money>=costs[g.level[i]]){g.phase='build';return}
     if(owner!==-1&&owner!==p.id){
-      report(g,streets[street(i)]+' · '+group(g,i).map(num).join('＋')+' 格租金 '+rent(g,i)+' 元',{kind:'rent',cells:group(g,i)})
-      pay(g,p,rent(g,i),[g.ps[owner]])
+      const amount=rent(g,i)
+      if(!amount)report(g,num(i)+' 格业主 '+displayName(g.ps[owner])+' 正在住院，本次免租')
+      else{
+        const cells=group(g,i)
+        report(g,streets[street(i)]+' · '+cells.map(num).join('＋')+' 格租金 '+amount+' 元',{kind:'rent',cells})
+        pay(g,p,amount,[g.ps[owner]])
+      }
     }else if(owner===-1)report(g,'现金不足，无法买地')
   }
   next(g)
