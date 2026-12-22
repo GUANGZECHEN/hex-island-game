@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BayRoom} from '../src/worker.mjs'
-import {newGame,upgradeLayout,landingSpots,bounds,colors,pieces,pieceColor,displayName,act,privateView,board,hospital,sites,street,prices,rent,blast,own,automatic} from '../src/game.mjs'
+import {newGame,upgradeLayout,landingSpots,bounds,colors,pieces,pieceColor,displayName,act,privateView,board,hospital,sites,street,prices,rent,blast,own,targets,automatic} from '../src/game.mjs'
 function start(n=3){
  const game=newGame(Array.from({length:n},(_,i)=>({hero:1,name:'玩家'+i})))
  game.ps.forEach(p=>p.pos=0)
@@ -123,6 +123,45 @@ test('首尾路障、7 格边界、路障停下照常购买',()=>{
  g.used=null;use(g,1,1);g.used=null;use(g,0,5)
  assert.equal(g.ps[0].money,9000);assert.equal(g.ps[0].pos,1)
  assert.equal(g.phase,'buy');assert.deepEqual(g.blocks,[7])
+})
+test('整圈任意位置，两张卡的选点含当前格和前后各五格',()=>{
+ const g=start()
+ for(const i of sites)site(g,i,0,1)
+ for(let pos=0;pos<40;pos++){
+   g.ps[0].pos=pos
+   const expected=Array.from({length:40},(_,i)=>i).filter(i=>{
+     const d=Math.abs(i-pos)
+     return Math.min(d,40-d)<=5
+   })
+   assert.deepEqual(targets(g,4).sort((a,b)=>a-b),expected)
+   assert.deepEqual(targets(g,3).sort((a,b)=>a-b),expected.filter(i=>sites.includes(i)))
+ }
+})
+test('加盖跨首尾，拒绝六格、满级和他人地产，五格可用',()=>{
+ const g=start();g.ps[0].pos=36
+ site(g,1,0,0);site(g,2,0,0);site(g,35,0,4);site(g,37,1,1)
+ for(const i of [2,35,37]){
+   assert.throws(()=>use(g,3,i))
+   assert.equal(g.used,null);assert.deepEqual(g.ps[0].hand,[3])
+ }
+ use(g,3,1);assert.equal(g.level[1],1)
+})
+test('飞弹拒绝正反六格，五格落点仍能波及第八格',()=>{
+ for(const sign of [-1,1]){
+   const g=start(2);g.ps[1].pos=(40+8*sign)%40
+   assert.throws(()=>use(g,4,(40+6*sign)%40))
+   assert.equal(g.used,null);assert.deepEqual(g.ps[0].hand,[4])
+   use(g,4,(40+5*sign)%40)
+   assert.equal(g.ps[1].pos,hospital);assert.equal(g.ps[0].pos,0)
+ }
+})
+test('电脑只向范围内能命中对手且不会自伤的位置发射',()=>{
+ const g=start(2);g.ps[0].hand=[4];g.ps[1].pos=9
+ assert.equal(automatic(g,true).type,'roll')
+ g.ps[1].pos=8
+ const action=automatic(g,true)
+ assert.equal(action.target,5)
+ act(g,0,action);assert.ok(g.ps[1].inHospital)
 })
 test('飞弹跨首尾、自己和对手同时住院，严格跳过两次个人行动',()=>{
  const g=start();g.ps[1].pos=39;g.ps[2].pos=10

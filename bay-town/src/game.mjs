@@ -15,7 +15,7 @@ export const pieceColor=p=>colors[p.hero]
 export const displayName=p=>p.name||marks[p.id]
 export const marks=['●','◆','▲','★','■']
 export const cards=['骰子卡','路障卡','拆障卡','加盖卡','飞弹卡','换铺卡']
-export const tips=['代替掷骰，选定前进 1～5 步。','在前方 1～8 格设置路障，下次有人到达时拦停。','移除自己前方 7 格内的全部路障。','自有地产免费升一级，本次不能再付费建设。','中心及前后各 3 格，房屋降一级，玩家住院两轮。包括自己。','交换自己与对手各一处同地价的一级房屋。']
+export const tips=['代替掷骰，选定前进 1～5 步。','在前方 1～8 格设置路障，下次有人到达时拦停。','移除自己前方 7 格内的全部路障。','当前位置及前后各 5 格内，自有地产免费升一级，本次不能再付费建设。','可瞄准当前位置及前后各 5 格。落点及前后各 3 格的房屋降一级，玩家住院两轮，包括自己。','交换自己与对手各一处同地价的一级房屋。']
 export const events=['失物招领','海湾摄影奖','最美街坊','海鸥抢餐','打碎古董','台风过境','今天我请客','生日惊喜','寄错包裹','巷口抄近路','码头盲盒','海湾猜大小']
 export const story=['物归原主，游客送你 200 元谢礼。','你的照片印上明信片，获得 400 元。','奖励 100 元，每栋房再加 100 元，最多 500 元。','午餐被抢，补买花费 100 元。','打碎茶壶，赔偿 300 元。','每栋房维修费 100 元，不设上限。','向其他每位玩家发 100 元红包。','每位对手送你至多 100 元。','与随机对手交换一张牌，无法交换则获 100 元。','前后各一条小巷，也可以不动。','码头商人送你一只神秘包裹。','领 200 元，或掷出 4～6 点赢 500 元，小点无奖励。']
 export const costs=[400,600,800,1000], rates=[20,80,160,260,400]
@@ -25,7 +25,8 @@ export const street=i=>bounds.findIndex(v=>v>i)-1
 export const num=i=>String(i+1).padStart(2,'0')
 export const wrap=i=>(i+size)%size
 export const ahead=(i,n)=>Array.from({length:n},(_,j)=>wrap(i+j+1))
-export const blast=i=>ahead(i-4,7)
+const around=(i,r)=>ahead(i-r-1,2*r+1)
+export const blast=i=>around(i,3)
 export const hasHouse=(g,i)=>g.level[i]>0
 export const own=(g,id)=>sites.filter(i=>g.owner[i]===id)
 export const houses=(g,id)=>own(g,id).filter(i=>hasHouse(g,i))
@@ -188,8 +189,10 @@ export function targets(g,c,first){
   if(c===0)return [1,2,3,4,5]
   if(c===1)return ahead(p.pos,8).filter(i=>!g.blocks.includes(i))
   if(c===2)return ahead(p.pos,7).filter(i=>g.blocks.includes(i))
-  if(c===3)return own(g,p.id).filter(i=>g.level[i]<4)
-  if(c===4)return Array.from({length:size},(_,i)=>i)
+  if(c===3||c===4){
+    const reach=around(p.pos,5)
+    return c===4?reach:reach.filter(i=>g.owner[i]===p.id&&g.level[i]<4)
+  }
   if(c===5){
     const other=sites.filter(i=>g.level[i]===1&&g.owner[i]!==p.id)
     return first==null?own(g,p.id).filter(i=>g.level[i]===1&&other.some(j=>prices[j]===prices[i])):other.filter(j=>prices[j]===prices[first])
@@ -270,9 +273,11 @@ export function automatic(g,bot=false){
       if(!t.length)continue
       let target=t[0],second
       if(c===4){
-        const foe=g.ps.find(a=>!a.out&&!a.inHospital&&!blast(a.pos).includes(p.pos))
-        if(!foe)continue
-        target=foe.pos
+        target=t.find(i=>{
+          const area=blast(i)
+          return !area.includes(p.pos)&&g.ps.some(a=>!a.out&&!a.inHospital&&area.includes(a.pos))
+        })
+        if(target===undefined)continue
       }
       if(c===0){
         target=t.find(v=>{const i=wrap(p.pos+v);return g.owner[i]===p.id&&g.level[i]<4})??t.find(v=>board[wrap(p.pos+v)]==='卡')??1

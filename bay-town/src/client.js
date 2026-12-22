@@ -56,7 +56,10 @@ function pick(i){
    if(targets(g,c,first).includes(i)){
     if(c===5&&first===null)first=i
     else aim=i
-   }else toast('请选择高亮的可用格子')
+   }else{
+     if(c===3||c===4)aim=null
+     toast(c===3?'请选择前后 5 格内可加盖的自有地产':c===4?'只能瞄准当前位置及前后各 5 格':'请选择高亮的可用格子')
+   }
   }
  }
  paint();panel()
@@ -261,7 +264,7 @@ function preset(n){
    sites.forEach((i,k)=>set(i,k%g.ps.length,k<4?0:1+k%4))
    g.ps.forEach((p,k)=>{p.pos=[3,5,1,7,0][k]})
  }else if(n===0){
-   a.pos=10;b.pos=39;chosen=0
+   a.pos=5;b.pos=39;chosen=0
    set(37,1,3);set(1,0,1);set(2,1,4)
  }else if(n===1){
    a.pos=0;set(1,1,1);set(3,1,2);set(2,1,0);forced=1
@@ -271,7 +274,7 @@ function preset(n){
    a.pos=0;a.hand=[0,1,2,3,5];g.blocks=[1,7,8];set(1,0,1);set(12,1,1)
  }
  if(n!==0)chosen=a.pos
- g.log=[{round:1,text:['用飞弹瞄准 01 格，检查首尾范围。','走 1 格，合收 2,560 元。','走 1 格，六栋房付 600 元。可先补 1 元。','拆障只清前七格，也可交换 02、13 格。','鱼市街的四块空地有各自的棋子和色框。拖动旋转，滚轮缩放。'][n]}]
+ g.log=[{round:1,text:['从 06 格向后瞄准 01 格，正好相距 5 格。爆炸会波及 40 格。','走 1 格，合收 2,560 元。','走 1 格，六栋房付 600 元。可先补 1 元。','拆障只清前七格，也可交换 02、13 格。','鱼市街的四块空地有各自的棋子和色框。拖动旋转，滚轮缩放。'][n]}]
 }
 function testAction(key,v){
  if(mode!=='test')return false
