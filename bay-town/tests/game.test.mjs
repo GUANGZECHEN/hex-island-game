@@ -157,6 +157,25 @@ test('旧档保留加盖记录，读档后电脑可接着用牌，下一回合�
  g.ps[1].pos=19;use(g,0,1);site(g,2,0,1);use(g,0,1)
  assert.equal(g.phase,'build')
 })
+test('路障卡全图双向各七格，不含脚下和已有路障的格子',()=>{
+ const g=start()
+ for(let pos=0;pos<40;pos++){
+   g.ps[0].pos=pos
+   const choices=targets(g,1)
+   assert.equal(new Set(choices).size,14)
+   for(let d=-8;d<=8;d++)assert.equal(choices.includes((pos+d+40)%40),d!==0&&Math.abs(d)<=7)
+ }
+})
+test('逆向跨首尾放路障，拒绝重复和越界，拆障只清前方',()=>{
+ const g=start(2);g.ps[0].hand=[1,1,2]
+ const place=target=>act(g,0,{type:'card',slot:0,target})
+ place(33)
+ assert.deepEqual(g.blocks,[33]);assert.ok(!targets(g,1).includes(33))
+ for(const i of [0,8,32,33])assert.throws(()=>place(i))
+ assert.deepEqual(g.ps[0].hand,[1,2])
+ place(7);act(g,0,{type:'card',slot:0})
+ assert.deepEqual(g.blocks,[33])
+})
 test('首尾路障、7 格边界、路障停下照常购买',()=>{
  const g=start();g.ps[0].pos=39;g.ps[0].distance=38;g.blocks=[0,6,7]
  use(g,2);assert.deepEqual(g.blocks,[7])

@@ -15,7 +15,7 @@ export const pieceColor=p=>colors[p.hero]
 export const displayName=p=>p.name||marks[p.id]
 export const marks=['●','◆','▲','★','■']
 export const cards=['骰子卡','路障卡','拆障卡','加盖卡','飞弹卡','换铺卡']
-export const tips=['代替掷骰，选定后立即前进 1～5 步。想连用其他卡时，请最后使用骰子卡。','在前方 1～8 格设置路障，下次有人到达时拦停。','移除自己前方 7 格内的全部路障。','当前位置及前后各 5 格内，自有地产免费升一级，本次不能再付费建设。','可瞄准当前位置及前后各 5 格。落点及前后各 3 格的房屋降一级，玩家住院两轮，包括自己。','交换自己与对手各一处同地价的一级房屋。两处都须在你所在格或前后各 5 格内。']
+export const tips=['代替掷骰，选定后立即前进 1～5 步。想连用其他卡时，请最后使用骰子卡。','在前方或后方 1～7 格设置路障，下次有人到达时拦停。','移除自己前方 7 格内的全部路障。','当前位置及前后各 5 格内，自有地产免费升一级，本次不能再付费建设。','可瞄准当前位置及前后各 5 格。落点及前后各 3 格的房屋降一级，玩家住院两轮，包括自己。','交换自己与对手各一处同地价的一级房屋。两处都须在你所在格或前后各 5 格内。']
 export const events=['失物招领','海湾摄影奖','最美街坊','海鸥抢餐','打碎古董','台风过境','今天我请客','生日惊喜','寄错包裹','巷口抄近路','码头盲盒','海湾猜大小']
 export const story=['物归原主，游客送你 200 元谢礼。','你的照片印上明信片，获得 400 元。','奖励 100 元，每栋房再加 100 元，最多 500 元。','午餐被抢，补买花费 100 元。','打碎茶壶，赔偿 300 元。','每栋房维修费 100 元，不设上限。','向其他每位玩家发 100 元红包。','每位对手送你至多 100 元。','与随机对手交换一张牌，无法交换则获 100 元。','前后各一条小巷，也可以不动。','码头商人送你一只神秘包裹。','领 200 元，或掷出 4～6 点赢 500 元，小点无奖励。']
 export const startingCash=12000
@@ -204,7 +204,7 @@ function move(g,p,steps,dice=false){
 export function targets(g,c,first){
   const p=g.ps[g.active]
   if(c===0)return [1,2,3,4,5]
-  if(c===1)return ahead(p.pos,8).filter(i=>!g.blocks.includes(i))
+  if(c===1)return around(p.pos,7).filter(i=>i!==p.pos&&!g.blocks.includes(i))
   if(c===2)return ahead(p.pos,7).filter(i=>g.blocks.includes(i))
   const reach=around(p.pos,5)
   if(c===3)return reach.filter(i=>g.owner[i]===p.id&&g.level[i]<4)

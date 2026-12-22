@@ -57,8 +57,8 @@ function pick(i){
     if(c===5&&first===null)first=i
     else aim=i
    }else{
-     if(c===3||c===4||c===5)aim=null
-     toast(c===3?'请选择前后 5 格内可加盖的自有地产':c===4?'只能瞄准当前位置及前后各 5 格':c===5?'请选择你前后 5 格内高亮的同价一级房屋':'请选择高亮的可用格子')
+     aim=null
+     toast(c===3?'请选择前后 5 格内可加盖的自有地产':c===4?'只能瞄准当前位置及前后各 5 格':c===5?'请选择你前后 5 格内高亮的同价一级房屋':'请选择前后 1～7 格内没有路障的格子')
    }
   }
  }
@@ -204,7 +204,12 @@ function panel(){
        else if(c===0)box+=list.map(i=>btn('step:'+i,i+' 点','yellow')).join('')
        else if(c===2)box+=btn('use','拆除 '+list.length+' 个路障','yellow')
        else{
-         box+=`<select id="aim" class="fill" aria-label="卡片目标"><option value="">${c===5?(first===null?'先选自己的房屋':'再选对手房屋'):'点击地图或选择目标'}</option>${list.map(i=>opt(i,landTitle(i),i===aim)).join('')}</select>`
+         const targetLabel=i=>{
+           if(c!==1)return landTitle(i)
+           const d=wrap(i-p.pos)
+           return (d<size/2?'前方 '+d:'后方 '+(size-d))+' 格 · '+landTitle(i)
+         }
+         box+=`<select id="aim" class="fill" aria-label="卡片目标"><option value="">${c===5?(first===null?'先选自己的房屋':'再选对手房屋'):'点击地图或选择目标'}</option>${list.map(i=>opt(i,targetLabel(i),i===aim)).join('')}</select>`
          if(c===4&&aim!==null){
            const cells=blast(aim)
            const victims=g.ps.filter(a=>!a.out&&!a.inHospital&&cells.includes(a.pos))
