@@ -49,7 +49,14 @@ p{margin:.55em 0}h1,h2,h3{margin:0}h2{font-size:19px}h3{font-size:16px}small,.mu
 .logs{max-height:min(25vh,240px);overflow:auto;scrollbar-width:thin}
 .entry{font-size:13px;border-bottom:1px dashed #dacdae;padding:7px 1px;overflow-wrap:anywhere}.entry b{color:#a66431;margin-right:6px;font-size:12px}
 .heading{justify-content:space-between;margin-bottom:7px;flex-wrap:wrap}
-.cards{gap:5px;flex-wrap:wrap;margin:9px 0}
+.handCount{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:5px;padding:2px 7px;color:#164f4b;background:#e1f0e6;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap}
+.handCount strong{font-size:15px}
+.backs{display:flex;gap:3px}
+.backs i{display:block;width:10px;height:14px;border:1px solid #9dbab1;border-radius:2px}
+.backs .filled{background:#146760;border-color:#146760;box-shadow:inset 0 0 0 1px #c7ece1}
+.handCount.spent{background:#ffddc3;color:#892d10}.handCount.gained{background:#a8ebcb;color:#0f4b32}
+.handLabel{font-size:13px;font-weight:700;color:#526660}
+.cards{gap:5px;flex-wrap:wrap;margin:4px 0 9px}
 .hand{display:grid;place-items:center;gap:1px;font-size:12px;min-width:56px;padding:3px 5px;background:linear-gradient(#fff6d7,#ecdbad);border:2px solid #c8ab72}
 .hand.on{border-color:#137b6f;box-shadow:0 0 0 2px #46ac9b}
 .hand .icon{width:36px;height:36px}
@@ -76,6 +83,8 @@ dialog::backdrop{background:#102c31a6}dialog #close{width:100%;margin-top:14px}
  #frame.welcome{padding:15px;gap:15px;grid-template-columns:1fr 334px}#lobby{padding:16px}
 }
 @media(max-width:800px){
+ .handCount{justify-content:center;font-size:11px;margin-top:3px;padding:1px 2px}
+ .handCount strong{font-size:13px}.backs{display:none}
  header{height:48px;gap:6px;padding:0 9px}.brand{font-size:16px;letter-spacing:0}#status{font-size:11px;line-height:1.2}nav{gap:4px}nav button{padding:6px 7px;font-size:12px;white-space:nowrap}
  #frame.welcome,#frame.match{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:9px;min-height:0}
  #frame.welcome{max-width:540px;margin:auto}#lobby{gap:10px}#lobby h1{font-size:26px}
@@ -103,4 +112,14 @@ dialog::backdrop{background:#102c31a6}dialog #close{width:100%;margin-top:14px}
 #skipDrop{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:15;color:white;background:#124545df;border:1px solid #fff5ce;box-shadow:0 2px 8px #18362a33}
 .player .cols{gap:4px 8px}
 @media(max-width:760px){.player .nameplate{display:flex;align-items:center;gap:3px}.player .nameplate .icon{display:block;width:23px;height:23px;flex:none}}
+@media(max-width:485px){
+ #players:has(>:nth-child(5)){gap:3px}
+ #players:has(>:nth-child(5)) .player{min-width:0;padding:4px 2px;border-left-width:3px}
+ #players:has(>:nth-child(5)) .cash{font-size:clamp(10px,3.25vw,15px);white-space:nowrap}
+ #players:has(>:nth-child(5)) .cols{gap:2px 6px}
+ #players:has(>:nth-child(5)) .nameplate .icon{width:19px;height:19px}
+ #players:has(>:nth-child(5)) .nameplate>span{overflow:hidden;text-overflow:ellipsis}
+ #players:has(>:nth-child(5)) .handCount{font-size:10px}
+ #players:has(>:nth-child(5)) .handCount strong{font-size:12px}
+}
 

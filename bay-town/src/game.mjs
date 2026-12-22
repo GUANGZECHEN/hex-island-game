@@ -133,10 +133,12 @@ function pay(g,p,sum,targets=[]){
     report(g,displayName(p)+' 无力支付 '+sum+' 元，破产！地产恢复无主。',{kind:'bust',id:p.id})
   }
 }
-function draw(g,p){
+function draw(g,p,source='抽卡格'){
   const c=drawOne()
   if(p.hand.length===5){g.pending=c;g.phase='replace';return}
-  p.hand.push(c);report(g,displayName(p)+' 抽到一张卡片',{kind:'draw',id:p.id})
+  p.hand.push(c)
+  const remaining=p.hand.length
+  report(g,displayName(p)+' 从'+source+'领牌，手牌 '+(remaining-1)+' → '+remaining+' 张',{kind:'draw',id:p.id,remaining})
   next(g)
 }
 function event(g,p){
@@ -216,8 +218,9 @@ function playCard(g,p,{slot,target:i,second:j}){
   check(Number.isInteger(slot)&&c!=null&&g.used===null&&t.length&&(c===2||t.includes(i)),'没有可用目标')
   if(c===5)check(targets(g,5,i).includes(j),'请选择同价的一级房屋')
   p.hand.splice(slot,1);g.used=c
-  const msg=displayName(p)+' 使用了'+cards[c]
-  report(g,msg,{kind:'card',card:c,id:p.id,target:c===2?null:i})
+  const remaining=p.hand.length
+  const msg=displayName(p)+' 使用了'+cards[c]+'，手牌 '+(remaining+1)+' → '+remaining+' 张'
+  report(g,msg,{kind:'card',card:c,id:p.id,remaining,target:c===2?null:i})
   if(c===0)return move(g,p,i)
   if(c===1){g.blocks.push(i);report(g,num(i)+' 格设置了路障')}
   if(c===2){g.blocks=g.blocks.filter(i=>!t.includes(i));report(g,'清除 '+t.length+' 个路障')}
@@ -247,18 +250,19 @@ export function act(g,id,a){
       p.money-=cost
       if(buy)g.owner[i]=id
       else g.level[i]++
-      report(g,displayName(p)+' 支付 '+cost+' 元，'+(buy?'买下 '+num(i)+' 格':num(i)+' 格升至 '+g.level[i]+' 级'),{kind:'build',cells:[i]})
+      const detail=buy?'买下 '+num(i)+' 格':'付费建设，'+num(i)+' 格升至 '+g.level[i]+' 级'
+      report(g,displayName(p)+' 支付 '+cost+' 元，'+detail,{kind:'build',cells:[i]})
     }
     next(g)
   }else if(g.phase==='replace'){
     check(a.type==='replace'&&Number.isInteger(v)&&v>=-1&&v<5)
     if(v!==-1)p.hand[v]=g.pending
-    report(g,displayName(p)+(v===-1?' 放弃新卡':' 更换一张手牌'));next(g)
+    report(g,displayName(p)+(v===-1?' 放弃新卡，仍有 5 张手牌':' 更换一张手牌，仍有 5 张'));next(g)
   }else if(g.phase==='choice'){
     const e=g.choice
     check(a.type==='choose'&&(e===9?[-1,0,1]:[0,1]).includes(v))
     if(e===9&&v)move(g,p,v)
-    else if(e===10&&v)draw(g,p)
+    else if(e===10&&v)draw(g,p,'码头盲盒')
     else{
       if(e===10)income(g,p,300)
       if(e===11){

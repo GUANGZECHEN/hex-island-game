@@ -35,7 +35,7 @@ function help(){
  <p>停在无主地可以买下空地，之后恰好停在自己的地上才能盖房。升至一至四级依次花费 400、600、800、1,000 元。</p>
  <p>空地只收本格地价的 20%。一至四级房租分别为地价的 80%、160%、260%、400%。停在对手的房屋上，须支付该业主在同一街上所有房屋的租金总和。</p>
  <p>现金不足以支付租金或强制费用，立即破产，地产恢复无主。付清剩零元仍能继续。</p>
- <p>卡为抽卡，事为事件，医为医院。普通路过或停在医院无需住院。住院期间跳过两次行动，名下空地和房屋全部免租。轮到本人出院时恢复收租。</p>
+ <p>停在抽卡格时，只有落在该格的玩家领 1 张牌，路过不领。事为事件，医为医院。普通路过或停在医院无需住院。住院期间跳过两次行动，名下空地和房屋全部免租。轮到本人出院时恢复收租。</p>
  <hr><h3>手牌 · 移动前最多用一张</h3><p>开局固定发 1 张骰子卡，再随机抽 1 张。每次随机抽取的概率相同，可以重复。手牌上限 5 张，满手时可以换掉一张或放弃新牌。</p>${cards.map((c,i)=>`<div class="guide">${cardArt(i)}<div><b>${c}</b>　${cardWeights[i]}/${drawPool.length}（${(100*cardWeights[i]/drawPool.length).toFixed(2)}%）<br>${tips[i]}</div></div>`).join('')}
  <hr><h3>十二种事件</h3>${events.map((e,i)=>`<p><b>${e}</b>　${story[i]}</p>`).join('')}`)
 }
@@ -147,18 +147,35 @@ function selectedTurn(){
  }
  render()
 }
+function handMeter(count){
+ return `<span>手牌 <strong>${count}</strong> 张</span><span class="backs" aria-hidden="true">${Array.from({length:5},(_,i)=>`<i class="${i<count?'filled':''}"></i>`).join('')}</span>`
+}
+function showHandChange(f){
+ const meter=$('handCount-'+f.id)
+ if(!meter||!Number.isInteger(f.remaining))return
+ meter.innerHTML=handMeter(f.remaining)
+ meter.className='handCount '+(f.kind==='card'?'spent':'gained')
+ // 牌面栏只显示当前查看者的牌，电脑出牌时不动人类玩家的牌。
+ const row=$('visibleHand')
+ if(row?.dataset.player===String(f.id)&&f.kind==='card'){
+   const played=Array.from(row.children).find(b=>b.textContent===cards[f.card])
+   played?.remove()
+   if(!row.childElementCount)row.innerHTML='<small>暂无手牌</small>'
+ }
+}
 function render(){
  $('frame').className='match';$('home').hidden=false;$('tools').hidden=false
  $('status').textContent=({solo:'陪练',pass:'同屏',test:'自定义测试',online:'房间 '+code})[mode]+' · 第 '+g.round+' 轮'
  $('players').innerHTML=g.order.map(i=>{
    const p=g.ps[i],current=g.active===p.id
    return `<div class="player ${current?'current':''} ${p.out?'out':''}" style="--color:${pieceColor(p)}">
-    <div class="nameplate">${face(p.hero)}<span><span style="color:${p.hero===5?'#796000':pieceColor(p)}">${marks[i]}</span> ${esc(p.name)}${i===me&&!['pass','test'].includes(mode)?'（我）':''}</span></div>
+    <div class="nameplate">${face(p.hero)}<span><span style="color:${p.hero===5?'#796000':pieceColor(p)}">${marks[i]}</span> ${i===me&&!['pass','test'].includes(mode)?'我 ':''}${esc(p.name)}</span></div>
     <div class="cash">${p.out?'已破产':money(p.money)}</div>
-    <div class="cols"><span>地 ${own(g,i).length}</span><span>房 ${houses(g,i).length}</span><span>牌 ${p.hand.length}</span><span title="个人环岛进度">${p.distance}/40 格</span></div>
+    <div class="cols"><span>地 ${own(g,i).length}</span><span>房 ${houses(g,i).length}</span><span title="个人环岛进度">${p.distance}/40 格</span></div>
+    <div class="handCount" aria-live="polite" id="handCount-${p.id}">${handMeter(p.hand.length)}</div>
     ${p.inHospital?`<small>住院免租 · ${p.rest?'还需跳过 '+p.rest+' 次':'下次行动出院'}</small>`:''}${mode==='online'&&!room.seats[i].online?'<small> · 暂离</small>':''}</div>`
  }).join('')
- $('log').innerHTML=`<div class="heading"><b>小镇动态</b><small>${g.ps.filter(p=>!p.out).length} 人在局</small></div><div class="logs">${g.log.map(x=>`<div class="entry"><b>${x.round}</b>${esc(x.text)}</div>`).join('')}</div>`
+ $('log').innerHTML=`<div class="heading"><b>小镇动态</b><small>${g.ps.filter(p=>!p.out).length} 人在局</small></div><div class="logs">${g.log.map(x=>`<div class="entry"><b>${x.round}轮</b>${esc(x.text)}</div>`).join('')}</div>`
  paint();panel();schedule()
 }
 function panel(){
@@ -171,7 +188,8 @@ function panel(){
    box+=btn('unlock','交给 '+esc(displayName(p))+' 后查看','go')
  }else{
    const use=mine&&g.phase==='roll'&&g.used===null
-   box+=`<div class="cards">${self.hand.map((c,i)=>btn('card:'+i,cardArt(c)+cards[c],'hand '+(slot===i?'on':''),!use)).join('')||'<small>暂无手牌</small>'}</div>`
+   box+=`<div class="handLabel">${isTest||mode==='pass'?esc(displayName(self))+' 的手牌':'我的手牌'}</div>
+   <div class="cards" id="visibleHand" data-player="${self.id}">${self.hand.map((c,i)=>btn('card:'+i,cardArt(c)+cards[c],'hand '+(slot===i?'on':''),!use)).join('')||'<small>暂无手牌</small>'}</div>`
    if(!mine)box+=`<p>${self.out?'你已破产，正在观战':p.bot?'电脑正在行动…':'等待对方行动…'}</p>`
    else if(g.phase==='roll'){
      if(slot===null){
@@ -337,7 +355,12 @@ async function animate(old,after){
        if(epoch!==edition)return
        old.ps[f.id].pos=i;map.focus(i,zoom);map.draw(old,i);tone(310+i%6*28);await wait(118)
      }
-   }else if(f.kind==='card'){tone(750);await show(f.text,cardArt(f.card))}
+   }else if(f.kind==='card'||f.kind==='draw'){
+     showHandChange(f)
+     const spent=f.kind==='card'
+     tone(spent?750:940)
+     await show(f.text,spent?cardArt(f.card):'',950)
+   }
    else if(f.kind==='event'){tone(830);await show(f.text,'',1450)}
    else if(f.kind==='boom'){
      map.focus(f.target,zoom);map.draw(old,f.target,[],f.cells);map.burst(f.target);tone(95,.55);await wait(920);others.push(f.text)

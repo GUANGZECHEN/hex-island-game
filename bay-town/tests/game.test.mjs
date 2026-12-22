@@ -215,6 +215,44 @@ test('开局每人一张骰子卡和一张按权重抽取的牌，可重复',()=
    }
  }finally{Math.random=original}
 })
+test('电脑用完加盖卡立即扣牌，掷骰后只有踩中抽卡格才补牌',()=>{
+ const g=start(5),p=g.ps[1]
+ g.active=1;p.bot=true;p.pos=5;p.hand=[3]
+ site(g,4,1,0)
+ const others=g.ps.filter(a=>a!==p).map(a=>a.hand.slice())
+ const action=automatic(g,true)
+ act(g,1,action)
+ assert.deepEqual(p.hand,[]);assert.equal(g.level[4],1)
+ assert.equal(g.fx[0].remaining,0)
+ assert.equal(automatic(g,true).type,'roll')
+ assert.throws(()=>act(g,1,action));assert.equal(g.level[4],1)
+ const original=Math.random
+ try{
+   let rolled=false
+   Math.random=()=>{if(rolled)return .75;rolled=true;return 0}
+   act(g,1,automatic(g,true))
+ }finally{Math.random=original}
+ assert.equal(p.pos,6);assert.deepEqual(p.hand,[3])
+ assert.equal(g.fx.find(f=>f.kind==='draw').remaining,1)
+ assert.deepEqual(g.ps.filter(a=>a!==p).map(a=>a.hand),others)
+ assert.deepEqual(privateView(g,0).ps[1].hand,[null])
+ assert.ok(g.log.some(x=>x.text.includes('1 → 0 张')))
+ assert.ok(g.log.some(x=>x.text.includes('0 → 1 张')))
+})
+test('骰子卡恰好进入抽卡格，先扣后补两个数量分别显示',()=>{
+ const g=start();g.ps[0].pos=5
+ use(g,0,1)
+ assert.deepEqual(g.fx.filter(f=>f.remaining!=null).map(f=>f.remaining),[0,1])
+ assert.equal(g.ps[0].hand.length,1)
+})
+test('电脑付费建设只扣现金，手牌数量不变',()=>{
+ const g=start(),p=g.ps[0]
+ p.bot=true;p.pos=1;p.hand=[0,3];g.phase='build';site(g,1,0,0)
+ act(g,0,automatic(g,true))
+ assert.equal(g.level[1],1);assert.deepEqual(p.hand,[0,3])
+ assert.equal(p.money,startingCash-400)
+ assert.match(g.log[0].text,/付费建设/)
+})
 test('换铺以用卡者为中心，双方可分居两侧，跨首尾含第五格',()=>{
  const g=start()
  site(g,35,0,1);site(g,2,1,1);site(g,3,1,1);site(g,4,1,2)
