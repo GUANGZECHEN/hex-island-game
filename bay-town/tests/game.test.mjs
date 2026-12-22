@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BayRoom} from '../src/worker.mjs'
-import {newGame,upgradeLayout,landingSpots,bounds,colors,pieces,pieceColor,displayName,act,privateView,board,hospital,sites,street,prices,rent,blast,own,targets,automatic} from '../src/game.mjs'
+import {startingCash,cardWeights,newGame,upgradeLayout,landingSpots,bounds,colors,pieces,pieceColor,displayName,act,privateView,board,hospital,sites,street,prices,rent,blast,own,targets,automatic} from '../src/game.mjs'
 function start(n=3){
  const game=newGame(Array.from({length:n},(_,i)=>({hero:1,name:'玩家'+i})))
  game.ps.forEach(p=>p.pos=0)
@@ -70,7 +70,7 @@ test('每局空降分散，避开地产，落地不结算',()=>{
    assert.deepEqual(gaps,[[],[],[20,20],[13,13,14],[10,10,10,10],[7,7,8,9,9]][n])
    const g=newGame(Array.from({length:n},(_,hero)=>({hero,name:''})))
    assert.equal(new Set(g.ps.map(p=>p.pos)).size,n)
-   assert.ok(g.ps.every(p=>!prices[p.pos]&&p.money===8000&&!p.rest&&!p.distance&&p.hand.length===2))
+   assert.ok(g.ps.every(p=>!prices[p.pos]&&p.money===12000&&!p.rest&&!p.distance&&p.hand.length===2))
    assert.equal(g.lastEvent,null)
  }
 })
@@ -92,9 +92,9 @@ test('旧档按同价迁移，全部旧格一一对应',()=>{
 })
 test('绕圈奖金只看个人累计步数，跨越 40 格编号没有额外奖励',()=>{
  const g=start();g.ps[0].pos=39;use(g,0,2)
- assert.equal(g.ps[0].distance,2);assert.equal(g.ps[0].money,8000)
+ assert.equal(g.ps[0].distance,2);assert.equal(g.ps[0].money,startingCash)
  const h=start();h.ps[0].pos=1;h.ps[0].distance=39;use(h,0,3)
- assert.equal(h.ps[0].distance,2);assert.equal(h.ps[0].money,9000)
+ assert.equal(h.ps[0].distance,2);assert.equal(h.ps[0].money,startingCash+1000)
 })
 test('棋子可重复、隐私与回合校验',()=>{
  const g=start(5),v=privateView(g,2)
@@ -109,9 +109,9 @@ test('购地、建设、加盖和同街合收',()=>{
  const g=start()
  use(g,0,1);assert.equal(g.phase,'buy')
  act(g,0,{type:'decide',value:true})
- assert.equal(g.ps[0].money,7200);assert.equal(g.level[1],0)
+ assert.equal(g.ps[0].money,startingCash-800);assert.equal(g.level[1],0)
  g.active=0;g.ps[0].pos=0;use(g,0,1);act(g,0,{type:'decide',value:true})
- assert.equal(g.ps[0].money,6800);assert.equal(g.level[1],1)
+ assert.equal(g.ps[0].money,startingCash-1200);assert.equal(g.level[1],1)
  site(g,2,0,0);site(g,3,0,2);site(g,10,0,3)
  assert.equal(rent(g,1),2560);assert.equal(rent(g,2),200)
  g.active=0;use(g,3,2);assert.equal(rent(g,2),3360)
@@ -121,7 +121,7 @@ test('首尾路障、7 格边界、路障停下照常购买',()=>{
  const g=start();g.ps[0].pos=39;g.ps[0].distance=38;g.blocks=[0,6,7]
  use(g,2);assert.deepEqual(g.blocks,[7])
  g.used=null;use(g,1,1);g.used=null;use(g,0,5)
- assert.equal(g.ps[0].money,9000);assert.equal(g.ps[0].pos,1)
+ assert.equal(g.ps[0].money,startingCash+1000);assert.equal(g.ps[0].pos,1)
  assert.equal(g.phase,'buy');assert.deepEqual(g.blocks,[7])
 })
 test('整圈任意位置，两张卡的选点含当前格和前后各五格',()=>{
@@ -184,7 +184,7 @@ test('住院期间免除同街租金和空地租金，跳过两次后到本人�
    assert.equal(host.inHospital,true)
    assert.equal(rent(g,i),0)
    use(g,0,1)
-   assert.equal(guest.money,1);assert.equal(host.money,8000)
+   assert.equal(guest.money,1);assert.equal(host.money,startingCash)
    assert.equal(guest.out,false)
    assert.ok(g.fx.some(f=>f.text.includes('本次免租')))
    assert.ok(g.fx.every(f=>f.kind!=='rent'&&f.cash==null))
@@ -195,7 +195,7 @@ test('住院期间免除同街租金和空地租金，跳过两次后到本人�
  host.pos=19;use(g,0,1)
  assert.equal(host.pos,hospital);assert.equal(host.inHospital,false)
  guest.pos=0;guest.money=3000;use(g,0,1)
- assert.equal(guest.money,440);assert.equal(host.money,10560)
+ assert.equal(guest.money,440);assert.equal(host.money,startingCash+2560)
 })
 test('飞弹命中业主后立即免租，同街其他业主正常收租',()=>{
  const g=start(3);g.ps[1].pos=35
@@ -204,11 +204,42 @@ test('飞弹命中业主后立即免租，同街其他业主正常收租',()=>{
  assert.equal(rent(g,1),0);assert.equal(rent(g,2),800)
  assert.equal(g.owner[1],1);assert.equal(g.level[1],3)
 })
-test('换铺限同价一级房屋',()=>{
+test('开局每人一张骰子卡和一张按权重抽取的牌，可重复',()=>{
+ assert.deepEqual(cardWeights,[3,2,2,2,1,1])
+ const pool=cardWeights.flatMap((n,id)=>Array(n).fill(id))
+ const original=Math.random
+ try{
+   for(let i=0;i<pool.length;i++){
+     Math.random=()=>(i+.5)/pool.length
+     for(const p of start(2).ps)assert.deepEqual(p.hand,[0,pool[i]])
+   }
+ }finally{Math.random=original}
+})
+test('换铺以用卡者为中心，双方可分居两侧，跨首尾含第五格',()=>{
  const g=start()
- site(g,1,0,1);site(g,12,1,1);site(g,10,1,1)
- assert.throws(()=>use(g,5,1,10))
- use(g,5,1,12);assert.equal(g.owner[1],1);assert.equal(g.owner[12],0)
+ site(g,35,0,1);site(g,2,1,1);site(g,3,1,1);site(g,4,1,2)
+ assert.deepEqual(targets(g,5),[35])
+ assert.deepEqual(targets(g,5,35),[2])
+ assert.throws(()=>use(g,5,35,3))
+ assert.throws(()=>use(g,5,35,4))
+ use(g,5,35,2);assert.equal(g.owner[35],1);assert.equal(g.owner[2],0)
+})
+test('换铺任一方在前后第六格都不能交换，手牌和房屋不变',()=>{
+ const g=start(2)
+ site(g,34,0,1);site(g,1,1,1)
+ assert.deepEqual(targets(g,5),[])
+ assert.deepEqual(targets(g,5,34),[])
+ assert.throws(()=>use(g,5,34,1))
+ assert.equal(automatic(g,true).type,'roll')
+ g.ps[0].pos=4
+ site(g,5,0,1);site(g,3,1,1);site(g,10,1,1)
+ assert.deepEqual(targets(g,5,5),[3])
+ assert.throws(()=>use(g,5,5,10))
+ assert.deepEqual(g.ps[0].hand,[5]);assert.equal(g.used,null)
+ assert.equal(g.owner[5],0);assert.equal(g.owner[10],1)
+ const action=automatic(g,true)
+ assert.equal(action.target,5);assert.equal(action.second,3)
+ act(g,0,action);assert.equal(g.owner[5],1)
 })
 for(const balance of [0,599,600,601])test('六栋房台风，现金 '+balance,()=>{
  const g=start(2);g.deck=[5];g.ps[0].pos=6;g.ps[0].money=balance
@@ -238,6 +269,6 @@ test('五张牌替换，抽牌信息仅当前玩家可见',()=>{
 })
 test('租金不足只支付现款，破产清空建筑，余下玩家继续',()=>{
  const g=start();g.ps[0].money=60;site(g,1,1,3);site(g,4,0,3)
- use(g,0,1);assert.equal(g.ps[1].money,8060);assert.equal(g.owner[4],-1);assert.equal(g.level[4],0)
+ use(g,0,1);assert.equal(g.ps[1].money,startingCash+60);assert.equal(g.owner[4],-1);assert.equal(g.level[4],0)
  assert.equal(g.active,1);assert.equal(g.phase,'roll')
 })

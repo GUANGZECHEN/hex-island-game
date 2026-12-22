@@ -15,9 +15,10 @@ export const pieceColor=p=>colors[p.hero]
 export const displayName=p=>p.name||marks[p.id]
 export const marks=['●','◆','▲','★','■']
 export const cards=['骰子卡','路障卡','拆障卡','加盖卡','飞弹卡','换铺卡']
-export const tips=['代替掷骰，选定前进 1～5 步。','在前方 1～8 格设置路障，下次有人到达时拦停。','移除自己前方 7 格内的全部路障。','当前位置及前后各 5 格内，自有地产免费升一级，本次不能再付费建设。','可瞄准当前位置及前后各 5 格。落点及前后各 3 格的房屋降一级，玩家住院两轮，包括自己。','交换自己与对手各一处同地价的一级房屋。']
+export const tips=['代替掷骰，选定前进 1～5 步。','在前方 1～8 格设置路障，下次有人到达时拦停。','移除自己前方 7 格内的全部路障。','当前位置及前后各 5 格内，自有地产免费升一级，本次不能再付费建设。','可瞄准当前位置及前后各 5 格。落点及前后各 3 格的房屋降一级，玩家住院两轮，包括自己。','交换自己与对手各一处同地价的一级房屋。两处都须在你所在格或前后各 5 格内。']
 export const events=['失物招领','海湾摄影奖','最美街坊','海鸥抢餐','打碎古董','台风过境','今天我请客','生日惊喜','寄错包裹','巷口抄近路','码头盲盒','海湾猜大小']
 export const story=['物归原主，游客送你 200 元谢礼。','你的照片印上明信片，获得 400 元。','奖励 100 元，每栋房再加 100 元，最多 500 元。','午餐被抢，补买花费 100 元。','打碎茶壶，赔偿 300 元。','每栋房维修费 100 元，不设上限。','向其他每位玩家发 100 元红包。','每位对手送你至多 100 元。','与随机对手交换一张牌，无法交换则获 100 元。','前后各一条小巷，也可以不动。','码头商人送你一只神秘包裹。','领 200 元，或掷出 4～6 点赢 500 元，小点无奖励。']
+export const startingCash=12000
 export const costs=[400,600,800,1000], rates=[20,80,160,260,400]
 export const sites=[...board].flatMap((c,i)=>c==='地'?[i]:[])
 export const street=i=>bounds.findIndex(v=>v>i)-1
@@ -37,7 +38,9 @@ function shuffle(list){
   for(let i=list.length-1;i>0;i--){const j=random(i+1);[list[i],list[j]]=[list[j],list[i]]}
   return list
 }
-const drawOne=()=>[0,0,0,1,1,2,2,3,3,4,5][random(11)]
+export const cardWeights=[3,2,2,2,1,1]
+const drawPool=cardWeights.flatMap((weight,id)=>Array(weight).fill(id))
+const drawOne=()=>drawPool[random(drawPool.length)]
 function check(ok,msg='此操作当前不可用'){if(!ok)throw Error(msg)}
 function report(g,text,fx={}){
   g.log.unshift({round:g.round,text})
@@ -68,7 +71,7 @@ export function landingSpots(n){
 export function newGame(seats){
   check(seats.length>=2&&seats.length<=5)
   const drops=landingSpots(seats.length)
-  const ps=seats.map(({name,hero,bot=false},id)=>({id,name:name?.trim()||"",hero,bot,money:8000,hand:[0,drawOne()],pos:drops[id],distance:0,out:false,rest:0,inHospital:false}))
+  const ps=seats.map(({name,hero,bot=false},id)=>({id,name:name?.trim()||"",hero,bot,money:startingCash,hand:[0,drawOne()],pos:drops[id],distance:0,out:false,rest:0,inHospital:false}))
   const order=shuffle(ps.map(p=>p.id))
   return {layout:2,ps,order,active:order[0],round:1,turn:1,seq:0,phase:'roll',used:null,owner:Array(size).fill(-1),level:Array(size).fill(0),blocks:[],deck:[],lastEvent:null,log:[{round:1,text:displayName(ps[order[0]])+' 先行，空降不触发格子效果。'}],fx:[]}
 }
@@ -198,15 +201,15 @@ export function targets(g,c,first){
   if(c===0)return [1,2,3,4,5]
   if(c===1)return ahead(p.pos,8).filter(i=>!g.blocks.includes(i))
   if(c===2)return ahead(p.pos,7).filter(i=>g.blocks.includes(i))
-  if(c===3||c===4){
-    const reach=around(p.pos,5)
-    return c===4?reach:reach.filter(i=>g.owner[i]===p.id&&g.level[i]<4)
-  }
-  if(c===5){
-    const other=sites.filter(i=>g.level[i]===1&&g.owner[i]!==p.id)
-    return first==null?own(g,p.id).filter(i=>g.level[i]===1&&other.some(j=>prices[j]===prices[i])):other.filter(j=>prices[j]===prices[first])
-  }
-  return []
+  const reach=around(p.pos,5)
+  if(c===3)return reach.filter(i=>g.owner[i]===p.id&&g.level[i]<4)
+  if(c===4)return reach
+  if(c!==5)return []
+  const eligible=reach.filter(i=>g.level[i]===1)
+  const mine=eligible.filter(i=>g.owner[i]===p.id)
+  const other=eligible.filter(i=>g.owner[i]!==p.id&&g.owner[i]!==-1)
+  if(first==null)return mine.filter(i=>other.some(j=>prices[j]===prices[i]))
+  return mine.includes(first)?other.filter(j=>prices[j]===prices[first]):[]
 }
 function playCard(g,p,{slot,target:i,second:j}){
   const c=p.hand[slot],t=targets(g,c)

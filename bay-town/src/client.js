@@ -31,12 +31,12 @@ function modal(html,label='知道了'){
  if(!$('dialog').open)$('dialog').showModal()
 }
 function help(){
- modal(`<h2>环湾地产棋</h2><p>每条街从转角开始，长街五块、中街四块、短街三块地产在同一侧连成一排。街与街之间有一至四格特殊格。买地后会出现棋子色框和缩小的棋子。选择相同棋子时用座位符号区分。每人带 8,000 元空降在不同的特殊格，落地不触发效果。每人向前累计走满 40 格领 1,000 元，后退扣减进度，送医位移不计，最后一位未破产的玩家获胜。</p>
+ modal(`<h2>环湾地产棋</h2><p>每条街从转角开始，长街五块、中街四块、短街三块地产在同一侧连成一排。街与街之间有一至四格特殊格。买地后会出现棋子色框和缩小的棋子。选择相同棋子时用座位符号区分。每人带 ${money(startingCash)}空降在不同的特殊格，落地不触发效果。每人向前累计走满 40 格领 1,000 元，后退扣减进度，送医位移不计，最后一位未破产的玩家获胜。</p>
  <p>停在无主地可以买下空地，之后恰好停在自己的地上才能盖房。升至一至四级依次花费 400、600、800、1,000 元。</p>
  <p>空地只收本格地价的 20%。一至四级房租分别为地价的 80%、160%、260%、400%。停在对手的房屋上，须支付该业主在同一街上所有房屋的租金总和。</p>
  <p>现金不足以支付租金或强制费用，立即破产，地产恢复无主。付清剩零元仍能继续。</p>
  <p>卡为抽卡，事为事件，医为医院。普通路过或停在医院无需住院。住院期间跳过两次行动，名下空地和房屋全部免租。轮到本人出院时恢复收租。</p>
- <hr><h3>手牌 · 移动前最多用一张</h3>${cards.map((c,i)=>`<div class="guide">${cardArt(i)}<div><b>${c}</b><br>${tips[i]}</div></div>`).join('')}
+ <hr><h3>手牌 · 移动前最多用一张</h3><p>开局固定发 1 张骰子卡，再随机抽 1 张。每次随机抽取的概率相同，可以重复。手牌上限 5 张，满手时可以换掉一张或放弃新牌。</p>${cards.map((c,i)=>`<div class="guide">${cardArt(i)}<div><b>${c}</b>　${cardWeights[i]}/${drawPool.length}（${(100*cardWeights[i]/drawPool.length).toFixed(2)}%）<br>${tips[i]}</div></div>`).join('')}
  <hr><h3>十二种事件</h3>${events.map((e,i)=>`<p><b>${e}</b>　${story[i]}</p>`).join('')}`)
 }
 $('sound').textContent=sound?'音效开':'音效关'
@@ -57,8 +57,8 @@ function pick(i){
     if(c===5&&first===null)first=i
     else aim=i
    }else{
-     if(c===3||c===4)aim=null
-     toast(c===3?'请选择前后 5 格内可加盖的自有地产':c===4?'只能瞄准当前位置及前后各 5 格':'请选择高亮的可用格子')
+     if(c===3||c===4||c===5)aim=null
+     toast(c===3?'请选择前后 5 格内可加盖的自有地产':c===4?'只能瞄准当前位置及前后各 5 格':c===5?'请选择你前后 5 格内高亮的同价一级房屋':'请选择高亮的可用格子')
    }
   }
  }
@@ -180,7 +180,7 @@ function panel(){
      }else{
        const c=p.hand[slot],list=targets(g,c,first)
        box+=`<p><b>${cards[c]}</b>　${tips[c]}</p><div class="actions">`
-       if(!list.length)box+='<small>当前没有可用目标</small>'
+       if(!list.length)box+=c===5?'<small>你前后 5 格内没有可互换的同价一级房屋</small>':'<small>当前没有可用目标</small>'
        else if(c===0)box+=list.map(i=>btn('step:'+i,i+' 点','yellow')).join('')
        else if(c===2)box+=btn('use','拆除 '+list.length+' 个路障','yellow')
        else{
@@ -272,10 +272,10 @@ function preset(n){
  }else if(n===2){
    a.pos=6;a.money=599;sites.slice(0,6).forEach(i=>set(i,0,1));forced=1;testEvent=5
  }else{
-   a.pos=0;a.hand=[0,1,2,3,5];g.blocks=[1,7,8];set(1,0,1);set(12,1,1)
+   a.pos=0;a.hand=[0,1,2,3,5];g.blocks=[1,7,8];set(1,0,1);set(37,1,1);set(12,1,1)
  }
  if(n!==0)chosen=a.pos
- g.log=[{round:1,text:['从 06 格向后瞄准 01 格，正好相距 5 格。爆炸会波及 40 格。','走 1 格，合收 2,560 元。','走 1 格，六栋房付 600 元。可先补 1 元。','拆障只清前七格，也可交换 02、13 格。','鱼市街的四块空地有各自的棋子和色框。拖动旋转，滚轮缩放。','走 1 格，业主住院，免付同街租金 2,560 元。'][n]}]
+ g.log=[{round:1,text:['从 06 格向后瞄准 01 格，正好相距 5 格。爆炸会波及 40 格。','走 1 格，合收 2,560 元。','走 1 格，六栋房付 600 元。可先补 1 元。','拆障只清前七格。可交换 02 和 38 格，13 格同价但超出范围。','鱼市街的四块空地有各自的棋子和色框。拖动旋转，滚轮缩放。','走 1 格，业主住院，免付同街租金 2,560 元。'][n]}]
 }
 function testAction(key,v){
  if(mode!=='test')return false
