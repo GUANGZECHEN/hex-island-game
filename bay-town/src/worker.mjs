@@ -1,4 +1,4 @@
-import {newGame, act, automatic, privateView} from './game.mjs'
+import {upgradeLayout, newGame, act, automatic, privateView} from './game.mjs'
 
 export default {
   async fetch(req,env){
@@ -18,7 +18,7 @@ export class BayRoom{
   constructor(ctx){
     this.ctx=ctx
     this.db=ctx.storage
-    ctx.blockConcurrencyWhile(async()=>{this.room=await this.db.get('room')})
+    ctx.blockConcurrencyWhile(async()=>{this.room=await this.db.get('room');upgradeLayout(this.room?.game)})
   }
   fetch(){
     if(this.ctx.getWebSockets().length>=20)return new Response('房间繁忙',{status:429})
@@ -69,7 +69,7 @@ export class BayRoom{
           if(!seat){
             requireThat(!r.game,'对局已经开始，请使用原设备重连')
             requireThat(r.seats.length<5,'房间已满')
-            requireThat(typeof a.name==='string'&&a.name.trim()&&a.name.length<=10,'昵称为 1～10 个字')
+            requireThat(typeof a.name==='string'&&a.name.length<=10,'昵称最多 10 个字')
             seat={name:a.name.trim(),hero:Number.isInteger(a.hero)&&a.hero>=0&&a.hero<6?a.hero:0,key:crypto.randomUUID(),ready:false}
             r.seats.push(seat)
           }
@@ -90,10 +90,10 @@ export class BayRoom{
         if(!r.game){
           if(a.op==='ready')seat.ready=!!a.value
           else if(a.op==='hero'){
-            requireThat(Number.isInteger(a.hero)&&a.hero>=0&&a.hero<6,'请选择头像')
+            requireThat(Number.isInteger(a.hero)&&a.hero>=0&&a.hero<6,'请选择棋子')
             seat.hero=a.hero;seat.ready=false
           }else if(a.op==='name'){
-            requireThat(typeof a.name==='string'&&a.name.trim()&&a.name.length<=10,'请输入昵称')
+            requireThat(typeof a.name==='string'&&a.name.length<=10,'昵称最多 10 个字')
             seat.name=a.name.trim();seat.ready=false
           }else if(a.op==='leave'){
             r.seats.splice(id,1);ws.serializeAttachment(null);ws.close(1000,'离开房间')

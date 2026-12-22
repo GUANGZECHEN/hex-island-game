@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {BayRoom} from '../src/worker.mjs'
-import {newGame,act,privateView,board,hospital,sites,street,prices,rent,blast,own,automatic} from '../src/game.mjs'
+import {newGame,upgradeLayout,landingSpots,bounds,colors,pieces,pieceColor,displayName,act,privateView,board,hospital,sites,street,prices,rent,blast,own,automatic} from '../src/game.mjs'
 function start(n=3){
  const game=newGame(Array.from({length:n},(_,i)=>({hero:1,name:'玩家'+i})))
+ game.ps.forEach(p=>p.pos=0)
  game.order=game.ps.map(p=>p.id);game.active=0;return game
 }
 function site(g,j,id,h){g.owner[j]=id;g.level[j]=h}
@@ -36,19 +37,66 @@ function use(g,card,target,second){
  g.ps[g.active].hand=[card]
  act(g,g.active,{type:'card',slot:0,target,second})
 }
-test('四十格、八街等值、事件邻接地产',()=>{
+test('六条长短街、折点和间隔',()=>{
  assert.equal(board.length,40)
  assert.equal(hospital,20)
+ assert.equal(board.includes('起'),false)
  assert.equal(sites.length,24)
- assert.equal([...board].filter(c=>c==='事').length,6)
- for(let i=0;i<8;i++){
-  const t=sites.filter(j=>street(j)===i)
-  assert.equal(t.length,3)
-  assert.equal(t.reduce((s,k)=>s+prices[k],0),3000)
- }
- for(const [i,c] of [...board].entries())if(c==='事')assert.ok(prices[i-1]&&prices[i+1])
+ assert.equal([...board].filter(c=>c==='事').length,7)
+ assert.equal([...board].filter(c=>c==='卡').length,8)
+ const rows=bounds.slice(0,-1).map((a,i)=>{
+   const t=sites.filter(j=>street(j)===i)
+   assert.equal(prices[a],0)
+   assert.equal(t.at(-1)-t[0]+1,t.length)
+   return t
+ })
+ assert.deepEqual(rows.map(a=>a.length),[5,3,4,5,3,4])
+ assert.deepEqual(rows.map((a,i)=>(rows[(i+1)%6][0]-a.at(-1)+39)%40),[4,1,3,4,1,3])
 })
-test('头像可重复、隐私与回合校验',()=>{
+test('无预设昵称，棋子的主题色独立于座位',()=>{
+ assert.equal(new Set(colors).size,6)
+ for(let i=0;i<pieces.length;i++){
+   const g=newGame([{name:'',hero:i},{name:'自填',hero:(i+1)%6}])
+   assert.equal(g.ps[0].name,'')
+   assert.equal(displayName(g.ps[0]),'●')
+   assert.equal(pieceColor(g.ps[0]),colors[i])
+   assert.equal(displayName(g.ps[1]),'自填')
+ }
+})
+test('每局空降分散，避开地产，落地不结算',()=>{
+ for(let n=2;n<=5;n++)for(let k=0;k<35;k++){
+   const v=landingSpots(n).sort((a,b)=>a-b)
+   const gaps=v.map((x,j)=>(v[j+1]??v[0]+40)-x).sort((a,b)=>a-b)
+   assert.deepEqual(gaps,[[],[],[20,20],[13,13,14],[10,10,10,10],[7,7,8,9,9]][n])
+   const g=newGame(Array.from({length:n},(_,hero)=>({hero,name:''})))
+   assert.equal(new Set(g.ps.map(p=>p.pos)).size,n)
+   assert.ok(g.ps.every(p=>!prices[p.pos]&&p.money===8000&&!p.rest&&!p.distance&&p.hand.length===2))
+   assert.equal(g.lastEvent,null)
+ }
+})
+test('旧档按同价迁移，全部旧格一一对应',()=>{
+ const old=start()
+ delete old.layout
+ old.blocks=Array.from({length:40},(_,i)=>i)
+ const original='起地地卡地地事地卡地地卡地事地地事地卡地医地地卡地地事地卡地地卡地事地地事地卡地'
+ let j=0
+ for(const [i,v] of [...original].entries())if(v==='地')site(old,i,j++%3,2)
+ upgradeLayout(old)
+ assert.equal(new Set(old.blocks).size,40)
+ assert.equal(old.blocks[20],20)
+ j=0
+ for(const [i,v] of [...original].entries())if(v==='地'){
+   const k=old.blocks[i]
+   assert.equal(prices[k],[800,1000,1200,1200,1000,800][j%6]);assert.equal(old.owner[k],j++%3)
+ }
+})
+test('绕圈奖金只看个人累计步数，跨越 40 格编号没有额外奖励',()=>{
+ const g=start();g.ps[0].pos=39;use(g,0,2)
+ assert.equal(g.ps[0].distance,2);assert.equal(g.ps[0].money,8000)
+ const h=start();h.ps[0].pos=1;h.ps[0].distance=39;use(h,0,3)
+ assert.equal(h.ps[0].distance,2);assert.equal(h.ps[0].money,9000)
+})
+test('棋子可重复、隐私与回合校验',()=>{
  const g=start(5),v=privateView(g,2)
  assert.deepEqual(v.ps[0].hand,[null,null])
  assert.equal(v.ps[2].hand[0],0)
@@ -64,24 +112,24 @@ test('购地、建设、加盖和同街合收',()=>{
  assert.equal(g.ps[0].money,7200);assert.equal(g.level[1],0)
  g.active=0;g.ps[0].pos=0;use(g,0,1);act(g,0,{type:'decide',value:true})
  assert.equal(g.ps[0].money,6800);assert.equal(g.level[1],1)
- site(g,2,0,0);site(g,4,0,2);site(g,5,0,3)
+ site(g,2,0,0);site(g,3,0,2);site(g,10,0,3)
  assert.equal(rent(g,1),2560);assert.equal(rent(g,2),200)
  g.active=0;use(g,3,2);assert.equal(rent(g,2),3360)
  assert.throws(()=>use(g,4,0))
 })
-test('跨起点路障、7 格边界、路障停下照常购买',()=>{
- const g=start();g.ps[0].pos=39;g.blocks=[0,6,7]
+test('首尾路障、7 格边界、路障停下照常购买',()=>{
+ const g=start();g.ps[0].pos=39;g.ps[0].distance=38;g.blocks=[0,6,7]
  use(g,2);assert.deepEqual(g.blocks,[7])
  g.used=null;use(g,1,1);g.used=null;use(g,0,5)
  assert.equal(g.ps[0].money,9000);assert.equal(g.ps[0].pos,1)
  assert.equal(g.phase,'buy');assert.deepEqual(g.blocks,[7])
 })
-test('飞弹跨起点、自己和对手同时住院，严格跳过两次个人行动',()=>{
+test('飞弹跨首尾、自己和对手同时住院，严格跳过两次个人行动',()=>{
  const g=start();g.ps[1].pos=39;g.ps[2].pos=10
- site(g,39,1,4);site(g,1,0,1);site(g,4,1,2)
+ site(g,37,1,4);site(g,1,0,1);site(g,4,1,2)
  use(g,4,0)
  assert.deepEqual(blast(0),[37,38,39,0,1,2,3])
- assert.equal(g.level[39],3);assert.equal(g.level[1],0);assert.equal(g.owner[1],0);assert.equal(g.level[4],2)
+ assert.equal(g.level[37],3);assert.equal(g.level[1],0);assert.equal(g.owner[1],0);assert.equal(g.level[4],2)
  assert.equal(g.ps[0].rest,2);assert.equal(g.ps[1].rest,1)
  assert.equal(g.ps[0].pos,hospital);assert.equal(g.active,2)
  for(let n=0;n<2;n++){g.ps[2].pos=19;use(g,0,1)}
@@ -90,12 +138,12 @@ test('飞弹跨起点、自己和对手同时住院，严格跳过两次个人�
 })
 test('换铺限同价一级房屋',()=>{
  const g=start()
- site(g,1,0,1);site(g,9,1,1);site(g,7,1,1)
- assert.throws(()=>use(g,5,1,7))
- use(g,5,1,9);assert.equal(g.owner[1],1);assert.equal(g.owner[9],0)
+ site(g,1,0,1);site(g,12,1,1);site(g,10,1,1)
+ assert.throws(()=>use(g,5,1,10))
+ use(g,5,1,12);assert.equal(g.owner[1],1);assert.equal(g.owner[12],0)
 })
 for(const balance of [0,599,600,601])test('六栋房台风，现金 '+balance,()=>{
- const g=start(2);g.deck=[5];g.ps[0].pos=5;g.ps[0].money=balance
+ const g=start(2);g.deck=[5];g.ps[0].pos=6;g.ps[0].money=balance
  sites.slice(0,6).forEach(i=>site(g,i,0,4));site(g,sites[6],0,0)
  use(g,0,1)
  assert.equal(g.ps[0].out,balance<600)
@@ -105,7 +153,7 @@ for(const balance of [0,599,600,601])test('六栋房台风，现金 '+balance,()
 })
 test('所有事件均可结算，选择事件有默认选项',()=>{
  for(let i=0;i<12;i++){
-  const g=start(5);g.deck=[i];g.ps[0].pos=5
+  const g=start(5);g.deck=[i];g.ps[0].pos=6
   use(g,0,1);assert.equal(g.lastEvent,i)
   if(i>=9){assert.equal(g.phase,'choice');act(g,0,automatic(g))}
   assert.equal(g.active,1)
@@ -113,7 +161,7 @@ test('所有事件均可结算，选择事件有默认选项',()=>{
 })
 test('五张牌替换，抽牌信息仅当前玩家可见',()=>{
  const g=start()
- g.ps[0].hand=[0,0,0,0,0];g.ps[0].pos=2
+ g.ps[0].hand=[0,0,0,0,0];g.ps[0].pos=5
  const rng=Math.random
  try{Math.random=()=>0;act(g,0,{type:'roll'})}finally{Math.random=rng}
  assert.equal(g.phase,'replace')

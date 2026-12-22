@@ -26,8 +26,8 @@ p{margin:.55em 0}h1,h2,h3{margin:0}h2{font-size:19px}h3{font-size:16px}small,.mu
 #lobby .row input{flex:1}
 .row>button{white-space:nowrap}.stretch>*{flex:1}.fill{width:100%}
 .heroes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-.hero{flex-direction:column;gap:1px;font-size:13px;padding:6px;background:#f5efd9}
-.hero .icon{width:50px;height:50px}.hero[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green);background:#d9ede0}
+.hero{border-bottom:4px solid var(--piece);flex-direction:column;gap:1px;font-size:13px;padding:6px;background:#f5efd9}
+.hero .icon{width:50px;height:50px}.hero[aria-pressed=true]{border-color:var(--piece);box-shadow:inset 0 0 0 2px var(--piece);background:color-mix(in srgb,var(--piece) 13%,#fffdf2)}
 .icon{display:block;flex-shrink:0;width:42px;height:42px}
 #chart{min-width:0;width:100%;position:relative;align-self:center}
 #scene{aspect-ratio:1200/916;position:relative;border-radius:24px;overflow:hidden;box-shadow:0 0 0 3px #fffae6,0 0 0 5px #b7a97c,0 12px 24px #386e6429;background:#8bd3d0}
@@ -100,3 +100,7 @@ dialog::backdrop{background:#102c31a6}dialog #close{width:100%;margin-top:14px}
 #scene canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none;cursor:grab}
 #scene canvas:active{cursor:grabbing}
 #scene canvas[hidden]{display:none}
+#skipDrop{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:15;color:white;background:#124545df;border:1px solid #fff5ce;box-shadow:0 2px 8px #18362a33}
+.player .cols{gap:4px 8px}
+@media(max-width:760px){.player .nameplate{display:flex;align-items:center;gap:3px}.player .nameplate .icon{display:block;width:23px;height:23px;flex:none}}
+

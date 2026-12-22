@@ -7,35 +7,37 @@ const svg=(parent,tag,attrs={},value='')=>{
  parent.appendChild(node);return node;
 };
 const place=(parent,id,x,y,s=1)=>svg(parent,'use',{href:'#hv2-'+id,transform:'translate('+x+' '+y+') scale('+s+')'});
-const names=['鱼市街','帆船街','茶楼街','灯笼街','温泉街','松林街','白沙街','灯塔街'];
+const names=streets;
 const limits=bounds;
-const palette=['#227a79','#3267a0','#976032','#ae483d','#825889','#366e50','#a26617','#42618a'];
-const inside=[3,6,10,13,16,20,23,26,30,33,36,40];
-const points=[[114,422],[308,98],[600,246],[891,103],[1112,411],[944,765],[602,805],[312,674]];
-const radius=[95,94,76,90,90,76,72,75];
+const palette=['#227a79','#3267a0','#ae483d','#825889','#a26617','#366e50'];
+const roofTiles=['#36817a','#ad5841','#587b85','#bc734b','#49785b','#976244'];
+// 折点对准特殊格，地产严格沿直线排列。朝向以整条街为单位。
+const points=[[110,440],[420,106],[772,154],[1104,403],[824,812],[465,761]];
+const sides=[1,-1,-1,1,-1,-1];
+const count=points.length;
 const blend=(a,b,t)=>a.map((n,i)=>n*(1-t)+b[i]*t);
 const towards=(a,b,d)=>blend(a,b,d/Math.hypot(a[0]-b[0],a[1]-b[1]));
-const arms=points.map((p,i)=>[towards(p,points[(i+7)%8],radius[i]),p,towards(p,points[(i+1)%8],radius[i])]);
+const arms=points.map((p,i)=>[towards(p,points[(i+count-1)%count],35),p,towards(p,points[(i+1)%count],35)]);
 const bend=(i,t)=>{let [a,b,c]=arms[i];return blend(blend(a,b,t),blend(b,c,t),t)};
-const roads=[],tiles=[],streets=[];
+const roads=[],tiles=[],plates=[];
 
-for(let s=0;s<8;s++){
- const z=(s+1)%8,n=limits[s+1]-limits[s],a=arms[s],b=arms[z];
+for(let s=0;s<count;s++){
+ const z=(s+1)%count,n=limits[s+1]-limits[s],a=arms[s],b=arms[z];
  const d='M'+bend(s,.5)+' Q'+blend(a[1],a[2],.5)+' '+a[2]+' L'+b[0]+' Q'+blend(b[0],b[1],.5)+' '+bend(z,.5);
  const road=svg(q('road'),'path',{d,fill:'none',stroke:palette[s],'stroke-width':51});
  roads.push(road);
- const len=road.getTotalLength();
- const at=f=>{let t=road.getPointAtLength(f*len);return [t.x,t.y]};
+ const start=points[s],end=points[z],dx=end[0]-start[0],dy=end[1]-start[1]
+ const len=Math.hypot(dx,dy),span=len/n,vec=[dx/len,dy/len],side=sides[s]
  for(let j=0;j<n;j++){
-   const i=tiles.length,v=board[i],t=(j+.5)/n,p=at(t),u=at(t-.02),w=at(t+.02),vec=towards(u,w,1).map((x,a)=>x-u[a]);
-   const side=inside.includes(i+1)?-1:1,h=[p[0]+side*65*vec[1],p[1]-side*65*vec[0]];
-   tiles.push({p,h,i,s,v,side,price:v==='地'?prices[i]:0,vec});
+   const i=tiles.length,v=board[i],p=j?blend(start,end,j/n):bend(s,.5)
+   const h=v==='医'?[1158,416]:[p[0]+side*65*vec[1],p[1]-side*65*vec[0]]
+   tiles.push({p,h,i,s,v,side,span,price:prices[i],vec})
  }
 }
 const treeLayer=q('trees');
 let randomSeed=207;
 function rnd(){randomSeed=(randomSeed*16807)%2147483647;return randomSeed/2147483647}
-const labels=[[143,100],[465,301],[744,307],[1054,113],[1102,748],[751,645],[346,846],[127,710]];
+const labels=[[315,318],[595,68],[1016,180],[899,541],[639,853],[201,702]];
 const trees=[];
 const clusters=[[294,325],[337,298],[481,354],[695,340],[855,325],[941,401],[945,519],[859,613],[688,633],[590,649],[478,573],[359,553],[315,456],[118,573],[1119,658],[1081,226],[543,118],[987,719],[322,774],[772,853],[98,280],[233,144],[869,69],[460,72],[220,550],[345,377],[884,521],[376,86]];
 for(const [cx,cy] of clusters){
@@ -59,7 +61,7 @@ for(const [color,width] of [['#fff1c8',43],['#94795b',39],['#cfb994',36]]){
  svg(q('road'),'path',{d:path,fill:'none',stroke:color,'stroke-width':width});
 }
 
-const special={起:['起点','#2c7663'],事:['事件','#ac6327'],医:['医院','#b94e49'],卡:['抽卡','#276c98']};
+const special={事:['事件','#ac6327'],医:['医院','#b94e49'],卡:['抽卡','#276c98']};
 const title=o=>num(o.i)+' · '+names[o.s]+' · '+(o.price?o.price+' 元':special[o.v][0]);
 for(const o of tiles){
  const {i,v,s,p:[x,y],h:[hx,hy],price}=o;
@@ -71,7 +73,7 @@ for(const o of tiles){
   const g=svg(q('houses'),'g',{transform:'translate('+hx+' '+hy+')',class:'home spot'});
   o.house=g;
   svg(g,'ellipse',{rx:30,ry:13,cy:14,cx:2,fill:'#497743',opacity:.23});
-  o.plot=svg(g,'path',{d:'M-29 7L-8-12 29-4 10 20 -21 17Z',fill:'#e2bd81',stroke:'#99744a','stroke-width':2});
+  o.plot=svg(g,'rect',{x:-o.span/2,y:-29,width:o.span,height:58,transform:'rotate('+Math.atan2(o.vec[1],o.vec[0])*180/Math.PI+')',fill:'#efd29a',stroke:'#99744a','stroke-width':3});
   const cottage=o.cottage=svg(g,'g',{class:'cottage',color:palette[s]});
   const sc=price===1200?.99:price===1000?.92:.84;
   place(cottage,'house',0,0,sc);
@@ -84,16 +86,14 @@ for(const o of tiles){
  o.text=svg(g,'text',{'text-anchor':'middle',y:6.7,'font-size':price?19:18,'font-weight':700},price?num(i):v);
  g.addEventListener('click',()=>pick(i));
 }
-for(let s=0;s<8;s++){
+for(let s=0;s<count;s++){
  const [x,y]=labels[s];
  const label=svg(q('labels'),'g',{class:'spot',transform:'translate('+x+' '+y+')'});
  const plate=svg(label,'rect',{x:-63,y:-20,width:126,height:40,rx:14,fill:palette[s],stroke:'#fff9d8','stroke-width':2.5});
  svg(label,'text',{class:'name',y:7},names[s]);
  label.addEventListener('click',()=>pick(tiles.find(o=>o.s===s&&o.price).i));
- streets.push(plate);
- const mid=bend(s,.5),from=bend(s,.45),to=bend(s,.55),angle=Math.atan2(to[1]-from[1],to[0]-from[0])*180/Math.PI;
- const turn=svg(q('cells'),'g',{transform:'translate('+mid+') rotate('+angle+')','pointer-events':'none'});
- svg(turn,'path',{d:'M-4-20L3-14-4-8 M-4 8L3 14-4 20',stroke:'#715842','stroke-width':2.7,fill:'none','stroke-linecap':'round'});
+ plates.push(plate);
+
 }
 
 
@@ -108,7 +108,7 @@ function draw(g,selected,options=[],range=[]){
  for(const o of tiles){
    const {i,v,price,side}=o,isTarget=options.includes(i),sel=i===selected
    const owner=g?g.owner[i]:-1,owned=owner>=0,lv=g?g.level[i]:1
-   const col=owned?colors[owner]:palette[o.s]
+   const col=owned?pieceColor(g.ps[owner]):palette[o.s]
    const active=range.includes(i)
    o.pad.setAttribute('fill',sel?'#21474c':active?'#ff9d68':isTarget?'#ffdf56':price?'#fff4cf':special[v][1])
    o.pad.setAttribute('stroke',sel?'#ffc437':active?'#b82622':isTarget?'#8b5c18':owned?col:price?'#8b724f':'#fff7dd')
@@ -116,20 +116,25 @@ function draw(g,selected,options=[],range=[]){
    o.text.setAttribute('fill',sel||(!price&&!active&&!isTarget)?'#fffdf1':'#333e38')
    if(price){
      o.entrance.setAttribute('stroke',sel?'#ffd341':owned?col:'#fff1cb')
-     o.plot.setAttribute('fill',owned?col:sel?'#ffce38':'#efd29a')
-     o.plot.setAttribute('stroke',sel?'#ae5f13':owned?'#fffcde':palette[o.s])
-     o.cottage.setAttribute('color',col)
+     o.plot.setAttribute('fill',sel?'#ffce38':'#fff0c9')
+     o.plot.setAttribute('stroke',owned?col:'#aa9164')
+     o.plot.setAttribute('stroke-width',owned?6:2)
+     o.cottage.setAttribute('color',roofTiles[o.s])
      o.cottage.style.display=lv?'':'none'
      o.cottage.setAttribute('transform','translate(0 '+(lv>1?-(lv-1)*6:0)+')')
      if(owned){
        const [x,y]=o.h, tag=svg(overlay,'g',{transform:'translate('+x+' '+y+')'})
+       if(!lv){
+         const mini=svg(tag,'g',{transform:'translate(-20 -20) scale(.625)'})
+         mini.innerHTML=portrait(g.ps[owner].hero)
+       }
        if(lv>1){
          for(let f=0;f<lv-1;f++){
            svg(tag,'path',{d:'M-19 '+(8-f*6)+'l14 6 25 -6v6l-25 6-14-6Z',stroke:'#624732',fill:'#ffdea7'})
          }
        }
-       svg(tag,'rect',{x:-18,y:lv?7:-10,width:36,height:21,rx:7,fill:col,stroke:'#fffde8','stroke-width':2})
-       svg(tag,'text',{x:0,y:lv?23:6,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:'#fffde8'},marks[owner]+(lv||'地'))
+       svg(tag,'rect',{x:-18,y:lv?7:13,width:36,height:21,rx:7,fill:col,stroke:'#fffde8','stroke-width':2})
+       svg(tag,'text',{x:0,y:lv?23:29,'font-size':16,'font-weight':700,'text-anchor':'middle',fill:tokenInk(col)},marks[owner]+(lv||''))
      }
    }
    if(g?.blocks.includes(i)){
@@ -139,18 +144,20 @@ function draw(g,selected,options=[],range=[]){
      svg(b,'path',{d:'M-14 3l7-10m3 10 7-10m3 10 7-10',stroke:'#fff6d7','stroke-width':5})
    }
  }
- streets.forEach((r,s)=>r.setAttribute('stroke',s===tiles[selected]?.s?'#ffdc66':'#fff9d8'))
+ plates.forEach((r,s)=>r.setAttribute('stroke',s===tiles[selected]?.s?'#ffdc66':'#fff9d8'))
  if(!g)return
  for(const p of g.ps.filter(p=>!p.out).sort((a,b)=>(a.id===g.active)-(b.id===g.active))){
    const list=g.ps.filter(a=>!a.out&&a.pos===p.pos)
    const offset=list.indexOf(p)-(list.length-1)/2
    const [x,y]=tiles[p.pos].p,px=x+offset*28,py=y-27-6*Math.abs(offset)
    const token=svg(pawns,'g',{transform:'translate('+px+' '+py+')','data-id':p.id})
-   const col=colors[p.id]
+   const col=pieceColor(p)
    svg(token,'path',{d:'M-12 12L'+(x-px)+' '+(y-py)+' 12 12Z',fill:col,stroke:'#fff4d3','stroke-width':2})
-   svg(token,'circle',{r:24,fill:col,stroke:p.id===g.active?'#ffda46':'#fffdf0','stroke-width':4})
+   svg(token,'circle',{r:24,fill:'#fff',stroke:col,'stroke-width':4})
    const face=svg(token,'g',{transform:'translate(-21 -21) scale(.65625)'})
    face.innerHTML=portrait(p.hero)
+   svg(token,'circle',{cx:17,cy:-17,r:11,fill:col,stroke:'white','stroke-width':1.4})
+   svg(token,'text',{x:17,y:-12,fill:tokenInk(col),'font-size':15,'text-anchor':'middle'},marks[p.id])
    if(p.id===g.active)svg(token,'path',{d:'M-10-40H10L0-28Z',fill:'#ffdc59',stroke:'#684215','stroke-width':2})
  }
 }
@@ -164,5 +171,5 @@ function burst(i){
    svg(a,'circle',{cx:Math.cos(theta)*27,cy:Math.sin(theta)*27,r:23,fill:n%2?'#f07430':'#ffdb55',class:'puff'})
  }
 }
-return {draw,focus,tiles,burst,trees,roads,labels,palette}
+return {draw,focus,tiles,burst,trees,roads,labels,palette,roofTiles}
 }

@@ -6,14 +6,14 @@ function save(k,v){try{localStorage.setItem('bay40-'+k,JSON.stringify(v))}catch{
 const btn=(key,label,cls='',off=false)=>`<button data-act="${key}" class="${cls}" ${off?'disabled':''}>${label}</button>`
 const opt=(v,label,yes=false)=>`<option value="${v}" ${yes?'selected':''}>${esc(label)}</option>`
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-let mode='home',g=null,me=0,hero=get('hero')??3,name=get('name')||'',count=3,chosen=0,zoom=false,slot=null,first=null,aim=null
+let mode='home',g=null,me=0,hero=get('hero')??0,name=get('name')||'',count=3,chosen=0,zoom=false,slot=null,first=null,aim=null
 let edition=0,deadline=0,timer,busy=false,handOff=false,toastTimer,historyStack=[],testEvent=-1,forced=0,fast=false
 let room=null,ws=null,code='',retries=0,rejoin='',waiting=false,queue=Promise.resolve(),audio,sound=get('sound')!==false
 const localFile=location.protocol==='file:'
 const invite=new URLSearchParams(location.search).get('room')
 const flatMap=makeMap(pick)
 const map=install3D(flatMap,pick)
-const labels={起:'渔港起点',卡:'抽一张牌',事:'随机事件',医:'海湾医院'}
+const labels={卡:'抽一张牌',事:'随机事件',医:'海湾医院'}
 const landTitle=i=>num(i)+' · '+streets[street(i)]+' · '+(prices[i]?prices[i]+' 元':labels[board[i]])
 $('location').innerHTML=map.tiles.map(t=>opt(t.i,landTitle(t.i))).join('')
 const myTurn=()=>g&&(mode==='test'||mode==='pass'||g.active===me)
@@ -31,7 +31,7 @@ function modal(html,label='知道了'){
  if(!$('dialog').open)$('dialog').showModal()
 }
 function help(){
- modal(`<h2>环湾地产棋</h2><p>每人带 8,000 元从渔港出发。顺时针走一圈领 1,000 元，最后一位未破产的玩家获胜。</p>
+ modal(`<h2>环湾地产棋</h2><p>每条街从转角开始，长街五块、中街四块、短街三块地产在同一侧连成一排。街与街之间有一至四格特殊格。买地后会出现棋子色框和缩小的棋子。选择相同棋子时用座位符号区分。每人带 8,000 元空降在不同的特殊格，落地不触发效果。每人向前累计走满 40 格领 1,000 元，后退扣减进度，送医位移不计，最后一位未破产的玩家获胜。</p>
  <p>停在无主地可以买下空地，之后恰好停在自己的地上才能盖房。升至一至四级依次花费 400、600、800、1,000 元。</p>
  <p>空地只收本格地价的 20%。一至四级房租分别为地价的 80%、160%、260%、400%。停在对手的房屋上，须支付该业主在同一街上所有房屋的租金总和。</p>
  <p>现金不足以支付租金或强制费用，立即破产，地产恢复无主。付清剩零元仍能继续。</p>
@@ -65,7 +65,7 @@ function describe(i){
  if(!prices[i])return labels[board[i]]
  const id=g.owner[i]
  if(id===-1)return '无主空地 · '+money(prices[i])
- return g.ps[id].name+' · '+(g.level[i]?g.level[i]+' 级':'空地')+' · 收租 '+money(rent(g,i))
+ return displayName(g.ps[id])+' · '+(g.level[i]?g.level[i]+' 级':'空地')+' · 收租 '+money(rent(g,i))
 }
 function paint(){
  const c=slot!==null?actor().hand[slot]:null
@@ -76,15 +76,15 @@ function paint(){
  $('info').textContent=describe(chosen)+(g.blocks.includes(chosen)?' · 路障':'')
 }
 function heroes(){
- return `<div class="heroes">${chars.map((c,i)=>`<button class="hero" data-act="hero:${i}" aria-pressed="${hero===i}" >${face(i)}${c}</button>`).join('')}</div>`
+ return `<div class="heroes">${pieces.map((c,i)=>`<button class="hero" style="--piece:${colors[i]}" data-act="hero:${i}" aria-pressed="${hero===i}" >${face(i)}${c}</button>`).join('')}</div>`
 }
 function landing(){
  $('frame').className='welcome';$('home').hidden=true;$('tools').hidden=true;$('status').textContent='环湾地产棋'
  map.focus(0,false);map.draw(null,-1)
  const last=get('save'),testSave=get('testSave')
- $('lobby').innerHTML=`<div><div class="eyebrow">环岛一周 · 四十格</div><h1>海湾小镇</h1></div>
- <div><div class="heading"><b>选择头像</b><small>可重复选择</small></div>${heroes()}</div>
- <input id="nick" maxlength="10" placeholder="输入昵称，最多 10 个字" aria-label="昵称" value="${esc(name)}">
+ $('lobby').innerHTML=`<div><div class="eyebrow">环岛一周 · 六街四十格</div><h1>海湾小镇</h1></div>
+ <div><div class="heading"><b>选择棋子</b><small>可重复选择</small></div>${heroes()}</div>
+ <input id="nick" maxlength="10" placeholder="自填昵称，留空显示座位符号" aria-label="昵称" value="${esc(name)}">
  <div class="row stretch"><select id="count" aria-label="总人数">${[2,3,4,5].map(n=>opt(n,n+' 人局',n===count)).join('')}</select>${btn('solo','电脑陪练','yellow')}${btn('pass','同屏玩')}</div>
  ${btn('test','自定义测试','testEntry')}
  ${testSave?.g?btn('resumeTest','继续测试局 · 第 '+testSave.g.round+' 轮'):''}
@@ -99,22 +99,42 @@ function lobby(){
  const host=me===room.host
  hero=room.seats[me].hero
  $('lobby').innerHTML=`<div class="heading"><h2>房间 ${code}</h2>${btn('invite','复制邀请')}</div>
- <div class="row"><input id="rename" maxlength="10" value="${esc(room.seats[me].name)}" aria-label="修改昵称">${btn('rename','改名')}</div><div>${heroes()}</div><div>${room.seats.map((p,i)=>`<div class="row">${face(p.hero)}<b>${esc(p.name)}</b><small>${i===me?'我 ':''}${!p.online?'离线':i===room.host?'房主':p.ready?'已准备':'等待准备'}</small></div>`).join('')}</div>
+ <div class="row"><input id="rename" placeholder="自填昵称" maxlength="10" value="${esc(room.seats[me].name)}" aria-label="修改昵称">${btn('rename','改名')}</div><div>${heroes()}</div><div>${room.seats.map((p,i)=>`<div class="row">${face(p.hero)}<b style="color:${p.hero===5?'#796000':pieceColor(p)}">${marks[i]} ${esc(p.name)}</b><small>${i===me?'我 ':''}${!p.online?'离线':i===room.host?'房主':p.ready?'已准备':'等待准备'}</small></div>`).join('')}</div>
  ${host?btn('start','开始游戏','yellow',room.seats.length<2||room.seats.some((p,i)=>!p.online||i!==me&&!p.ready)):btn('ready',room.seats[me].ready?'取消准备':'准备好了','go')}
- <small>2～5 人 · 选好角色后由房主开始</small>`
+ <small>2～5 人 · 选好棋子后由房主开始</small>`
 }
 function localStart(type,old,custom){
  save('name',name.trim());save('hero',hero)
  mode=type;me=0;historyStack=[];testEvent=old?.testEvent??-1;forced=old?.forced??0;handOff=false;zoom=true
- const pool=[hero,...[4,5,3,0,1,2].filter(h=>h!==hero)]
- const seats=custom||pool.slice(0,count).map((h,i)=>({hero:h,name:i?chars[h]:name.trim()||chars[h],bot:type==='solo'&&!!i}))
- g=old?.g||newGame(seats)
+ const pool=[hero,...[1,2,4,3,5,0].filter(h=>h!==hero)]
+ const seats=custom||pool.slice(0,count).map((h,i)=>({hero:h,name:i?'':name.trim(),bot:type==='solo'&&!!i}))
+ g=upgradeLayout(old?.g)||newGame(seats)
  if(mode==='test'){
    fast=true
    if(!old){g.order=seats.map((_,i)=>i);g.active=0;g.log=[{round:1,text:'测试局已开启，可修改玩家和棋盘。'}]}
  }else fast=false
  handOff=mode==='pass'&&g.phase!=='end'
  selectedTurn()
+ if(!old)arrival()
+}
+async function arrival(){
+ if(!map.drop)return
+ const epoch=edition
+ clearTimeout(timer)
+ zoom=false;paint()
+ const landing=map.drop()
+ if(landing){
+   busy=true
+   const controls=[$('tools'),$('viewbar'),$('action')]
+   controls.forEach(v=>v.inert=true)
+   const skip=$('skipDrop')
+   skip.onclick=landing.finish;skip.hidden=false
+   await landing.promise
+   skip.hidden=true;skip.onclick=null
+   controls.forEach(v=>v.inert=false)
+   busy=false
+ }
+ if(epoch===edition&&g){zoom=true;chosen=actor().pos;paint();schedule()}
 }
 function selectedTurn(){
  clearTarget();chosen=actor().pos
@@ -129,10 +149,10 @@ function render(){
  $('status').textContent=({solo:'陪练',pass:'同屏',test:'自定义测试',online:'房间 '+code})[mode]+' · 第 '+g.round+' 轮'
  $('players').innerHTML=g.order.map(i=>{
    const p=g.ps[i],current=g.active===p.id
-   return `<div class="player ${current?'current':''} ${p.out?'out':''}" style="--color:${colors[p.id]}">
-    <div class="nameplate">${face(p.hero)}<span><span style="color:${colors[i]}">${marks[i]}</span> ${esc(p.name)}${i===me&&!['pass','test'].includes(mode)?'（我）':''}</span></div>
+   return `<div class="player ${current?'current':''} ${p.out?'out':''}" style="--color:${pieceColor(p)}">
+    <div class="nameplate">${face(p.hero)}<span><span style="color:${p.hero===5?'#796000':pieceColor(p)}">${marks[i]}</span> ${esc(p.name)}${i===me&&!['pass','test'].includes(mode)?'（我）':''}</span></div>
     <div class="cash">${p.out?'已破产':money(p.money)}</div>
-    <div class="cols"><span>地 ${own(g,i).length}</span><span>房 ${houses(g,i).length}</span><span>牌 ${p.hand.length}</span></div>
+    <div class="cols"><span>地 ${own(g,i).length}</span><span>房 ${houses(g,i).length}</span><span>牌 ${p.hand.length}</span><span title="个人环岛进度">${p.distance}/40 格</span></div>
     ${p.inHospital?`<small>住院 · 剩 ${p.rest} 次</small>`:''}${mode==='online'&&!room.seats[i].online?'<small> · 暂离</small>':''}</div>`
  }).join('')
  $('log').innerHTML=`<div class="heading"><b>小镇动态</b><small>${g.ps.filter(p=>!p.out).length} 人在局</small></div><div class="logs">${g.log.map(x=>`<div class="entry"><b>${x.round}</b>${esc(x.text)}</div>`).join('')}</div>`
@@ -140,12 +160,12 @@ function render(){
 }
 function panel(){
  const p=actor(),self=viewer(),mine=myTurn(),live=g.phase!=='end',isTest=mode==='test'
- let box=`<div class="heading"><h3>${live?esc(p.name)+' 的回合':'本局结束'}</h3><small id="clock"></small></div>`
+ let box=`<div class="heading"><h3>${live?esc(displayName(p))+' 的回合':'本局结束'}</h3><small id="clock"></small></div>`
  if(isTest)box+=`<div class="actions testbar">${btn('edit','调整局面','go')}${btn('undo','撤销','',!historyStack.length)}${btn('speed',fast?'开启动画':'加速')}</div>`
  if(!live){
-   box+=`<h2>🏆 ${esc(p.name)} 获胜</h2><p>最后一位未破产的玩家</p>${btn('again','再来一局','yellow')}`
+   box+=`<h2>🏆 ${esc(displayName(p))} 获胜</h2><p>最后一位未破产的玩家</p>${btn('again','再来一局','yellow')}`
  }else if(handOff){
-   box+=btn('unlock','交给 '+esc(p.name)+' 后查看','go')
+   box+=btn('unlock','交给 '+esc(displayName(p))+' 后查看','go')
  }else{
    const use=mine&&g.phase==='roll'&&g.used===null
    box+=`<div class="cards">${self.hand.map((c,i)=>btn('card:'+i,cardArt(c)+cards[c],'hand '+(slot===i?'on':''),!use)).join('')||'<small>暂无手牌</small>'}</div>`
@@ -165,7 +185,7 @@ function panel(){
          if(c===4&&aim!==null){
            const cells=blast(aim)
            const victims=g.ps.filter(a=>!a.out&&!a.inHospital&&cells.includes(a.pos))
-           box+=`<small>命中 ${cells.filter(i=>g.level[i]>0).length} 栋 · ${victims.map(a=>a.id===p.id?'自己':esc(a.name)).join('、')||'无人'} </small>`
+           box+=`<small>命中 ${cells.filter(i=>g.level[i]>0).length} 栋 · ${victims.map(a=>a.id===p.id?'自己':esc(displayName(a))).join('、')||'无人'} </small>`
          }
          box+=btn('use',c===4?'确认发射':'确认使用',c===4?'danger':'yellow',aim===null)
        }
@@ -209,23 +229,23 @@ function testTurn(id){
 }
 function editor(id=g.active,tile=chosen){
  if(mode!=='test')return
- const p=g.ps[id],land=!!prices[tile],names=g.ps.map(a=>opt(a.id,a.name,id===a.id)).join('')
+ const p=g.ps[id],land=!!prices[tile],names=g.ps.map(a=>opt(a.id,marks[a.id]+' '+a.name,id===a.id)).join('')
  const positions=sel=>map.tiles.map(o=>opt(o.i,landTitle(o.i),sel===o.i)).join('')
  modal(`<div class="heading"><h2>自定义测试</h2><small>只影响本局 · 可撤销</small></div>
  <div class="actions">${btn('preset:4','三维街景','go')}${btn('preset:0','飞弹与医院')}${btn('preset:1','同街收租')}${btn('preset:2','台风破产')}${btn('preset:3','路障与换铺')}</div>
  <hr><h3>操控玩家</h3><div class="actions"><select id="who">${names}</select>${btn('take','切到该玩家行动','go')}</div>
- <div class="row edit"><input id="editname" maxlength="10" aria-label="昵称" value="${esc(p.name)}"><select id="editface">${chars.map((n,j)=>opt(j,n,j===p.hero)).join('')}</select></div><div class="row edit"><label>现金<input id="cash" type="number" min="0" max="999999" value="${p.money}"></label>
+ <div class="row edit"><input id="editname" placeholder="自填昵称" maxlength="10" aria-label="昵称" value="${esc(p.name)}"><select id="editface">${pieces.map((n,j)=>opt(j,n,j===p.hero)).join('')}</select></div><div class="row edit"><label>现金<input id="cash" type="number" min="0" max="999999" value="${p.money}"></label>
  <label>住院次数<select id="rest">${[0,1,2].map(v=>opt(v,v,p.rest===v)).join('')}</select></label></div>
  <p>位置 <select id="pp">${positions(p.pos)}</select></p>
  <div class="actions">${Array.from({length:5},(_,i)=>`<select aria-label="手牌${i+1}" id="hand${i}">${opt(-1,'空位',p.hand[i]==null)}${cards.map((c,j)=>opt(j,c,p.hand[i]===j)).join('')}</select>`).join('')}</div>
  <div class="actions">${btn('person','保存玩家并切到其回合','go')}</div>
  <hr><h3>道路与房屋</h3><div class="actions"><select id="plot">${positions(tile)}</select>
- <select id="owner" ${land?'':'disabled'}>${opt(-1,'无主',g.owner[tile]===-1)}${g.ps.filter(a=>!a.out).map(a=>opt(a.id,a.name,g.owner[tile]===a.id)).join('')}</select>
+ <select id="owner" ${land?'':'disabled'}>${opt(-1,'无主',g.owner[tile]===-1)}${g.ps.filter(a=>!a.out).map(a=>opt(a.id,marks[a.id]+' '+a.name,g.owner[tile]===a.id)).join('')}</select>
  <select id="floor" ${land?'':'disabled'}>${[0,1,2,3,4].map(v=>opt(v,v?v+' 级':'空地',g.level[tile]===v)).join('')}</select>
  <label><input type="checkbox" id="roadblock" ${g.blocks.includes(tile)?'checked':''}> 路障</label>${btn('property','保存格子','go')}</div>
  <hr><h3>事件测试</h3><div class="actions"><select id="ev">${events.map((e,i)=>opt(i,e,testEvent===i)).join('')}</select>
  ${btn('trigger','立即触发','yellow')}${btn('prepare','下次触发')}</div>
- <p class="muted">立即触发会将当前玩家移到 07 格。切换玩家会结束待处理的选择，并让该玩家出院。测试局关闭倒计时。</p>`,'返回棋盘')
+ <p class="muted">立即触发会将当前玩家移到 08 格。切换玩家会结束待处理的选择，并让该玩家出院。测试局关闭倒计时。</p>`,'返回棋盘')
  $('who').onchange=e=>editor(+e.target.value,tile)
  $('plot').onchange=e=>editor(id,+e.target.value)
 }
@@ -238,20 +258,20 @@ function preset(n){
  forced=0;testEvent=-1
  if(n===4){
    zoom=true
-   sites.forEach((i,k)=>set(i,k%g.ps.length,1+k%4))
-   g.ps.forEach((p,k)=>{p.pos=[4,6,2,8,0][k]})
+   sites.forEach((i,k)=>set(i,k%g.ps.length,k<4?0:1+k%4))
+   g.ps.forEach((p,k)=>{p.pos=[3,5,1,7,0][k]})
  }else if(n===0){
    a.pos=10;b.pos=39;chosen=0
-   set(39,1,3);set(1,0,1);set(2,1,4)
+   set(37,1,3);set(1,0,1);set(2,1,4)
  }else if(n===1){
-   a.pos=0;set(1,1,1);set(4,1,2);set(5,1,0);forced=1
+   a.pos=0;set(1,1,1);set(3,1,2);set(2,1,0);forced=1
  }else if(n===2){
-   a.pos=5;a.money=599;sites.slice(0,6).forEach(i=>set(i,0,1));forced=1;testEvent=5
+   a.pos=6;a.money=599;sites.slice(0,6).forEach(i=>set(i,0,1));forced=1;testEvent=5
  }else{
-   a.pos=0;a.hand=[0,1,2,3,5];g.blocks=[1,7,8];set(1,0,1);set(9,1,1)
+   a.pos=0;a.hand=[0,1,2,3,5];g.blocks=[1,7,8];set(1,0,1);set(12,1,1)
  }
  if(n!==0)chosen=a.pos
- g.log=[{round:1,text:['用飞弹瞄准 01 格，检查跨起点伤害。','走 1 格，合收 2,560 元。','走 1 格，六栋房付 600 元。可先补 1 元。','拆障只清前七格，也可交换 02、10 格。','拖动街景旋转视角，滚轮缩放。点房子可以查看等级和租金。'][n]}]
+ g.log=[{round:1,text:['用飞弹瞄准 01 格，检查首尾范围。','走 1 格，合收 2,560 元。','走 1 格，六栋房付 600 元。可先补 1 元。','拆障只清前七格，也可交换 02、13 格。','鱼市街的四块空地有各自的棋子和色框。拖动旋转，滚轮缩放。'][n]}]
 }
 function testAction(key,v){
  if(mode!=='test')return false
@@ -265,7 +285,7 @@ function testAction(key,v){
  else if(key==='take')mutate(()=>testTurn(+$('who').value))
  else if(key==='person')mutate(()=>{
    testTurn(+$('who').value)
-   const p=actor();p.name=$('editname').value.trim()||p.name;p.hero=+$('editface').value;p.money=Math.min(999999,Math.max(0,Math.floor(+$('cash').value||0)))
+   const p=actor();p.name=$('editname').value.trim();p.hero=+$('editface').value;p.money=Math.min(999999,Math.max(0,Math.floor(+$('cash').value||0)))
    p.pos=+$('pp').value;p.hand=Array.from({length:5},(_,i)=>+$('hand'+i).value).filter(x=>x!==-1)
    p.rest=+$('rest').value
    if(p.rest){p.inHospital=true;p.pos=hospital;next(g)}
@@ -337,7 +357,7 @@ async function execute(a){
        if(!g.deck.length)g.deck=shuffle(events.map((_,j)=>j))
        g.deck=g.deck.filter(e=>e!==testEvent);g.deck.push(testEvent)
      }
-     if(a.type==='testEvent'){g.deck=[a.n];actor().pos=6;g.choice=null;g.pending=null;event(g,actor());g.seq++}
+     if(a.type==='testEvent'){g.deck=[a.n];actor().pos=7;g.choice=null;g.pending=null;event(g,actor());g.seq++}
      else if(a.type==='roll'&&forced&&g.phase==='roll'){move(g,actor(),forced,true);g.seq++;forced=0}
      else act(g,g.active,a)
      if(g.fx.some(x=>x.kind==='event'))testEvent=-1
@@ -373,7 +393,7 @@ function connect(create=false,retry=false){
  mode='online';fast=false;waiting=true
  $('home').hidden=false;$('status').textContent=retry?'正在重连…':'正在连接…'
  const socket=ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/room/'+code)
- socket.onopen=()=>socket.send(JSON.stringify({op:'hello',name:name.trim()||chars[hero],hero,create,token:create?null:get('token-'+code)}))
+ socket.onopen=()=>socket.send(JSON.stringify({op:'hello',name:name.trim(),hero,create,token:create?null:get('token-'+code)}))
  socket.onmessage=e=>{
    const data=JSON.parse(e.data)
    if(socket!==ws)return
@@ -390,7 +410,7 @@ function connect(create=false,retry=false){
    queue=queue.then(async()=>{
      if(socket!==ws||epoch!==edition)return
      waiting=false
-     const old=g
+     const old=g,launch=room&&!room.game&&data.game?.seq===0
      room=data;me=data.id
      if(!data.game){g=null;deadline=0;clearTimeout(timer);clearTarget();map.focus(0,false);map.draw(null,-1);lobby();return}
      const changed=!old||data.game.seq!==old.seq
@@ -400,6 +420,7 @@ function connect(create=false,retry=false){
      g=data.game;deadline=received+data.deadline-data.now
      if(changed){clearTarget();chosen=actor().pos}
      render()
+     if(launch)await arrival()
    }).catch(()=>{busy=false;waiting=false;toast('同步异常，正在重连');socket.close()})
  }
  socket.onclose=e=>{
@@ -430,10 +451,10 @@ document.addEventListener('click',e=>{
     return
  }
  if(key==='pass'){
-   modal('<h2>同屏玩家</h2><p>每位玩家都可以选相同的头像。</p>'+Array.from({length:count},(_,i)=>'<div class="row edit"><input id="pname'+i+'" aria-label="昵称" maxlength="10" value="'+esc(i?'玩家'+(i+1):name||'玩家1')+'"><select id="phero'+i+'">'+chars.map((n,j)=>opt(j,n,(hero+i)%6===j)).join('')+'</select></div>').join('')+'<hr>'+btn('passgo','开始同屏游戏','go'),'取消');return
+   modal('<h2>同屏玩家</h2><p>每位玩家都可以选相同的棋子。</p>'+Array.from({length:count},(_,i)=>'<div class="row edit"><input id="pname'+i+'" placeholder="'+marks[i]+' 自填昵称" aria-label="昵称" maxlength="10" value="'+esc(i?'':name)+'"><select id="phero'+i+'">'+pieces.map((n,j)=>opt(j,n,(hero+i)%6===j)).join('')+'</select></div>').join('')+'<hr>'+btn('passgo','开始同屏游戏','go'),'取消');return
  }
  if(key==='passgo'){
-   $('dialog').close();return localStart('pass',null,Array.from({length:count},(_,i)=>({name:$('pname'+i).value.trim()||'玩家'+(i+1),hero:+$('phero'+i).value})))
+   $('dialog').close();return localStart('pass',null,Array.from({length:count},(_,i)=>({name:$('pname'+i).value.trim(),hero:+$('phero'+i).value})))
  }
  if(['solo','test'].includes(key))return localStart(key)
  if(key==='resume'){const old=get('save');return localStart(old.mode,old)}

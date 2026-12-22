@@ -1,18 +1,15 @@
-// 六枚原创头像与六张道具插画，棋盘和选角页共用。
+// 物件图标与棋子共用主题色。
 function portrait(n){
-  const base=['#92dbed','#ffe1ac','#bfe099','#f6bdd0','#adc7da','#ffd899'][n]
-  const cap=[
-    '<path d="M10 41h44L43 51H20Z" fill="#21506b"/><path d="M30 8v33L11 38Z" fill="ivory"/><path d="M35 14l16 23H35Z" fill="#e96239"/>',
-    '<path d="M32 6l8 17 18 3-13 12 3 18-16-9-17 9 4-18L6 26l18-3Z" fill="#fc8863"/><circle cx="25" cy="32" r="2"/><circle cx="38" cy="32" r="2"/><path d="M29 38q4 4 6 0" fill="none"/>',
-    '<circle cx="32" cy="36" r="20" fill="#ffa422"/><path d="M31 17Q32 3 49 8Q42 21 31 17" fill="#559a42"/><circle cx="25" cy="35" r="2"/><circle cx="39" cy="35" r="2"/><path d="M28 41q4 4 8 0M17 30l5-6" stroke="#fff7ac"/>'
-  ]
-  if(n<3)return '<circle cx="32" cy="32" r="31" fill="'+base+'"/><g stroke="#523e36" stroke-width="2.3" stroke-linejoin="round">'+cap[n]+'</g>'
-  const hat=[
-    '<circle cx="33" cy="12" r="10" fill="#503140"/><path d="M10 33Q6 12 32 13Q56 12 54 32Q41 32 29 22Q16 34 10 33" fill="#503140"/><circle cx="45" cy="17" r="6" fill="#f6bf3c"/>',
-    '<path d="M8 30Q6 7 34 8Q57 7 56 30Z" fill="#336178"/><g fill="#90e5f4" stroke-width="4"><circle cx="22" cy="21" r="8"/><circle cx="42" cy="21" r="8"/></g>',
-    '<path d="M10 29Q5 6 31 8Q56 6 54 29Z" fill="#267872"/><path d="M7 27q24-9 50 0Q34 37 7 27" fill="#24555b"/><path d="M26 14h12v8H26Z" fill="#ffedaf"/>'
-  ][n-3]
-  return '<circle cx="32" cy="32" r="31" fill="'+base+'"/><g stroke="#55392f" stroke-width="2" stroke-linejoin="round"><path d="M11 59q20-25 42 0" fill="'+['#aa4067','#377291','#348d81'][n-3]+'"/><circle cx="32" cy="33" r="21" fill="#633a2b"/><rect x="13" y="19" width="38" height="34" rx="16" fill="#ffcf9e"/>'+hat+'<g fill="#dc7463" stroke="none"><ellipse cx="20" cy="42" rx="4" ry="2"/><ellipse cx="44" cy="42" rx="4" ry="2"/></g><path d="M24 34v4m16-4v4m-12 5q4 5 8 0" fill="none" stroke-linecap="round" stroke-width="3"/></g>'
+ const c=colors[n]
+ const shapes=[
+  '<path d="M6 24 18 10H46L58 24 32 55Z" fill="currentColor"/><path d="M6 24H58L46 10H18Z" fill="#7cafff"/><path d="M32 55 21 24 32 10 43 24Z" fill="currentColor"/><path d="M21 24H43M16 18l8-2m-5-3 2 8" stroke="white"/>',
+  '<path d="M32 54C-17 20 20 -4 32 19 44 -4 81 20 32 54Z" fill="currentColor"/><path d="M15 24q0-6 6-6" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/>',
+  '<ellipse cx="32" cy="45" rx="26" ry="8" fill="currentColor"/><path d="M13 14H51L47 44Q32 50 17 44Z" fill="currentColor"/><ellipse cx="32" cy="14" rx="19" ry="6" fill="#43445c"/><path d="M16 34q16 5 32 0l-1 9q-15 6-30 0Z" fill="#bbcce7"/><rect x="28" y="37" width="9" height="9" fill="#fff"/>',
+  '<path d="M23 20l4-8h13l4 8" fill="currentColor"/><rect x="7" y="19" width="50" height="33" rx="6" fill="currentColor"/><path d="M9 26h46" stroke="#fff2d2" stroke-width="5"/><circle cx="32" cy="36" r="14" fill="ivory"/><circle cx="32" cy="36" r="10" fill="#263956"/><circle cx="29" cy="32" r="3" fill="#8edcfb"/>',
+  '<path d="M11 42V30a21 21 0 0 1 42 0v12" stroke="currentColor" stroke-width="8" fill="none"/><g fill="currentColor"><rect x="6" y="29" width="15" height="25" rx="7"/><rect x="43" y="29" width="15" height="25" rx="7"/></g><path d="M21 33v17m22-17v17" stroke-width="7" stroke-linecap="round"/>',
+  '<path d="M34 6H52L36 26H52L19 59 26 36H11Z" fill="currentColor" stroke-width="3"/>'
+ ]
+ return '<circle cx="32" cy="32" r="30" fill="'+c+'" fill-opacity=".14" stroke="'+c+'" stroke-width="2"/><g color="'+c+'" stroke="#17152b" stroke-width="1.9" stroke-linejoin="round">'+shapes[n]+'</g>'
 }
 const art=[
  '<rect x="12" y="11" width="40" height="42" rx="8" fill="#fff8d7"/><g fill="#c94c37"><circle cx="22" cy="21" r="4"/><circle cx="42" cy="21" r="4"/><circle cx="32" cy="32" r="4"/><circle cx="22" cy="43" r="4"/><circle cx="42" cy="43" r="4"/></g>',
