@@ -1,4 +1,4 @@
-import {upgradeLayout, newGame, act, automatic, privateView} from './game.mjs'
+import {newGame, act, automatic, privateView} from './island.mjs'
 
 export default {
   async fetch(req,env){
@@ -8,7 +8,7 @@ export default {
       return new Response('仅限本站房间连接',{status:403})
     const code=u.pathname.split('/')[2]
     if(!/^[0-9]{6}$/.test(code))return new Response('房间号有误',{status:400})
-    return env.ROOM.get(env.ROOM.idFromName(code)).fetch(req)
+    return env.ROOM.get(env.ROOM.idFromName('r6-'+code)).fetch(req)
   }
 }
 const send=(s,m)=>{try{s.send(JSON.stringify(m))}catch{}}
@@ -18,7 +18,7 @@ export class BayRoom{
   constructor(ctx){
     this.ctx=ctx
     this.db=ctx.storage
-    ctx.blockConcurrencyWhile(async()=>{this.room=await this.db.get('room');upgradeLayout(this.room?.game)})
+    ctx.blockConcurrencyWhile(async()=>{this.room=await this.db.get('room')})
   }
   fetch(){
     if(this.ctx.getWebSockets().length>=20)return new Response('房间繁忙',{status:429})
@@ -44,7 +44,7 @@ export class BayRoom{
     r.rev++
     if(change||!r.game||r.game.phase==='end'){
       const phase=r.game?.phase
-      const duration=!phase||phase==='end'?day:phase==='choice'?14000:phase==='roll'?45000:22000
+      const duration=!phase||phase==='end'?day:phase==='auction'?15000:phase==='roll'?45000:22000
       r.deadline=Date.now()+duration
     }
     this.room=r
@@ -70,7 +70,7 @@ export class BayRoom{
             requireThat(!r.game,'对局已经开始，请使用原设备重连')
             requireThat(r.seats.length<5,'房间已满')
             requireThat(typeof a.name==='string'&&a.name.length<=10,'昵称最多 10 个字')
-            seat={name:a.name.trim(),hero:Number.isInteger(a.hero)&&a.hero>=0&&a.hero<6?a.hero:0,key:crypto.randomUUID(),ready:false}
+            seat={name:a.name.trim(),hero:Number.isInteger(a.hero)&&a.hero>=0&&a.hero<12?a.hero:0,key:crypto.randomUUID(),ready:false}
             r.seats.push(seat)
           }
           for(const s of this.ctx.getWebSockets()){
@@ -90,7 +90,7 @@ export class BayRoom{
         if(!r.game){
           if(a.op==='ready')seat.ready=!!a.value
           else if(a.op==='hero'){
-            requireThat(Number.isInteger(a.hero)&&a.hero>=0&&a.hero<6,'请选择棋子')
+            requireThat(Number.isInteger(a.hero)&&a.hero>=0&&a.hero<12,'请选择角色')
             seat.hero=a.hero;seat.ready=false
           }else if(a.op==='name'){
             requireThat(typeof a.name==='string'&&a.name.length<=10,'昵称最多 10 个字')
@@ -111,7 +111,9 @@ export class BayRoom{
           r.host=0;r.game=null;r.seats.forEach(p=>p.ready=false)
         }else{
           requireThat(a.op==='act'&&a.rev===r.rev&&Date.now()<r.deadline,'操作已过期，请重试')
+          const {phase,active,turn}=r.game
           act(r.game,id,a.action)
+          if(phase===r.game.phase&&active===r.game.active&&turn===r.game.turn){await this.save(r);return}
         }
         await this.save(r,true)
       }catch(error){

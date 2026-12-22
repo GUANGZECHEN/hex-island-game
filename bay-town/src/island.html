@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>大富翁6 · 未来人工岛</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><style>/*STYLE*/</style></head>
+<body id="island-mode">
+<div id="intro"><section>
+<svg viewBox="0 0 640 210" aria-hidden="true">
+<circle cx="320" cy="114" r="98" fill="#ffdb83"/>
+<path d="M0 129Q59 96 128 124T262 120T420 118T640 119V210H0" fill="#35bcca"/>
+<ellipse cx="319" cy="165" rx="217" ry="31" fill="#92efde"/>
+<ellipse cx="316" cy="154" rx="185" ry="29" fill="#12869b"/>
+<ellipse cx="316" cy="146" rx="185" ry="29" fill="#ffda84"/>
+<ellipse cx="316" cy="141" rx="170" ry="25" fill="#9ac949"/>
+<path d="M192 142V105H213V89H251V141M370 143V87H405V102H433V143" fill="#fefce6" stroke="#176481" stroke-width="4"/>
+<path d="M319 22L332 138H306Z" fill="#f55f33" stroke="#833e3c" stroke-width="3"/>
+<g stroke="#176481" stroke-width="4" fill="#fff">
+<ellipse cx="319" cy="75" rx="42" ry="15"/><ellipse cx="319" cy="66" rx="39" ry="12" fill="#4ecbe3"/>
+<path d="M237 146Q240 97 280 94Q325 110 319 146Z"/><path d="M347 147L349 102L380 89V147Z" fill="#77dcda"/>
+</g>
+<path d="M101 90q15 -6 28 7q4 -15 23 -21M471 50q11 -3 23 8q8 -12 19 -10" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>
+<path d="M49 159h46m372 29h73m-23 -30h35M121 189h39" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>
+<div class="welcome"><small>大富翁 6　 /　回合制</small>
+<h1>未来人工岛</h1>
+<p>选择电脑里的 <b>gamedata.pck</b>，载入原岛、建筑和人物。文件只在本机读取，联机只同步对局数据。</p>
+<label class="primary" id="load">选择本地资源包<input type="file" id="pack" accept=".pck"></label>
+<div id="status">支持 2–5 人联机，也可以和电脑对战</div>
+</div></section></div>
+<main hidden id="main"><div id="stage"><canvas id="view"></canvas>
+<header><b>未来人工岛</b><span id="day">大富翁 6　·　回合制</span></header>
+<nav id="camera"><button data-cam="left">↶</button><button data-cam="right">↷</button><button data-cam="near">＋</button><button data-cam="far">－</button><button data-cam="wide">全岛</button><button data-cam="follow">跟随</button></nav>
+<div id="toast" hidden></div>
+</div>
+<aside><div id="choose"><div class="row"><h2>选择角色</h2><button data-ui="help">玩法</button></div><div id="portrait"><canvas id="preview"></canvas><b id="hero"></b></div>
+<div id="roles" class="grid"></div>
+<input id="name" placeholder="昵称（可选，最多十个字）" maxlength="10">
+<button id="create" class="primary full" data-ui="create">创建联机房间</button>
+<div class="row"><input id="code" placeholder="六位房间号" inputmode="numeric" maxlength="6"><button data-ui="join">加入房间</button></div>
+<div class="row"><select id="count"><option value="1">1 位电脑对手</option><option selected value="2">2 位电脑对手</option><option value="3">3 位电脑对手</option><option value="4">4 位电脑对手</option></select><button data-ui="local">单机开局</button></div>
+<button class="link" data-ui="reset">清除本机资源缓存</button></div>
+<div id="panel" hidden></div></aside></main>
+<dialog id="dialog"><form method="dialog"><button aria-label="关闭">×</button></form><div id="content"></div></dialog>
+<script>/*SCRIPT*/</script></body></html>
