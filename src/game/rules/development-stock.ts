@@ -22,21 +22,25 @@ const RICHMAN_COUNTS_V2 = Object.freeze({...RICHMAN_COUNTS_V1, knight:11, hibern
 const RICHMAN_TYPES_V2: readonly Development[] = [...RICHMAN_TYPES.filter(x=>x!=='hibernate'), 'upgrade', 'missile'];
 const RICHMAN_DECK_ORDER_V2: readonly Development[] = [...RICHMAN_DECK_ORDER.filter(x=>x!=='hibernate'), 'upgrade', 'missile'];
 
+const RICHMAN_COUNTS_V3 = Object.freeze({...RICHMAN_COUNTS_V2, knight:10, 'victory-point':0, gem:3} satisfies DevelopmentCounts);
+const RICHMAN_TYPES_V3: readonly Development[] = ['knight','gem',...RICHMAN_TYPES_V2.filter(x=>x!=='knight'&&x!=='victory-point')];
+export type DeckVersion=1|2|3;
+
 /** Fixed initial card totals for the enabled rules, independent of the deck. */
-export function developmentCardCounts(richmanCards = false, version:1|2 = 2): DevelopmentCounts {
- return richmanCards ? (version===1 ? RICHMAN_COUNTS_V1 : RICHMAN_COUNTS_V2) : CLASSIC_COUNTS;
+export function developmentCardCounts(richmanCards = false, version:DeckVersion = 3): DevelopmentCounts {
+ return richmanCards ? (version===1 ? RICHMAN_COUNTS_V1 : version===2 ? RICHMAN_COUNTS_V2 : RICHMAN_COUNTS_V3) : CLASSIC_COUNTS;
 }
 
 /** Fixed catalogue based only on the enabled rules, independent of the deck. */
-export function developmentTypes(richmanCards = false, version:1|2 = 2): readonly Development[] {
- return richmanCards ? (version===1 ? RICHMAN_TYPES : RICHMAN_TYPES_V2) : CLASSIC_TYPES;
+export function developmentTypes(richmanCards = false, version:DeckVersion = 3): readonly Development[] {
+ return richmanCards ? (version===1 ? RICHMAN_TYPES : version===2 ? RICHMAN_TYPES_V2 : RICHMAN_TYPES_V3) : CLASSIC_TYPES;
 }
 
 /** Build the canonical, unshuffled initial deck for the selected rules. */
-export function developmentDeck(richmanCards = false, version:1|2 = 2): Development[] {
+export function developmentDeck(richmanCards = false, version:DeckVersion = 3): Development[] {
  const counts = developmentCardCounts(richmanCards, version);
  // Preserve the historical pre-shuffle order so seeded games keep their
  // existing card outcomes while counts remain defined in one canonical map.
- const order = richmanCards ? (version===1 ? RICHMAN_DECK_ORDER : RICHMAN_DECK_ORDER_V2) : CLASSIC_DECK_ORDER;
+ const order = richmanCards ? (version===1 ? RICHMAN_DECK_ORDER : version===2 ? RICHMAN_DECK_ORDER_V2 : RICHMAN_TYPES_V3) : CLASSIC_DECK_ORDER;
  return order.flatMap(type => Array.from({length: counts[type] ?? 0}, () => type));
 }

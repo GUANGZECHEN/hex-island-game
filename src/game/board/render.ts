@@ -272,7 +272,7 @@ export function syncIslandBoard(container:HTMLElement, setup:BoardSetup, existin
   if(!existingSvg){renderIslandBoard(container,setup);return container.querySelector<SVGSVGElement>('svg.island-board')!;}
   const currentRobber=existingSvg.querySelector<SVGGElement>('[data-hex-id][data-robber="true"]')?.dataset.hexId??'';
   const currentPirate=existingSvg.querySelector<SVGGElement>('[data-port-edge][data-port-closed="true"]')?.dataset.portEdge;
-  const changed=setup.hexes.filter(h=>{const group=existingSvg.querySelector<SVGGElement>(`[data-hex-id="${h.hexId}"]`);return group&&(group.dataset.terrain!==h.terrain||group.dataset.resource!==(h.resource??'none'));});
+  const changed=setup.hexes.filter(h=>{const group=existingSvg.querySelector<SVGGElement>(`[data-hex-id="${h.hexId}"]`);return group&&(group.dataset.token!==String(h.token??'none')||group.dataset.terrain!==h.terrain||group.dataset.resource!==(h.resource??'none'));});
   if(changed.length){
     const temp=document.createElement('div');renderIslandBoard(temp,setup);
     const fresh=temp.querySelector<SVGSVGElement>('svg.island-board')!;

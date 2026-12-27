@@ -320,3 +320,7 @@ D065: The Product Owner requested that each card notice finish before its board 
 ## 2026-12-27: Player-count-aware random map selection
 
 D066: The Product Owner approved background screening for Classic random maps, explicitly including variable player counts. Simulate the two-pass snake for the actual seats and screen resources, compatible opening locations, port access and nearby expansion. Precompute up to five seeds with the current settings. Keep rolls, cards, starting seat, saved maps and the network protocol unchanged. See docs/game/MAP_BALANCE.md for the initial tuning and limitations. Architect classification: complex.
+
+## 2026-12-27 — Gem combinations in Richman
+
+D067. The Product Owner selected deck option two, a 25-card version 3 with ten Knights and three Gems in place of the two Victory Points and one Knight. Follow the seven combinations in 01_product_scope and docs/game/RICHMAN_CARDS.md. The owner confirmed standalone resource exchange, one regular theft after the Knight monopoly, and coastal Earthquake targets with shared edges counted once. Ordinary Missile compensation becomes one grain and one ore. Preserve archived match rules, hidden card identities, single-play timing and D065 notice ordering. Architect classification is complex.

@@ -265,7 +265,7 @@ export class ThreeBoardRenderer {
     if (key === this.key) {
       for (const hex of view.board.hexes) {
         const old=previousBoard.hexes.find(h=>h.hexId===hex.hexId);
-        if (!old || (old.terrain===hex.terrain && old.resource===hex.resource)) continue;
+        if (!old || (old.terrain===hex.terrain && old.resource===hex.resource && old.token===hex.token)) continue;
         const previous=this.tiles.get(hex.hexId);
         if(previous){this.fields=this.fields.filter(root=>root!==previous.root);this.decorations=this.decorations.filter(item=>{let node:THREE.Object3D|null=item;while(node){if(node===previous.root)return false;node=node.parent;}return true;});disposeArtInstances(previous.root);previous.root.removeFromParent();}
         const terrain=makeTerrain(this.assets,hex,this.geometry.hexes.get(hex.hexId)!);refineTerrain(this.assets,hex,terrain.root,terrain.token);this.tiles.set(hex.hexId,terrain);this.map.add(terrain.root);
@@ -342,7 +342,7 @@ export class ThreeBoardRenderer {
           mesh = new THREE.Mesh(this.assets.geometry('hex-hit', () => new THREE.CylinderGeometry(.94, .94, .025, 6)), this.robberTargetMaterial); mesh.position.set(p.x, .16, p.z);
         } else {
           const p = this.geometry.vertices.get(id); if (!p) continue;
-          mesh = new THREE.Mesh(this.assets.geometry('vertex-hit', () => new THREE.CylinderGeometry(.22, .22, .10, 20)), this.targetMaterial); mesh.position.set(p.x, (view.targetMode === 'city' || view.targetMode === 'station' && !!view.buildings[id]) ? .72 : .20, p.z);
+          mesh = new THREE.Mesh(this.assets.geometry('vertex-hit', () => new THREE.CylinderGeometry(.22, .22, .10, 20)), this.targetMaterial); mesh.position.set(p.x, (view.targetMode === 'city' || !!view.buildings[id]) ? .72 : .20, p.z);
         }
         mesh.userData.id = id; mesh.renderOrder = 8; mesh.name = `legal:${id}`; this.targets.add(mesh);
       }
@@ -708,13 +708,17 @@ export class ThreeBoardRenderer {
   playDevelopment(effect: DevelopmentPlayEffect, onComplete: () => void): void {
     this.clearDevelopment();
     if (window.innerWidth <= 1100 || !['swap-terrain','earthquake','upgrade','missile'].includes(effect.card)) { onComplete(); return; }
+    const single=(effect:DevelopmentPlayEffect)=>{
     let city: THREE.Group | undefined;
-    if ((effect.card === 'upgrade' || effect.card === 'missile') && effect.vertexId) {
+    if ((effect.card === 'upgrade' || (effect.card === 'missile'&&!effect.fused)) && effect.vertexId) {
       const building = this.view.buildings[effect.vertexId], p = this.geometry.vertices.get(effect.vertexId);
       const index = this.view.players.findIndex(player => player.id === building?.playerId), player = this.view.players[index];
       if (building && p) { city = makeBuilding(this.assets, effect.card === 'missile' ? 'settlement' : 'city', player?.color ?? '#6f7c80', player?.seat ?? index); city.position.set(p.x, 0, p.z); }
     }
-    const animation = new DevelopmentScene(effect, this.scene, this.tiles, this.pieces, this.geometry, city);
+    return new DevelopmentScene(effect, this.scene, this.tiles, this.pieces, this.geometry, city);
+    };
+    const scenes=effect.vertexIds?.map(vertexId=>single({...effect,hexId:undefined,vertexId}))??[single(effect)];
+    const animation=scenes[0];for(const sibling of scenes.slice(1))animation.addSibling(sibling);
     this.developmentScene = animation;
     const elapsed = createDevelopmentClock(), reduced = this.reducedMotion.matches;
     const tick = (now: number) => {

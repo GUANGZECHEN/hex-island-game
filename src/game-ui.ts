@@ -1,5 +1,6 @@
+import { FUSIONS, canFuse, type SwapMode } from './game/rules/gem.ts';
 import { syncDisplayChildren } from './game/ui/sync-display';
-import { specialTargetValid, type SpecialTarget } from './game/ui/special-target.ts';
+import { specialIds, specialCommand, targetHint, specialTargetValid, type SpecialTarget } from './game/ui/special-target.ts';
 import { effectiveTurnActor } from './game/rules/turn.ts';
 import './development-bank.css';
 import { developmentCardCounts, developmentTypes } from './game/rules/development-stock.ts';
@@ -377,16 +378,16 @@ function counts(parent:HTMLElement,label:string,max?:Hand,onChange:()=>void=()=>
  parent.append(field);return ()=>({...values});
 }
 function developmentAction(parent:HTMLElement,label:string,card:Exclude<Development,'victory-point'>,run:()=>void){
- const b=button(parent,'',run);b.className=`action-button development-action-button development-${card}`;b.dataset.development=card;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);b.append(illustratedDevelopmentIcon(card,developmentIcon(card)),text);attachDevelopmentHelp(b,card,!!state&&usesHarborPirate(state),!!state&&isHarbor(state));return b;
+ const b=button(parent,'',run);b.className=`action-button development-action-button development-${card}`;b.dataset.development=card;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);b.append(illustratedDevelopmentIcon(card,developmentIcon(card)),text);attachDevelopmentHelp(b,card,!!state&&usesHarborPirate(state),!!state&&isHarbor(state),state?.richmanDeckVersion===3);return b;
 }
 function renderDevelopmentCards(parent:HTMLElement,cards:GameState['players'][number]['cards'],turn:number){
  const pirate=!!state&&usesHarborPirate(state),coop=!!state&&isHarbor(state);
- const mode=`${pirate}:${coop}`;let position=0;
+ const mode=`${pirate}:${coop}:${state?.richmanDeckVersion}`;let position=0;
  for(const type of Object.keys(DEVELOPMENT_LABELS) as Development[]){
   const owned=cards.filter(card=>card.type===type),existing=parent.querySelector<HTMLElement>(`[data-card-type="${type}"]`);
   if(!owned.length){existing?.remove();continue;}
   let chip=existing;
-  if(!chip||chip.dataset.helpMode!==mode){const replacement=developmentChip(type,owned.length,owned.filter(card=>card.boughtTurn===turn).length,pirate,coop);replacement.dataset.cardType=type;replacement.dataset.helpMode=mode;if(chip)chip.replaceWith(replacement);else parent.append(replacement);chip=replacement;}
+  if(!chip||chip.dataset.helpMode!==mode){const replacement=developmentChip(type,owned.length,owned.filter(card=>card.boughtTurn===turn).length,pirate,coop,state?.richmanDeckVersion===3);replacement.dataset.cardType=type;replacement.dataset.helpMode=mode;if(chip)chip.replaceWith(replacement);else parent.append(replacement);chip=replacement;}
   const newCount=owned.filter(card=>card.boughtTurn===turn).length;
   const label=`${DEVELOPMENT_LABELS[type]}: ${owned.length}${newCount?`, ${newCount} new this turn`:''}`;
   chip.setAttribute('aria-label',label);chip.title=label;chip.querySelector('.development-count')!.textContent=String(owned.length);
@@ -502,7 +503,7 @@ function renderNetworkLobby(view:RoomTableLobby){
 }
 document.addEventListener('hex-room-map-updated',renderRoomMapPreview);
 function moveTarget(id:string){if(!state||isPaused())return;const current=effectiveTurnActor(state);if(viewer!==current)return;
- if(specialTarget){const selection=specialTarget;if(selection.card==='swap-terrain'&&!selection.first){selection.first=id;render();return;}specialTarget=null;targetMode=null;commit(applyEconomyCommand(state,selection.card==='swap-terrain'?{type:'play-card',playerId:viewer,card:'swap-terrain',hexIds:[selection.first!,id]}:selection.card==='earthquake'?{type:'play-card',playerId:viewer,card:'earthquake',hexId:id}:{type:'play-card',playerId:viewer,card:selection.card,vertexId:id}),`${viewer} played ${DEVELOPMENT_LABELS[selection.card]}.`);return;}
+ if(specialTarget){const selection=specialTarget;if(selection.card==='swap-terrain'&&!selection.first){selection.first=id;render();return;}specialTarget=null;targetMode=null;commit(applyEconomyCommand(state,specialCommand(selection,id)),`${viewer} played ${DEVELOPMENT_LABELS[selection.card]}.`);return;}
  if(targetMode==='settlement')commit(state.phase==='setup-settlement'?applySetupCommand(state,{type:'place-settlement',playerId:viewer,vertexId:id}):applyBuildCommand(state,{type:'build-settlement',playerId:viewer,vertexId:id}),`${viewer} placed a settlement.`);
  else if(targetMode==='city')commit(state.phase==='setup-city'?applySetupCommand(state,{type:'place-city',playerId:viewer,vertexId:id}):applyBuildCommand(state,{type:'build-city',playerId:viewer,vertexId:id}),`${viewer} upgraded a city.`);
  else if(targetMode==='road')commit(state.phase==='setup-road'?applySetupCommand(state,{type:'place-road',playerId:viewer,edgeId:id}):state.phase==='free-road'?applyEconomyCommand(state,{type:'free-road',playerId:viewer,edgeId:id}):applyBuildCommand(state,{type:'build-road',playerId:viewer,edgeId:id}),`${viewer} placed a road.`);
@@ -545,7 +546,7 @@ function presentActivity(activity:string,active:{id:string;seat:number},effect?:
  if(kind==='development'&&window.innerWidth>1100)dismissTurnAlert();
  const lead=document.createElement('span');lead.className='activity-alert-lead';lead.textContent=kind==='development'?'CARD PLAY':kind==='card-buy'?'NEW CARD':kind==='build'?'BUILD':kind==='pirate'?'PIRATE':kind==='robber'?'ROBBER':kind==='trade'?'TRADE':'TABLE ACTION';
  const message=document.createElement('strong');message.className='activity-alert-message';message.textContent=activity;
- if(kind==='development'){const card=effect?.card && activityBody.startsWith(` played ${DEVELOPMENT_LABELS[effect.card]}`)?effect.card:playedDevelopment(activityBody)??(activity.includes(' 使用了冬眠卡：')?'hibernate':null);alert.append(lead,motionCard(card,card?DEVELOPMENT_LABELS[card]:'Development card'),message);if(card==='monopoly'&&effect?.resource&&activityBody.includes(` with ${effect.resource}`)){const choice=document.createElement('span');choice.className='activity-resource';choice.append(resourceIcon(effect.resource),document.createTextNode(effect.resource));alert.append(choice);}}
+ if(kind==='development'){const card=effect?.card && activityBody.startsWith(` played ${DEVELOPMENT_LABELS[effect.card]}`)?effect.card:playedDevelopment(activityBody)??(activity.includes(' 使用了冬眠卡：')?'hibernate':null);alert.append(lead,motionCard(card,card?DEVELOPMENT_LABELS[card]:'Development card'),message);if(effect?.fused&&card===effect.card&&canFuse(card)){lead.textContent='GEM + '+FUSIONS[card];}if((card==='monopoly'||card==='knight')&&effect?.resource&&activityBody.includes(` with ${effect.resource}`)){const choice=document.createElement('span');choice.className='activity-resource';choice.append(resourceIcon(effect.resource),document.createTextNode(effect.resource));alert.append(choice);}}
  else if(kind==='card-buy')alert.append(lead,motionCard(null,'Development card'),message);
  else alert.append(lead,message);
  board.append(alert);
@@ -662,7 +663,7 @@ function queueDevelopment(before:GameState,after:GameState):boolean{
   return false;
  }
  const effect=after.lastDevelopmentEffect,actor=before.players[before.currentSeat];
- if(!effect||after.playedCards.length!==before.playedCards.length+1||effect.sequence<=(before.lastDevelopmentEffect?.sequence??0)||after.playedCards.at(-1)!==effect.card||effect.playerId!==actor?.id)return false;
+ if(!effect||after.playedCards.length!==before.playedCards.length+(effect.fused?2:1)||effect.sequence<=(before.lastDevelopmentEffect?.sequence??0)||after.playedCards.at(-1)!==effect.card||effect.playerId!==actor?.id)return false;
  // Only cards with desktop board effects own their notice. Other cards use the ordinary activity path.
  if(window.innerWidth<=1100||document.hidden||!developmentFrame(effect.card,0))return false;
  developmentQueue.push({effect,actor:{id:actor.id,seat:actor.seat},before:developmentScene(before),after:developmentScene(after)});
@@ -779,10 +780,10 @@ function drawSvgBoard(legalTargets:readonly string[],existingSvg?:SVGSVGElement,
   line.onclick=()=>attempt(()=>moveTarget(edge.id));line.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(edge.id));}};layer.append(line);
  }
  for(const vertex of view.vertices){
-  const owner=s.buildings[vertex.id],cityTarget=renderedTargetMode==='city'&&legal.has(vertex.id);
+  const owner=s.buildings[vertex.id],cityTarget=(renderedTargetMode==='city'||(renderedTargetMode==='settlement'&&specialTarget?.card==='earthquake'))&&legal.has(vertex.id);
   if(owner){
    const piece=buildingPiece(vertex,owner,renderedBuildings.get(vertex.id)!==`${owner.playerId}:${owner.kind}`,cityTarget);
-   if(cityTarget){piece.setAttribute('data-legal-target','city');piece.setAttribute('data-target-id',vertex.id);piece.setAttribute('tabindex','0');piece.setAttribute('role','button');piece.setAttribute('aria-label',`${specialTarget?.card==='missile'?'Missile city target':'Legal city upgrade'} ${vertex.id}`);piece.onclick=()=>attempt(()=>moveTarget(vertex.id));piece.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};}
+   if(cityTarget){piece.setAttribute('data-legal-target',renderedTargetMode!);piece.setAttribute('data-target-id',vertex.id);piece.setAttribute('tabindex','0');piece.setAttribute('role','button');piece.setAttribute('aria-label',`${specialTarget?.card==='missile'?'Missile city target':'Legal city upgrade'} ${vertex.id}`);piece.onclick=()=>attempt(()=>moveTarget(vertex.id));piece.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();attempt(()=>moveTarget(vertex.id));}};}
    layer.append(piece);continue;
   }
   if((renderedTargetMode!=='settlement'&&renderedTargetMode!=='ship'&&!(renderedTargetMode==='city'&&s.phase==='setup-city'))||!legal.has(vertex.id))continue;
@@ -873,7 +874,7 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
    const legend=document.createElement('span');legend.className='development-bank-legend';legend.textContent='× initial deck';
    const grid=document.createElement('div');grid.className='development-bank-grid';
    const counts=developmentCardCounts(!!s.rules?.richmanCards,s.richmanDeckVersion??1);
-   for(const card of developmentTypes(!!s.rules?.richmanCards,s.richmanDeckVersion??1)){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.className='development-bank-name';label.textContent=DEVELOPMENT_LABELS[card];const count=document.createElement('span');count.className='development-bank-count';count.textContent=`×${counts[card] ?? 0}`;count.setAttribute('aria-label',`${counts[card] ?? 0} cards in initial deck`);tile.append(developmentIcon(card),label,count);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s));grid.append(tile);}
+   for(const card of developmentTypes(!!s.rules?.richmanCards,s.richmanDeckVersion??1)){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.className='development-bank-name';label.textContent=DEVELOPMENT_LABELS[card];const count=document.createElement('span');count.className='development-bank-count';count.textContent=`×${counts[card] ?? 0}`;count.setAttribute('aria-label',`${counts[card] ?? 0} cards in initial deck`);tile.append(developmentIcon(card),label,count);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s),s.richmanDeckVersion===3);grid.append(tile);}
    stockPanel.replaceChildren(heading,legend,grid);stockPanel.dataset.catalogue=catalogueKey;
   }
   stockPanel.querySelector('strong')!.textContent=`Development cards left: ${projection?.public.deckCount ?? s.deck.length}`;
@@ -901,7 +902,7 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
  const availability=actor?createActionAvailabilityReader(s,viewer,context):null,base=availability?.();
  if(specialTarget&&!specialTargetValid(s,viewer,specialTarget)){specialTarget=null;targetMode=null;}
  if(targetMode&&!specialTarget&&(!base||!base[targetMode].enabled))targetMode=null;
- const legalTargets=specialTarget?(specialTarget.card==='upgrade'||specialTarget.card==='missile'?Object.entries(s.buildings).filter(([,b])=>specialTarget!.card==='missile'?b.kind==='city':b.kind==='settlement'&&b.playerId===viewer).map(([id])=>id):s.board.hexes.filter(h=>specialTarget!.card==='earthquake'||(!!h.resource&&h.hexId!==specialTarget!.first)).map(h=>h.hexId)):targetMode&&availability?availability.targetIds(targetMode):[];
+ const legalTargets=specialTarget?specialIds(s,specialTarget):targetMode&&availability?availability.targetIds(targetMode):[];
  startDevelopment();drawBoard(legalTargets);actionClockDisplay();if(!boardFitReady)scheduleDesktopBoardFit();flashTurnCue(s);
  if(pendingRollPresentation&&!el('game').hidden){
   if(turnAlertTimer!==null){window.clearTimeout(turnAlertTimer);turnAlertTimer=null;}
@@ -917,7 +918,7 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
  const reason=isPaused()?'Game paused':s.phase==='finished'?'Game over':viewer!==active.id?'Waiting for your turn':'Unavailable in this phase or with current resources';
  const apply=(b:HTMLButtonElement,a:{enabled:boolean},why=reason)=>setAvailability(b,a,why);
  if(targetMode){
-  const description=document.createElement('p');description.textContent=specialTarget?(specialTarget.card==='upgrade'?'Choose your settlement to upgrade.':specialTarget.card==='missile'?'Choose any city for Missile.':specialTarget.card==='earthquake'?'Choose a land hex for Earthquake.':specialTarget.first?'Choose the second productive terrain hex.':'Choose the first productive terrain hex.'):targetMode==='pirate'?'Choose an open harbor. Its trade rate closes until the pirate moves again.':`Click or tap a highlighted ${targetMode} target on the board.`;targets.append(description);
+  const description=document.createElement('p');description.textContent=specialTarget?targetHint(specialTarget):targetMode==='pirate'?'Choose an open harbor. Its trade rate closes until the pirate moves again.':`Click or tap a highlighted ${targetMode} target on the board.`;targets.append(description);
   const cancel=button(targets,'Cancel selection',()=>{targetMode=null;specialTarget=null;render();});cancel.className='target-cancel';
   if(!legalTargets.length){const none=document.createElement('p');none.textContent='No legal targets are available.';targets.append(none);}
  }
@@ -995,7 +996,7 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
  if(s.offer?.proposer===viewer&&s.offer.targets.length>1){const note=document.createElement('p');note.className='trade-broadcast-status';note.textContent=`Offer sent to ${s.offer.targets.length} players · first valid acceptance wins.`;trade.append(note);}
  if(base.cancelOffer.enabled){const b=action(trade,'Cancel offer','end',()=>commit(applyEconomyCommand(s,{type:'cancel-offer',playerId:viewer,id:s.offer!.id}),`${viewer} cancelled a trade.`));apply(b,base.cancelOffer);}
  if(usesDevelopmentCards(s)){
-  const play=(card:Exclude<Development,'victory-point'>,extra:Partial<{resource:Resource;resources:Resource[];targetPlayerId:string;total:number}>= {})=>commit(applyEconomyCommand(s,{type:'play-card',playerId:viewer,card,...extra}),`${viewer} played ${DEVELOPMENT_LABELS[card]}.`);
+  const play=(card:Exclude<Development,'victory-point'>,extra:Partial<{fused:true;resource:Resource;resources:Resource[];targetPlayerId:string;total:number}>= {})=>commit(applyEconomyCommand(s,{type:'play-card',playerId:viewer,card,...extra}),`${viewer} played ${DEVELOPMENT_LABELS[card]}.`);
   const section=document.createElement('section');section.className='development-actions-inline';const heading=document.createElement('h2');heading.textContent='Development cards';const cardGrid=document.createElement('div');cardGrid.className='action-grid development-action-grid';section.append(heading,cardGrid);
   for(const [label,card,a] of [['Play Knight','knight',base.knight],['Play Road Building','road-building',base.roadBuilding]] as const){if(a.enabled){const b=developmentAction(cardGrid,label,card,()=>play(card));apply(b,a);}}
   if(base.monopoly.enabled){const box=document.createElement('div');box.className='development-effect';const resource=resourceChoice(box,'Choose Monopoly resource');const b=developmentAction(box,'Play Monopoly','monopoly',()=>play('monopoly',{resource:resource()}));apply(b,base.monopoly);box.querySelectorAll('fieldset').forEach(field=>field.disabled=!base.monopoly.enabled);section.append(box);}
@@ -1007,6 +1008,31 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
   for(const card of ['equalize-rich','equalize-poor'] as const)if(specialPlayable(card,'action')&&withinFour)developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>play(card));
   for(const card of ['swap-terrain','earthquake'] as const)if(specialPlayable(card,'action'))developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>{specialTarget={card,playerId:viewer,turn:s.turn};targetMode='robber';render();});
   for(const card of ['upgrade','missile'] as const)if(specialPlayable(card,'action')&&(card==='missile'?Object.values(s.buildings).some(b=>b.kind==='city'):actor.hand.grain>=1&&actor.hand.ore>=1&&actor.cities>0&&Object.values(s.buildings).some(b=>b.kind==='settlement'&&b.playerId===viewer)))developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>{specialTarget={card,playerId:viewer,turn:s.turn};targetMode='city';render();});
+  if(s.richmanDeckVersion===3&&specialPlayable('gem','action')){
+   const panel=()=>{const box=document.createElement('div');box.className='development-effect gem-panel';section.append(box);return box;};
+   const box=panel(),pick=resourceChoice(box,'宝石单用 · 自选一张');
+   developmentAction(box,'Play Gem','gem',()=>play('gem',{resource:pick()}));
+   const fuse=(parent:HTMLElement,card:keyof typeof FUSIONS,run:()=>void)=>{
+    const b=developmentAction(parent,'💎 '+FUSIONS[card],card,run);
+    b.dataset.fused='true';
+   };
+   if(base.roadBuilding.enabled)fuse(cardGrid,'road-building',()=>play('road-building',{fused:true}));
+   if(specialPlayable('invention','action')){
+    const choices=panel(),picks=Array.from({length:5},(_,i)=>resourceChoice(choices,'大发明 · 第'+(i+1)+'张'));
+    fuse(choices,'invention',()=>play('invention',{fused:true,resources:picks.map(p=>p())}));
+   }
+   for(const card of ['knight','swap-terrain','earthquake','upgrade','missile'] as const){
+    if(!specialPlayable(card,'action'))continue;
+    const draft:SpecialTarget={card,playerId:viewer,turn:s.turn,fused:true};
+    if(!specialIds(s,draft).length)continue;
+    const parent=card==='swap-terrain'?panel():cardGrid;
+    const mode=card==='swap-terrain'?select(parent,'换地方式',['只换数字','数字与资源','只换资源']):null;
+    fuse(parent,card,()=>{
+     if(mode)draft.swapMode=(['numbers','both','terrain'] as SwapMode[])[mode.selectedIndex];
+     specialTarget=draft;targetMode=card==='earthquake'?'settlement':card==='missile'?'city':'robber';render();
+    });
+   }
+  }
   if((s.richmanDeckVersion??1)===1&&specialPlayable('hibernate','action')){const box=document.createElement('div');box.className='development-effect';const chosen=playerSelect(box,'Choose player to hibernate',s.players.filter(p=>p.id!==viewer).map(p=>p.id));developmentAction(box,'Play Hibernate','hibernate',()=>play('hibernate',{targetPlayerId:chosen.value}));section.append(box);}
   if(specialPlayable('controlled-roll','roll')){const box=document.createElement('div');box.className='development-effect';const total=select(box,'Choose dice total',['2','3','4','5','9','10','11','12']);developmentAction(box,'Play Controlled Roll','controlled-roll',()=>play('controlled-roll',{total:Number(total.value)}));section.append(box);}
   if(s.pendingControlledRoll&&viewer===active.id){const hint=document.createElement('p');hint.textContent=`Controlled roll: ${s.pendingControlledRoll}. Press Roll dice to resolve.`;section.append(hint);}

@@ -8,7 +8,7 @@ test('the five resources and common actions have distinct local SVG paths',()=>{
  assert.deepEqual(Object.keys(RESOURCE_PATHS).sort(),['brick','grain','lumber','ore','wool']);
  assert.equal(new Set(Object.values(RESOURCE_PATHS)).size,5);assert.ok(DESERT_PATH.length>10);
  for(const name of ['dice','road','settlement','city','card','hand','trade','victory','end'] as const)assert.ok(ACTION_PATHS[name]);
- assert.deepEqual(Object.keys(DEVELOPMENT_PATHS).sort(),['controlled-roll','earthquake','equalize-poor','equalize-rich','hibernate','invention','knight','missile','monopoly','road-building','swap-terrain','upgrade','victory-point']);assert.equal(new Set(Object.values(DEVELOPMENT_PATHS)).size,13);
+ assert.deepEqual(Object.keys(DEVELOPMENT_PATHS).sort(),['controlled-roll','earthquake','equalize-poor','equalize-rich','gem','hibernate','invention','knight','missile','monopoly','road-building','swap-terrain','upgrade','victory-point']);assert.equal(new Set(Object.values(DEVELOPMENT_PATHS)).size,14);
 });
 test('desert uses a local SVG icon',()=>{
  class Element { attributes=new Map<string,string>();children:Element[]=[];className='';setAttribute(k:string,v:string){this.attributes.set(k,v);}append(...items:Element[]){this.children.push(...items);} }

@@ -6,7 +6,7 @@ Product Owner approval: 2026-12-11, amended 2026-12-19 by D059/D060. Architect c
 
 `richmanCards` is an independent, opt-in Classic rule alongside Harbor Ships and Catch-up. It is selected before a match, retained in complete restart settings and room setup, and included in authoritative state and recovery. Harbor Co-op does not use development cards. Existing Classic games without the option keep their original deck.
 
-## Current deck: version 2, exactly 25 cards
+## Version 3 deck with 25 cards (D067, 2026-12-27)
 
 | Card | Count |
 | --- | ---: |
@@ -20,14 +20,18 @@ Product Owner approval: 2026-12-11, amended 2026-12-19 by D059/D060. Architect c
 | Controlled Roll / 遥控骰子 | 1 |
 | Road Building | 2 |
 | Invention | 2 |
-| Victory Point | 2 |
-| Knight | 11 |
+| Gem / 宝石 | 3 |
+| Knight | 10 |
 
-The purchase price remains one wool, one grain and one ore. Cards bought during the current turn cannot be played, and only one non-VP development card may be played per own turn. Except for Controlled Roll, action cards retain their existing roll-or-action timing. VP cards retain ordinary hidden-score behavior. The concise Chinese hover descriptions omit the repeated cooldown and one-per-turn wording without changing enforcement.
+The purchase price remains one wool, one grain and one ore. Cards bought during the current turn cannot be played, and only one non-VP development card may be played per own turn. Except for Controlled Roll, action cards retain their existing roll-or-action timing. There are no VP cards in this deck. The concise Chinese hover descriptions omit the repeated cooldown and one-per-turn wording without changing enforcement.
 
-New matches record `richmanDeckVersion: 2`. A missing version identifies archived version 1, which retains twelve Knights, Hibernate and its original eleven-type catalogue instead of Upgrade and Missile. Recovery preserves existing private cards and deck order; it never silently replaces cards or reshuffles. A restart uses the current deck. Recovery rejects cards and pending effects incompatible with the recorded mode/version.
+New matches record `richmanDeckVersion: 3`. Version 2 retains 11 Knights, 2 Victory Points, no Gems and its old Missile compensation. A missing version identifies archived version 1, which retains twelve Knights, Hibernate and its original eleven-type catalogue instead of Upgrade and Missile. Recovery preserves existing private cards and deck order; it never silently replaces cards or reshuffles. A restart uses the current deck. Recovery rejects cards and pending effects incompatible with the recorded mode/version.
 
-## Card effects
+## Gem combinations
+
+A Gem can claim one chosen bank resource or combine with one eligible older card. Both must predate this turn. A combination consumes both cards together as the turn's single play. Knight moves the robber to a different productive tile, takes all opponents' resources of that tile's type, then uses ordinary theft among eligible neighbors still holding cards. It adds one Knight. Road Building grants up to four roads. Invention grants five freely chosen resources with repeats. Swap Terrain can exchange resources, number tokens or both, even if high numbers become adjacent. Earthquake affects all land tiles touching one vertex, including coastal vertices, and compensates each road once. Upgrade converts all owned settlements around one hex together at one grain and one ore each, requiring sufficient city pieces. Missile becomes a nuclear strike that destroys one settlement without compensation or one city for two grain and two ore to its owner. Ships are ineligible. Roads stay in place and Longest Road is recalculated. No other combinations are available.
+
+## Ordinary card effects
 
 ### Equalize Rich and Equalize Poor
 
@@ -35,7 +39,7 @@ Both require the caster's resource-hand count to be no more than four below the 
 
 Equalize Rich randomly grants bank resources to every player until each reaches the frozen maximum. Equalize Poor randomly discards resources from every player until each reaches the frozen minimum. The caster is included. The Product Owner explicitly selected random grants and random discards; neither effect opens a player resource-selection prompt. All transfers use the unlimited-bank ledger and authoritative randomness.
 
-### Monopoly, Road Building, Invention, Victory Point, Knight
+### Monopoly, Road Building, Invention, Knight
 
 Their existing effects remain unchanged. Only their quantities differ in this optional deck.
 
@@ -53,13 +57,13 @@ Choose one of your own settlements and pay one grain plus one ore in addition to
 
 ### Missile
 
-Choose any city on the board, including your own if desired. Replace it with a settlement of the same owner and immediately give that owner one grain plus two ore from the unlimited bank. Return the city piece to its owner. No extra resource cost is charged to the caster.
+Choose any city on the board, including your own if desired. Replace it with a settlement of the same owner and immediately give that owner one grain plus one ore from the unlimited bank. Return the city piece to its owner. No extra resource cost is charged to the caster.
 
 The Product Owner explicitly confirmed that a target remains legal when its owner has no settlement pieces left: Missile may temporarily leave more than five settlements on the board. Available settlement supply stays nonnegative and equals `max(0, 5 - owned settlements on the board)`. Both later Upgrade cards and ordinary city construction recalculate this supply, so reducing six settlements to five still leaves zero available, while reducing five to four restores one. Normal fresh settlement construction cannot exceed its supply. Victory points and production follow the resulting settlement; roads and ports retain their existing positions and ownership.
 
 ### Hibernate (archived version 1 only)
 
-Hibernate is neither dealt nor playable in new version 2 matches. The following behavior is retained only so existing version 1 games and pending effects can finish without changing players' owned cards.
+Hibernate is neither dealt nor playable in versions 2 and 3. The following behavior is retained only so existing version 1 games and pending effects can finish without changing players' owned cards.
 
 Choose another player. Their next turn still includes a normal roll, ordinary resource production and applicable Catch-up, but they cannot use development cards before rolling or perform optional actions afterward. Once mandatory roll consequences are complete, automatically end that turn exactly once. Other players' required discard actions remain available.
 

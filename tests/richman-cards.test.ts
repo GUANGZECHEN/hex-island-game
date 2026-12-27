@@ -13,7 +13,7 @@ function game(card?:Development):GameState {
 const play=(s:GameState,card:Exclude<Development,'victory-point'>,extra:object={})=>applyEconomyCommand(s,{type:'play-card',playerId:'a',card,...extra},()=>0);
 const size=(s:GameState)=>s.players.map(p=>RESOURCES.reduce((n,r)=>n+p.hand[r],0));
 test('optional deck and disabled cards',()=>{
- const s=game();assert.equal(s.deck.length,25);assert.equal(s.deck.filter(c=>c==='knight').length,11);
+ const s=game();assert.equal(s.deck.length,25);assert.equal(s.deck.filter(c=>c==='knight').length,10);assert.equal(s.deck.filter(c=>c==='gem').length,3);assert.ok(!s.deck.includes('victory-point'));
  for(const c of ['monopoly','equalize-rich','equalize-poor','swap-terrain','earthquake','controlled-roll','upgrade','missile'])assert.equal(s.deck.filter(x=>x===c).length,1);
  const classic=createGame(7,['a','b']);assert.equal(classic.deck.filter(c=>c==='knight').length,14);
  s.rules!.richmanCards=false;for(const card of ['equalize-rich','equalize-poor','swap-terrain','earthquake','hibernate','controlled-roll'] as const){s.players[0].cards=[{type:card,boughtTurn:1}];assert.throws(()=>play(s,card,{hexId:s.board.hexes[0].hexId}));}

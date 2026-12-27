@@ -14,12 +14,13 @@ import { createIslandBoard as fixtureGeometry } from './game/board/geometry.ts';
 import {projectState as fixtureProject,projectSpectatorState as fixtureSpectator} from './game/network/authority.ts';
 import {applyEconomyCommand as fixtureEconomy} from './game/rules/economy.ts';
 (window as any).__richmanFixture={
- load(card:Development){
+ load(card:Development,fused=false){
   clearBotTimer();clearSupplement();boardRenderer?.clearRoll();clearDevelopmentQueue();remote=null;projection=null;networkRevision=0;localBotIds.clear();
   localUndoState=null;pendingLocalUndo=null;targetMode=null;specialTarget=null;localPaused=false;localActionDeadlines.clear();
   const s=createGame(24680,['Player 1','Player 2','Player 3'],()=>0,{rules:{catchUp:false,ships:false,richmanCards:true}});
   if(card==='hibernate')s.richmanDeckVersion=1;
   s.currentSeat=0;s.turn=10;s.phase=card==='controlled-roll'?'roll':'action';s.playedDevelopment=false;s.players[0].cards=[{type:card,boughtTurn:0}];
+  if(fused)s.players[0].cards.push({type:'gem',boughtTurn:0});
   if(card==='upgrade'||card==='missile'){const vertex=fixtureGeometry(s.board.layout,s.board.version).hexes[0].vertexIds[0];s.buildings[vertex]={playerId:card==='upgrade'?'Player 1':'Player 2',kind:card==='upgrade'?'settlement':'city'};s.players[0].hand.grain=2;s.players[0].hand.ore=2;}
   if(card==='earthquake'){const h=fixtureGeometry(s.board.layout,s.board.version).hexes[0];s.roads[h.edgeIds[0]]='Player 1';s.players[0].roads--;}
   state=s;viewer='Player 1';activeLocalRoom=createLocalRoomSettings(24680,3,0,'classic',{catchUp:false,ships:false,richmanCards:true});
@@ -77,11 +78,24 @@ try{
  await page.locator('#local-restart').click();assert.equal(await page.locator('#local-map-draft-richman').isChecked(),true);await page.locator('#local-map-cancel').click();
  await capture('setup-desktop');
  const bank=page.locator('#development-bank');assert.equal(await bank.locator('.development-bank-tile').count(),12);
- for(const card of ['equalize-rich','equalize-poor','swap-terrain','earthquake','controlled-roll','upgrade','missile']){
+ for(const card of ['gem','equalize-rich','equalize-poor','swap-terrain','earthquake','controlled-roll','upgrade','missile']){
   await page.evaluate(card=>window.__richmanFixture.load(card),card);
   await page.waitForFunction(card=>{const image=document.querySelector('#cards .development-art[data-development-icon="'+card+'"] img');return image&&image.complete&&image.naturalWidth>0;},card,{timeout:15000});
  }
  await capture('new-card-art');
+ for(const card of ['knight','invention','earthquake','upgrade','missile','swap-terrain']){
+  await page.evaluate(card=>window.__richmanFixture.load(card,true),card);
+  await page.locator('#actions button[data-fused="true"]').click();
+  if(card!=='invention')await clickBoardTarget(page);
+  if(card==='swap-terrain')await clickBoardTarget(page);
+  const after=(await page.evaluate(()=>window.__richmanFixture.read())).state;
+  assert.deepEqual(after.playedCards,['gem',card]);assert.equal(after.lastDevelopmentEffect.fused,true);
+  if(card==='knight')assert.equal(after.players[0].knights,1);
+  if(card==='invention')assert.equal(after.players[0].hand.lumber,5);
+  if(card==='missile')assert.equal(Object.keys(after.buildings).length,0);
+  if(card==='swap-terrain')assert.equal(after.lastDevelopmentEffect.swapMode,'numbers');
+ }
+
  for(const card of ['upgrade','missile']){await page.evaluate(card=>window.__richmanFixture.load(card),card);const before=(await page.evaluate(()=>window.__richmanFixture.read())).state;const vertex=Object.keys(before.buildings)[0];await page.getByRole('button',{name:card==='upgrade'?'Play Upgrade':'Play Missile',exact:true}).click();await clickBoardTarget(page,vertex);const after=(await page.evaluate(()=>window.__richmanFixture.read())).state;assert.equal(after.buildings[vertex].kind,card==='upgrade'?'city':'settlement');assert.equal(after.lastDevelopmentEffect.card,card);}
 
  await page.evaluate(()=>window.__richmanFixture.load('swap-terrain'));

@@ -3,6 +3,7 @@ import type { Development } from '../rules/state.ts';
 // Face artwork is presentation-only. The SVG fallback keeps owned cards and
 // action buttons usable while local production assets load or if one fails.
 const developmentArt = {
+  gem: new URL('../../assets/tabletop/dev-gem.svg', import.meta.url).href,
   knight: new URL('../../assets/tabletop/dev-knight.webp', import.meta.url).href,
   monopoly: new URL('../../assets/tabletop/dev-monopoly.webp', import.meta.url).href,
   'road-building': new URL('../../assets/tabletop/dev-road-building.webp', import.meta.url).href,

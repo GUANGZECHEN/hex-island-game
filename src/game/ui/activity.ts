@@ -1,10 +1,11 @@
+import { canFuse, FUSIONS } from '../rules/gem.ts';
 import { DEVELOPMENT_LABELS } from './icons.ts';
 import type { Development, DevelopmentPlayEffect } from '../rules/state.ts';
 
 export function playedDevelopment(message:string):Development|null {
  if(/^.+ 使用了冬眠卡：.+ 将在下一回合冬眠。$/.test(message))return 'hibernate';
  let found:Development|null=null,first=Infinity;
- for(const [card,label] of Object.entries(DEVELOPMENT_LABELS) as [Development,string][])if(card!=='victory-point')for(const name of [label.toLowerCase(),card.replaceAll('-',' ')]){const match=new RegExp(` played ${name}(?:[.:]| with | targeting |$)`).exec(message.toLowerCase());if(match&&match.index<first){first=match.index;found=card;}}
+ for(const [card,label] of Object.entries(DEVELOPMENT_LABELS) as [Development,string][])if(card!=='victory-point')for(const name of [label.toLowerCase(),card.replaceAll('-',' ')]){const match=new RegExp(` played ${name}(?:[.:]| with | targeting |\\s[+] gem|$)`).exec(message.toLowerCase());if(match&&match.index<first){first=match.index;found=card;}}
  return found;
 }
 
@@ -52,7 +53,7 @@ export function derivePublicActivity(previous:PublicActivityState|null,next:Publ
     const effect=next.lastDevelopmentEffect;
     if(card!=='hibernate' && effect && effect.sequence>(previous.lastDevelopmentEffect?.sequence??0) && effect.card===card && effect.playerId===actorId){
       const detail=effect.resource ? ` with ${effect.resource}` : effect.targetPlayerId ? ` targeting ${label(next,effect.targetPlayerId)}` : '';
-      return `${label(next,effect.playerId)} played ${DEVELOPMENT_LABELS[effect.card]}${detail}.`;
+      return `${label(next,effect.playerId)} played ${DEVELOPMENT_LABELS[effect.card]}${detail}${effect.fused&&canFuse(effect.card)?' + Gem · '+FUSIONS[effect.card]:''}.`;
     }
     if(card==='hibernate'){
       const previousMarks=previous.sleepMarks??{}, nextMarks=next.sleepMarks??{};

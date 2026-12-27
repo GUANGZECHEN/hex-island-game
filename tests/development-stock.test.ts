@@ -7,12 +7,12 @@ import { HostAuthority, projectState, projectSpectatorState } from '../src/game/
 
 test('catalogue has fixed Classic and Richman types independent of deck composition',()=>{
  assert.deepEqual(developmentTypes(),['knight','road-building','invention','monopoly','victory-point']);
- assert.deepEqual(developmentTypes(true),[...developmentTypes(),'equalize-rich','equalize-poor','swap-terrain','earthquake','controlled-roll','upgrade','missile']);
+ assert.deepEqual(developmentTypes(true),['knight','gem','road-building','invention','monopoly','equalize-rich','equalize-poor','swap-terrain','earthquake','controlled-roll','upgrade','missile']);
  assert.deepEqual(developmentCardCounts(),{knight:14,'road-building':2,invention:2,monopoly:2,'victory-point':5});
- assert.deepEqual(developmentCardCounts(true),{knight:11,'road-building':2,invention:2,'victory-point':2,monopoly:1,'equalize-rich':1,'equalize-poor':1,'swap-terrain':1,earthquake:1,hibernate:0,'controlled-roll':1,upgrade:1,missile:1});
+ assert.deepEqual(developmentCardCounts(true),{knight:10,gem:3,'road-building':2,invention:2,'victory-point':0,monopoly:1,'equalize-rich':1,'equalize-poor':1,'swap-terrain':1,earthquake:1,hibernate:0,'controlled-roll':1,upgrade:1,missile:1});
  const classicDeck=developmentDeck(),richmanDeck=developmentDeck(true);
  assert.ok(classicDeck.slice(0,14).every(card=>card==='knight'));assert.deepEqual(classicDeck.slice(14,20),['monopoly','monopoly','road-building','road-building','invention','invention']);
- assert.ok(richmanDeck.slice(0,11).every(card=>card==='knight'));assert.deepEqual(richmanDeck.slice(11,18),['road-building','road-building','invention','invention','victory-point','victory-point','monopoly']);
+ assert.ok(richmanDeck.slice(0,10).every(card=>card==='knight'));assert.deepEqual(richmanDeck.slice(10,18),['gem','gem','gem','road-building','road-building','invention','invention','monopoly']);
 });
 
 test('different purchased cards are indistinguishable to other players and spectators',()=>{

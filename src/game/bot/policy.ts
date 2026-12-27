@@ -1,4 +1,4 @@
-import { controlledTotal, earthquakeHex, terrainSwap } from './richman.ts';
+import { controlledTotal, gemPlay, earthquakeHex, terrainSwap } from './richman.ts';
 import { effectiveTurnActor } from '../rules/turn.ts';
 import { chooseHarborBot } from './harbor.ts';
 import type { HarborCommand } from '../rules/harbor.ts';
@@ -59,6 +59,7 @@ export function chooseBotCommand(state:GameState,botId:string):BotCommand|null {
  if(publicVictoryPoints(state,botId)+player.cards.filter(card=>card.type==='victory-point').length>=10)return {type:'claim-victory',playerId:botId};
 
  if(state.rules?.richmanCards&&!state.playedDevelopment){
+  const combination=gemPlay(state,botId);if(combination)return combination;
   const has=(type:string)=>player.cards.some(c=>c.type===type&&c.boughtTurn<state.turn);
   const sizes=state.players.map(p=>Object.values(p.hand).reduce((a,b)=>a+b,0)),own=Object.values(player.hand).reduce((a,b)=>a+b,0);
   const max=Math.max(...sizes),min=Math.min(...sizes),otherSizes=sizes.filter((_,i)=>state.players[i].id!==botId);

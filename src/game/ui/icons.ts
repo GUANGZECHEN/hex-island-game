@@ -44,7 +44,7 @@ export const DEVELOPMENT_LABELS: Readonly<Record<Development,string>> = {
   'road-building':'Road Building',
   invention:'Invention',
   monopoly:'Monopoly',
-  'victory-point':'Victory Point',
+  gem:'Gem', 'victory-point':'Victory Point',
   'equalize-rich':'Equalize Rich', 'equalize-poor':'Equalize Poor', 'swap-terrain':'Swap Terrain', earthquake:'Earthquake', upgrade:'Upgrade', missile:'Missile', hibernate:'Hibernate', 'controlled-roll':'Controlled Roll',
 };
 export const DEVELOPMENT_PATHS: Readonly<Record<Development,string>> = {
@@ -52,12 +52,13 @@ export const DEVELOPMENT_PATHS: Readonly<Record<Development,string>> = {
   'road-building':ACTION_PATHS.road,
   invention:'M9 18h6m-5 3h4m-6-9a4 4 0 1 1 8 0c0 2-2 3-2 5h-4c0-2-2-3-2-5Z',
   monopoly:'M4 8l4 4 4-7 4 7 4-4-2 11H6L4 8Z',
-  'victory-point':ACTION_PATHS.victory,
+  gem:'M3 9l5-6h8l5 6-9 12L3 9h18M8 3l-1 6 5 12 5-12-1-6M7 9l5-6 5 6', 'victory-point':ACTION_PATHS.victory,
   'equalize-rich':'M3 18h18M6 15V9m6 6V5m6 10v-4', 'equalize-poor':'M3 18h18M6 15v-3m6 3V9m6 6V5', 'swap-terrain':'M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4', earthquake:'M4 20 9 5l3 6 3-4 5 13M3 20h18', upgrade:'M4 20h16M6 20V10l6-6 6 6v10M12 15V8m-3 3 3-3 3 3', missile:'M12 3c4 3 5 7 4 11l-4 3-4-3C7 10 8 6 12 3ZM9 17l-2 4m8-4 2 4M12 8v3', hibernate:'M5 17V8m0 6h14v3M8 14v-4h5a6 6 0 0 1 6 4M16 5h5l-5 4h5', 'controlled-roll':ACTION_PATHS.dice,
 };
 
-export function developmentHelp(card:Development, pirate=false, coop=false):string {
+export function developmentHelp(card:Development, pirate=false, coop=false,gems=false):string {
  const effects:Record<Development,string> = {
+  gem:'单独使用可自选1张资源。也可与骑士、道路建设、发明、换地、地震、升级或飞弹同时打出，消耗两张牌，发动强化效果。',
   knight: pirate ? '将海盗移到另一个港口；该港口的贸易比率关闭。' : coop ? '将盗贼移到另一个六边形。' : '移动盗贼，选择一名符合条件的对手并随机窃取其一张资源牌。',
   'road-building':'免费建造最多两条道路。',
   invention:'从银行选择任意两张资源牌（可相同）。',
@@ -67,17 +68,25 @@ export function developmentHelp(card:Development, pirate=false, coop=false):stri
   'swap-terrain':'永久交换两个产资源地块的资源类型；数字和棋子保持原位。',
   earthquake:'选择一个陆地六边形，摧毁其边界上的全部道路；每条被摧毁的道路向其所有者返还一张随机木材或砖块。',
   upgrade:'支付1张小麦和1张矿石，选择自己的一个村庄，将其升级为城市；须有可用城市棋子。',
-  missile:'选择任意一个城市（包括自己的），将其变为该城市所有者的村庄；该玩家立即获得1张小麦和2张矿石。即使村庄棋子不足也可执行。',
+  missile:gems?'选择任意城市降为村庄，所有者获得1张小麦和1张矿石，允许暂时超出村庄上限。':'选择任意一个城市（包括自己的），将其变为该城市所有者的村庄；该玩家立即获得1张小麦和2张矿石。即使村庄棋子不足也可执行。',
   hibernate:'选择另一名玩家：其下一回合仍正常掷骰并结算产出，但随后跳过行动。若掷出7，仍按通常规则弃牌；由施放者选择盗贼目的地，系统从该地合法目标中随机选择一名受害者，并将随机1张资源牌交给冬眠玩家。',
   'controlled-roll':'在你掷骰前，选择2、3、4、5、9、10、11或12；随后按所选总点数完成掷骰。',
   'victory-point':coop ? '隐藏的1点胜利点；合作模式的胜利由订单完成情况决定。' : '隐藏的1点胜利点；你在自己的回合宣告胜利时计入。',
  };
- return effects[card] + (card==='victory-point' ? '' : card==='controlled-roll' ? '只能在自己的掷骰前使用。' : '只能在自己的掷骰或行动阶段使用。');
+ const boosts:Partial<Record<Development,string>>={
+  knight:'移动盗贼至其他产资源地块，收走所有对手的该类资源，再从该地一名有牌的对手处随机偷1张。骑士数加1。',
+  'road-building':'免费修建最多4条道路。',invention:'自选5张资源，可重复。',
+  'swap-terrain':'任选两个产资源地块，可交换数字、资源或两者。允许6和8相邻。',
+  earthquake:'选一个顶点，震毁相邻所有陆地上的道路，每条路只赔偿一次。',
+  upgrade:'选择一块地，每座己方村庄支付1麦1矿，必须一次全部升级并有足够城市棋子。',
+  missile:'核弹彻底摧毁一座建筑。村庄无赔偿，城市赔偿2麦2矿。道路保留。',
+ };
+ return effects[card] + (gems&&boosts[card]?' 💎 '+boosts[card]:'') + (card==='victory-point' ? '' : card==='controlled-roll' ? '只能在自己的掷骰前使用。' : '只能在自己的掷骰或行动阶段使用。');
 }
 let helpId=0;
 if(typeof window!=='undefined'){const clearHelp=()=>document.querySelectorAll('.development-tooltip').forEach(node=>node.remove());window.addEventListener('resize',clearHelp);window.addEventListener('scroll',clearHelp,true);}
-export function attachDevelopmentHelp(element:HTMLElement,card:Development,pirate=false,coop=false) {
- const help=document.createElement('span');help.className='development-tooltip';help.id=`development-help-${++helpId}`;help.setAttribute('role','tooltip');help.textContent=developmentHelp(card,pirate,coop);
+export function attachDevelopmentHelp(element:HTMLElement,card:Development,pirate=false,coop=false,gems=false) {
+ const help=document.createElement('span');help.className='development-tooltip';help.id=`development-help-${++helpId}`;help.setAttribute('role','tooltip');help.textContent=developmentHelp(card,pirate,coop,gems);
  element.classList.add('has-development-help');element.setAttribute('aria-describedby',help.id);
  if(element.tagName!=='BUTTON')element.tabIndex=0;
  const place=()=>{if(!window.matchMedia('(min-width:1101px)').matches)return;document.querySelectorAll('.development-tooltip').forEach(node=>node.remove());document.body.append(help);const rect=element.getBoundingClientRect();const width=Math.min(260,window.innerWidth-16);help.style.width=`${width}px`;help.style.left=`${Math.max(8,Math.min(window.innerWidth-width-8,rect.right-width))}px`;help.style.maxHeight=`${Math.max(0,window.innerHeight-16)}px`;help.style.overflowY='auto';const height=help.getBoundingClientRect().height;const preferred=rect.top>=height+8?rect.top-height-8:rect.bottom+8;help.style.top=`${Math.max(8,Math.min(window.innerHeight-height-8,preferred))}px`;help.dataset.placement='below';};
@@ -92,14 +101,14 @@ export function icon(path:string, className='icon'):SVGSVGElement {
 export function resourceIcon(resource:Resource, paths:Readonly<Record<Resource,string>>=RESOURCE_PATHS):SVGSVGElement {const svg=icon(paths[resource],`icon resource-icon resource-${resource}`);svg.setAttribute('data-resource-icon',resource);return svg;}
 export function desertIcon():SVGSVGElement {const svg=icon(DESERT_PATH,'icon desert-icon');svg.setAttribute('data-terrain-icon','desert');return svg;}
 export function developmentIcon(card:Development):SVGSVGElement {const svg=icon(DEVELOPMENT_PATHS[card],`icon development-icon development-${card}`);svg.setAttribute('data-development-icon',card);return svg;}
-export function developmentChip(card:Development,count:number,newCount=0,pirate=false,coop=false):HTMLElement {
+export function developmentChip(card:Development,count:number,newCount=0,pirate=false,coop=false,gems=false):HTMLElement {
   const chip=document.createElement('span');chip.className='development-chip';chip.setAttribute('role','img');
   const accessibleLabel=`${DEVELOPMENT_LABELS[card]}: ${count}${newCount?`, ${newCount} new this turn`:''}`;chip.setAttribute('aria-label',accessibleLabel);chip.title=accessibleLabel;
   const number=document.createElement('span');number.className='development-count';number.textContent=String(count);
   const label=document.createElement('span');label.className='development-card-label';label.textContent=DEVELOPMENT_LABELS[card];
   chip.append(illustratedDevelopmentIcon(card,developmentIcon(card)),number);
   if(newCount){const badge=document.createElement('span');badge.className='development-new';badge.textContent=newCount===count?'new':`${newCount} new`;chip.append(badge);}
-  chip.append(label);attachDevelopmentHelp(chip,card,pirate,coop);
+  chip.append(label);attachDevelopmentHelp(chip,card,pirate,coop,gems);
   return chip;
 }
 export function resourceChip(resource:Resource,count:number|'∞'):HTMLElement {

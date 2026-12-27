@@ -1748,3 +1748,14 @@ html.invite-entry body.room-table.room-configuring #room-reconnect{display:none!
 #local-map-draft-preview .island-board{min-width:0;max-width:100%}
 .local-map-dialog-actions{display:flex;gap:.5rem;justify-content:flex-end;flex-wrap:wrap}
 @media(max-width:420px){#local-map-dialog{width:96vw;padding:.65rem}.local-map-dialog-actions button{flex:1 1 auto}}
+
+.development-action-button[data-fused="true"] {
+ background:linear-gradient(155deg,#f3fdff,#d5e7ff 62%,#eadfff);
+ color:#283e78;
+ border-color:#7096ca;
+}
+.development-actions-inline .gem-panel {
+ background:#f3f8ff;
+ border-color:#acc1dd;
+}
+.gem-panel select { max-width:100% }

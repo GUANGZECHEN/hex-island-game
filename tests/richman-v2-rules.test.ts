@@ -7,11 +7,12 @@ import {applyEconomyCommand} from '../src/game/rules/economy.ts';
 import {createIslandBoard} from '../src/game/board/geometry.ts';
 
 test('versioned richman decks preserve legacy and define v2',()=>{
- const deck=developmentDeck(true);assert.equal(deck.length,25);assert.equal(deck.filter(c=>c==='knight').length,11);assert.ok(!deck.includes('hibernate'));assert.ok(deck.includes('missile')&&deck.includes('upgrade'));
+ const deck=developmentDeck(true,2);assert.equal(deck.length,25);assert.equal(deck.filter(c=>c==='knight').length,11);assert.ok(!deck.includes('hibernate'));assert.ok(deck.includes('missile')&&deck.includes('upgrade'));
  const legacy=developmentDeck(true,1);assert.equal(legacy.length,25);assert.equal(legacy.filter(c=>c==='knight').length,12);assert.ok(legacy.includes('hibernate'));
 });
 test('missile over cap and upgrade keep settlement supply nonnegative',()=>{
  const s=createGame(7,['a','b','c'],undefined,{rules:{catchUp:false,ships:false,richmanCards:true}});s.currentSeat=0;s.turn=3;s.phase='action';
+ s.richmanDeckVersion=2;s.deck=developmentDeck(true,2);
  const vertices=createIslandBoard(s.board.layout,s.board.version).vertices.slice(0,6).map(v=>v.id);
  for(const v of vertices.slice(0,5))s.buildings[v]={playerId:'b',kind:'settlement'};s.buildings[vertices[5]]={playerId:'b',kind:'city'};s.players[1].settlements=0;s.players[1].cities=3;s.players[0].cards=[{type:'missile',boughtTurn:1}];
  const after=applyEconomyCommand(s,{type:'play-card',playerId:'a',card:'missile',vertexId:vertices[5]});assert.equal(after.players[1].settlements,0);assert.equal(after.players[1].cities,4);assert.equal(after.players[1].hand.grain,1);assert.equal(after.players[1].hand.ore,2);assert.equal(after.lastDevelopmentEffect?.targetPlayerId,'b');assert.equal(s.buildings[vertices[5]].kind,'city');

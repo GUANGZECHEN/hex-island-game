@@ -23,7 +23,7 @@ const fields: Record<string,string[]> = {
  'place-settlement':['vertexId'],'place-city':['vertexId'],'place-road':['edgeId'],undo:[],roll:[],discard:['cards'],'move-robber':['hexId'],'move-pirate':['edgeId'],steal:['victimId'],'end-turn':[],
  'build-road':['edgeId'],'build-settlement':['vertexId'],'build-city':['vertexId'],'build-ship':['vertexId'],'bank-trade':['give','receive','rate'],
  offer:['id','targets','give','receive'],'cancel-offer':['id'],'accept-offer':['id'],'reject-offer':['id'],'buy-card':[],
- 'play-card':['card','resources','resource','hexIds','hexId','vertexId','targetPlayerId','total'],'free-road':['edgeId'],'stop-free-roads':[],'claim-victory':[]
+ 'play-card':['card','fused','swapMode','resources','resource','hexIds','hexId','vertexId','targetPlayerId','total'],'free-road':['edgeId'],'stop-free-roads':[],'claim-victory':[]
 };
 /** Public state is shared with every player and spectator; private trade details remain viewer-scoped. */
 function publicProjection(state:GameState, viewer?:string, tradeSummary:PublicTradeSummary|null=null, undoPlayerId:string|null=null) {
