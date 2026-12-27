@@ -130,3 +130,7 @@ The Product Owner increased initial house-placement thinking time to 90 seconds.
 ## Stable interface during ordinary actions (2026-12-12)
 
 Dice rolls and other ordinary state updates must preserve unchanged resource icons, card artwork, player panels and controls rather than recreate the whole visible interface. Update changed counters, text, availability and legally changed pieces in place. Retained controls must use the latest game state and valid action handlers; preserve applicable keyboard focus, input selections, scroll positions and accessible card help. New games, mode changes and changes to the actual displayed items may replace their affected elements. This extends the existing board and camera stability requirement to the surrounding interface without changing game rules, authority, timers or mobile layout.
+
+## Classic random map balance (2026-12-27)
+
+Classic Random map uses Balanced by default. The host or local player may choose Competitive for tighter opening limits or Random for the original shuffle. Evaluate the actual participating seats, including local bots and excluding spectators. Standard supports 2–4 seats, the other four layouts support 2–6. A lone host can prepare for two seats. Refresh automatically selected balanced maps if the seat count, layout or ship rules change before starting. Preserve fixed and manually entered seeds, existing saves, Harbor Co-op, and the original generator. Only the host publishes the selected seed.

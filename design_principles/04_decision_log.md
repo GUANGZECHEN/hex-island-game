@@ -316,3 +316,7 @@ D064: The Product Owner clarified D063. Replace the tied wheat sheaf with the G2
 ## 2026-12-20: Card notice before board animation
 
 D065: The Product Owner requested that each card notice finish before its board effect starts. The desktop presentation holds the previous board during the notice and fade, starts the effect after removal, and finishes that effect before showing the next queued notice. This amends D060. Preserve rule timing, mobile layout, reduced motion and cancellation on reset, renderer changes and reconnect baselines. Architect classification: complex.
+
+## 2026-12-27: Player-count-aware random map selection
+
+D066: The Product Owner approved background screening for Classic random maps, explicitly including variable player counts. Simulate the two-pass snake for the actual seats and screen resources, compatible opening locations, port access and nearby expansion. Precompute up to five seeds with the current settings. Keep rolls, cards, starting seat, saved maps and the network protocol unchanged. See docs/game/MAP_BALANCE.md for the initial tuning and limitations. Architect classification: complex.
