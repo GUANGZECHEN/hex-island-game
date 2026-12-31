@@ -11,7 +11,7 @@ import {createIslandBoard as effectGeometry} from './game/board/geometry.ts';
 (window as any).__effectsFixture={
  async play(card:Development){
   clearDevelopmentQueue();remote=null;projection=null;localBotIds.clear();
-  const s=createGame(24680,['Player 1','Player 2','Player 3'],()=>0,{rules:{catchUp:false,ships:false,richmanCards:true}});s.currentSeat=0;s.turn=10;s.phase='action';s.players[0].cards=[{type:card,boughtTurn:0}];
+  const s=createGame(24680,['Player 1','Player 2','Player 3'],()=>0,{rules:{catchUp:false,ships:false,richmanCards:true}});s.currentSeat=0;s.turn=10;s.phase='action';if(card==='upgrade')s.richmanDeckVersion=3;s.players[0].cards=[{type:card,boughtTurn:0}];
   const geometry=effectGeometry(s.board.layout,s.board.version);const hex=geometry.hexes[0];const vertex=hex.vertexIds[0];
   if(card==='earthquake'){for(const edge of hex.edgeIds.slice(0,2))s.roads[edge]='Player 2';}
   if(card==='upgrade'||card==='missile'){s.buildings[vertex]={playerId:card==='upgrade'?'Player 1':'Player 2',kind:card==='upgrade'?'settlement':'city'};s.players[0].hand.grain=1;s.players[0].hand.ore=1;}

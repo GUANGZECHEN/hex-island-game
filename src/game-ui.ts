@@ -378,7 +378,7 @@ function counts(parent:HTMLElement,label:string,max?:Hand,onChange:()=>void=()=>
  parent.append(field);return ()=>({...values});
 }
 function developmentAction(parent:HTMLElement,label:string,card:Exclude<Development,'victory-point'>,run:()=>void){
- const b=button(parent,'',run);b.className=`action-button development-action-button development-${card}`;b.dataset.development=card;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);b.append(illustratedDevelopmentIcon(card,developmentIcon(card)),text);attachDevelopmentHelp(b,card,!!state&&usesHarborPirate(state),!!state&&isHarbor(state),state?.richmanDeckVersion===3);return b;
+ const b=button(parent,'',run);b.className=`action-button development-action-button development-${card}`;b.dataset.development=card;const text=document.createElement('span');text.className='action-label';setCompactActionLabel(b,text,label);b.append(illustratedDevelopmentIcon(card,developmentIcon(card)),text);attachDevelopmentHelp(b,card,!!state&&usesHarborPirate(state),!!state&&isHarbor(state),state?.richmanDeckVersion??1);return b;
 }
 function renderDevelopmentCards(parent:HTMLElement,cards:GameState['players'][number]['cards'],turn:number){
  const pirate=!!state&&usesHarborPirate(state),coop=!!state&&isHarbor(state);
@@ -387,8 +387,8 @@ function renderDevelopmentCards(parent:HTMLElement,cards:GameState['players'][nu
   const owned=cards.filter(card=>card.type===type),existing=parent.querySelector<HTMLElement>(`[data-card-type="${type}"]`);
   if(!owned.length){existing?.remove();continue;}
   let chip=existing;
-  if(!chip||chip.dataset.helpMode!==mode){const replacement=developmentChip(type,owned.length,owned.filter(card=>card.boughtTurn===turn).length,pirate,coop,state?.richmanDeckVersion===3);replacement.dataset.cardType=type;replacement.dataset.helpMode=mode;if(chip)chip.replaceWith(replacement);else parent.append(replacement);chip=replacement;}
-  const newCount=owned.filter(card=>card.boughtTurn===turn).length;
+  if(!chip||chip.dataset.helpMode!==mode){const replacement=developmentChip(type,owned.length,owned.filter(card=>turn>0&&card.boughtTurn===turn).length,pirate,coop,state?.richmanDeckVersion??1);replacement.dataset.cardType=type;replacement.dataset.helpMode=mode;if(chip)chip.replaceWith(replacement);else parent.append(replacement);chip=replacement;}
+  const newCount=owned.filter(card=>turn>0&&card.boughtTurn===turn).length;
   const label=`${DEVELOPMENT_LABELS[type]}: ${owned.length}${newCount?`, ${newCount} new this turn`:''}`;
   chip.setAttribute('aria-label',label);chip.title=label;chip.querySelector('.development-count')!.textContent=String(owned.length);
   let badge=chip.querySelector<HTMLElement>('.development-new');
@@ -874,7 +874,7 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
    const legend=document.createElement('span');legend.className='development-bank-legend';legend.textContent='× initial deck';
    const grid=document.createElement('div');grid.className='development-bank-grid';
    const counts=developmentCardCounts(!!s.rules?.richmanCards,s.richmanDeckVersion??1);
-   for(const card of developmentTypes(!!s.rules?.richmanCards,s.richmanDeckVersion??1)){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.className='development-bank-name';label.textContent=DEVELOPMENT_LABELS[card];const count=document.createElement('span');count.className='development-bank-count';count.textContent=`×${counts[card] ?? 0}`;count.setAttribute('aria-label',`${counts[card] ?? 0} cards in initial deck`);tile.append(developmentIcon(card),label,count);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s),s.richmanDeckVersion===3);grid.append(tile);}
+   for(const card of developmentTypes(!!s.rules?.richmanCards,s.richmanDeckVersion??1)){const tile=document.createElement('span');tile.className='development-bank-tile';tile.dataset.development=card;const label=document.createElement('span');label.className='development-bank-name';label.textContent=DEVELOPMENT_LABELS[card];const count=document.createElement('span');count.className='development-bank-count';count.textContent=`×${counts[card] ?? 0}`;count.setAttribute('aria-label',`${counts[card] ?? 0} cards in initial deck`);tile.append(developmentIcon(card),label,count);attachDevelopmentHelp(tile,card,usesHarborPirate(s),isHarbor(s),s.richmanDeckVersion??1);grid.append(tile);}
    stockPanel.replaceChildren(heading,legend,grid);stockPanel.dataset.catalogue=catalogueKey;
   }
   stockPanel.querySelector('strong')!.textContent=`Development cards left: ${projection?.public.deckCount ?? s.deck.length}`;
@@ -1008,7 +1008,7 @@ function renderContent(){queueMicrotask(()=>{document.querySelectorAll<HTMLEleme
   for(const card of ['equalize-rich','equalize-poor'] as const)if(specialPlayable(card,'action')&&withinFour)developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>play(card));
   for(const card of ['swap-terrain','earthquake'] as const)if(specialPlayable(card,'action'))developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>{specialTarget={card,playerId:viewer,turn:s.turn};targetMode='robber';render();});
   for(const card of ['upgrade','missile'] as const)if(specialPlayable(card,'action')&&(card==='missile'?Object.values(s.buildings).some(b=>b.kind==='city'):actor.hand.grain>=1&&actor.hand.ore>=1&&actor.cities>0&&Object.values(s.buildings).some(b=>b.kind==='settlement'&&b.playerId===viewer)))developmentAction(cardGrid,`Play ${DEVELOPMENT_LABELS[card]}`,card,()=>{specialTarget={card,playerId:viewer,turn:s.turn};targetMode='city';render();});
-  if(s.richmanDeckVersion===3&&specialPlayable('gem','action')){
+  if((s.richmanDeckVersion??1)>=3&&specialPlayable('gem','action')){
    const panel=()=>{const box=document.createElement('div');box.className='development-effect gem-panel';section.append(box);return box;};
    const box=panel(),pick=resourceChoice(box,'宝石单用 · 自选一张');
    developmentAction(box,'Play Gem','gem',()=>play('gem',{resource:pick()}));

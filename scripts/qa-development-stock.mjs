@@ -29,9 +29,9 @@ try{
  for(const richman of [false,true]){
   await page.evaluate(richman=>window.__stockFixture.load(false,richman,['knight','knight']),richman);
   assert.match(await bank.locator(':scope > strong').innerText(),/Development cards left:\s*2/);
-  assert.equal(await bank.locator('.development-bank-tile').count(),richman?12:5);
+  assert.equal(await bank.locator('.development-bank-tile').count(),richman?8:5);
   const expected=richman
-   ? [['knight','10'],['gem','3'],['road-building','2'],['invention','2'],['monopoly','1'],['equalize-rich','1'],['equalize-poor','1'],['swap-terrain','1'],['earthquake','1'],['controlled-roll','1'],['upgrade','1'],['missile','1']]
+   ? [['knight','7'],['gem','3'],['road-building','3'],['invention','3'],['monopoly','1'],['swap-terrain','2'],['earthquake','3'],['missile','3']]
    : [['knight','14'],['road-building','2'],['invention','2'],['monopoly','2'],['victory-point','5']];
   assert.deepEqual(await bank.locator('.development-bank-tile').evaluateAll(nodes=>nodes.map(node=>[node.dataset.development,node.querySelector('.development-bank-count')?.textContent?.replace('×','')??''])),expected,'catalogue shows fixed initial counts for the selected mode');
   const original=await snapshot();

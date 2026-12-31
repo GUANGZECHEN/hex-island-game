@@ -4,7 +4,7 @@ import { GENERATOR_VERSION, generateBoardSetup, type BoardSetup } from '../board
 import { beginHarbor, createHarborState, type GameMode, type HarborState } from './harbor.ts';
 import { usesTradeStations } from './trade-stations.ts';
 import { validateOptionalRules, type OptionalRules } from './optional-rules.ts';
-import { developmentDeck } from './development-stock.ts';
+import { CURRENT_RICHMAN_VERSION, developmentDeck } from './development-stock.ts';
 
 export const RESOURCES = ['lumber', 'brick', 'wool', 'grain', 'ore'] as const;
 export type Resource = typeof RESOURCES[number];
@@ -100,7 +100,11 @@ export function createGame(seed: number, ids: readonly string[], secureRandom?: 
   }
   const start = secureRandom ? secureIndex(secureRandom, ids.length) : drawIndex(randomState, ids.length); randomState = start.state ?? randomState;
   const game:GameState = { version: 1, rules, board, players: ids.map((id, seat) => ({ id, seat, hand: emptyHand(), cards: [], roads: 15, settlements: 5, cities: 4, knights: 0 })), bank: { lumber: 19, brick: 19, wool: 19, grain: 19, ore: 19 }, deck, randomState, playedCards: [], startingSeat: start.index, currentSeat: start.index, turn: 0, phase: 'setup-settlement', setupStep: 0, longestHolder: null, armyHolder: null, playedDevelopment: false, resumePhase: null, freeRoads: 0, winner: null, offer: null, dice: null, discards: {}, victims: [], pendingSettlement: null, buildings: {}, roads: {} };
-  if(rules.richmanCards)game.richmanDeckVersion=3;
+  if(rules.richmanCards){
+    game.richmanDeckVersion=CURRENT_RICHMAN_VERSION;
+    // Turn zero is setup. This gift is playable from the first normal roll phase.
+    for(const player of game.players)player.cards.push({type:'gem',boughtTurn:0});
+  }
   if(mode==='harbor-coop'){game.mode=mode;game.harbor=createHarborState();for(const p of game.players)for(const r of ['lumber','brick','wool','grain'] as const){p.hand[r]++;game.bank[r]--;}game.setupRoadEdges=[];game.phase=game.currentSeat===1?'setup-city':'setup-settlement';beginHarbor(game);}
   return game;
 }

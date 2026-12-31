@@ -1,3 +1,4 @@
+import {developmentDeck} from '../src/game/rules/development-stock.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, type GameState } from '../src/game/rules/state.ts';
@@ -9,6 +10,7 @@ const ids=['a','b','c'];
 const hand=(lumber=0)=>({lumber,brick:0,wool:0,grain:0,ore:0});
 function fixture():GameState {
  const state=createGame(7,ids,undefined,{rules:{catchUp:false,ships:false,richmanCards:true}});
+ state.richmanDeckVersion=3;state.deck=developmentDeck(true,3);for(const p of state.players)p.cards=[];
  state.currentSeat=0;state.phase='action';state.turn=3;return state;
 }
 function send(host:HostAuthority,playerId:string,revision:number,commandId:string,command:object){
@@ -23,6 +25,8 @@ test('lobby and public snapshots show total deck count without revealing composi
  assert.equal(messages.get('guest')!.filter(m=>m.type==='lobby').at(-1).data.rules.richmanCards,true);
  receive('guest',{type:'ready',ready:true});host.setHostReady(true);host.start(7);
  const pub=messages.get('guest')!.filter(m=>m.type==='snapshot').at(-1).data.public;
+ assert.equal(pub.richmanDeckVersion,4);assert.ok(pub.players.every((p:any)=>p.developmentCards===1));
+ assert.deepEqual(messages.get('guest')!.filter(m=>m.type==='snapshot').at(-1).data.private.cards,[{type:'gem',boughtTurn:0}]);
  assert.equal(pub.deckCount,25);assert.equal(Object.hasOwn(pub,'developmentStock'),false);
  assert.equal(Object.hasOwn(pub,'deck'),false);assert.ok(pub.players.every((p:any)=>!Object.hasOwn(p,'cards')&&!Object.hasOwn(p,'hand')));
  const classic=createGame(7,ids);assert.equal(classic.deck.length,25);assert.equal(classic.deck.filter(card=>card==='knight').length,14);
@@ -107,7 +111,7 @@ test('malformed vertex targets are rejected atomically by authority',()=>{
 test('development event is public and recovery rejects invalid metadata',()=>{
  const state=fixture();const vertex=createIslandBoard(state.board.layout,state.board.version).vertices[0].id;state.buildings[vertex]={playerId:'b',kind:'city'};state.players[0].cards=[{type:'missile',boughtTurn:1}];const host=new HostAuthority('richman',state,()=>0,0,()=>0);
  assert.equal(send(host,'a',0,'missile',{type:'play-card',card:'missile',vertexId:vertex}).ok,true);const checkpoint=host.checkpoint(),pub=host.spectatorSnapshot().public;assert.equal(pub.richmanDeckVersion,3);assert.equal(pub.lastDevelopmentEffect?.vertexId,vertex);assert.equal(pub.lastDevelopmentEffect?.targetPlayerId,'b');assert.deepEqual(Object.keys(pub.lastDevelopmentEffect!).sort(),['card','playerId','sequence','targetPlayerId','turn','vertexId']);assert.doesNotThrow(()=>HostAuthority.fromRecovery(checkpoint,()=>0,()=>0));
- const bad=structuredClone(checkpoint);(bad.state.lastDevelopmentEffect as any).vertexId=[vertex];assert.throws(()=>HostAuthority.fromRecovery(bad,()=>0,()=>0));const badVersion=structuredClone(checkpoint);(badVersion.state as any).richmanDeckVersion=4;assert.throws(()=>HostAuthority.fromRecovery(badVersion,()=>0,()=>0));
+ const bad=structuredClone(checkpoint);(bad.state.lastDevelopmentEffect as any).vertexId=[vertex];assert.throws(()=>HostAuthority.fromRecovery(bad,()=>0,()=>0));const badVersion=structuredClone(checkpoint);(badVersion.state as any).richmanDeckVersion=5;assert.throws(()=>HostAuthority.fromRecovery(badVersion,()=>0,()=>0));
 });
 
 test('recovery validates deck versions, private faces, played faces and target ownership',()=>{

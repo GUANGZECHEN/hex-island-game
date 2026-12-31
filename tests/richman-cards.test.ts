@@ -1,3 +1,4 @@
+import {developmentDeck} from '../src/game/rules/development-stock.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, RESOURCES, type Development, type GameState } from '../src/game/rules/state.ts';
@@ -8,7 +9,7 @@ import { updateLongestRoute } from '../src/game/rules/build.ts';
 const hand=(n=0)=>({lumber:n,brick:0,wool:0,grain:0,ore:0});
 function game(card?:Development):GameState {
  const s=createGame(7,['a','b','c'],undefined,{rules:{catchUp:false,ships:false,richmanCards:true}});
- s.currentSeat=0;s.phase='action';s.turn=3;if(card==='hibernate')s.richmanDeckVersion=1;if(card)s.players[0].cards=[{type:card,boughtTurn:2}];return s;
+ s.currentSeat=0;s.phase='action';s.turn=3;s.richmanDeckVersion=card==='hibernate'?1:3;s.deck=developmentDeck(true,s.richmanDeckVersion);for(const p of s.players)p.cards=[];if(card)s.players[0].cards=[{type:card,boughtTurn:2}];return s;
 }
 const play=(s:GameState,card:Exclude<Development,'victory-point'>,extra:object={})=>applyEconomyCommand(s,{type:'play-card',playerId:'a',card,...extra},()=>0);
 const size=(s:GameState)=>s.players.map(p=>RESOURCES.reduce((n,r)=>n+p.hand[r],0));

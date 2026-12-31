@@ -324,3 +324,7 @@ D066: The Product Owner approved background screening for Classic random maps, e
 ## 2026-12-27 — Gem combinations in Richman
 
 D067. The Product Owner selected deck option two, a 25-card version 3 with ten Knights and three Gems in place of the two Victory Points and one Knight. Follow the seven combinations in 01_product_scope and docs/game/RICHMAN_CARDS.md. The owner confirmed standalone resource exchange, one regular theft after the Knight monopoly, and coastal Earthquake targets with shared edges counted once. Ordinary Missile compensation becomes one grain and one ore. Preserve archived match rules, hidden card identities, single-play timing and D065 notice ordering. Architect classification is complex.
+
+## 2026-12-31 — Richman deck and opening Gem
+
+D068. The Product Owner selected option A with three Knights redistributed to Road Building, Invention and Swap Terrain, one to each. The v4 purchase deck contains seven Knights, three Gems, three Road Building, three Invention, one Monopoly, two Swap Terrain, three Earthquake and three Missile. Each player receives an extra Gem usable before their first roll. No initial delay, discount, draw choice or additional nuclear targeting restriction applies. Retain prior deck rules for recovered games. Architect classification is complex because this spans creation, shared state, UI and recovery.

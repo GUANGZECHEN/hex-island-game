@@ -1,3 +1,4 @@
+import {developmentDeck} from '../src/game/rules/development-stock.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createGame, type GameState, type Development} from '../src/game/rules/state.ts';
@@ -15,6 +16,10 @@ import {playedDevelopment} from '../src/game/ui/activity.ts';
 function game(card:Development){
  const s=createGame(22,['a','b','c'],()=>0,{rules:{catchUp:false,ships:true,richmanCards:true},boardLayout:'expanded-expanded'});
  s.phase='action';s.currentSeat=0;s.turn=7;
+ if(['upgrade','controlled-roll','equalize-rich','equalize-poor'].includes(card)){
+  s.richmanDeckVersion=3;s.deck=developmentDeck(true,3);for(const p of s.players)p.cards=[];
+ }
+ s.players[0].cards=[];
  for(const type of ['gem',card] as const){
   s.players[0].cards.push({type,boughtTurn:1});s.deck.splice(s.deck.indexOf(type),1);
  }

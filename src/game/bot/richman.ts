@@ -32,7 +32,7 @@ export function terrainSwap(state:GameState,id:string):[string,string]|null {
 export function gemPlay(state:GameState,id:string):EconomyCommand|null {
  const self=state.players.find(p=>p.id===id)!;
  const has=(type:string)=>self.cards.some(c=>c.type===type&&c.boughtTurn<state.turn);
- if(state.richmanDeckVersion!==3||!has('gem'))return null;
+ if((state.richmanDeckVersion??1)<3||!has('gem'))return null;
  const play={type:'play-card',playerId:id,fused:true} as const;
  if(has('upgrade')){
   const district=districtTargets(state,id).sort((a,b)=>b.vertexIds.length-a.vertexIds.length)[0];

@@ -7,10 +7,10 @@ import { HostAuthority, projectState, projectSpectatorState } from '../src/game/
 
 test('catalogue has fixed Classic and Richman types independent of deck composition',()=>{
  assert.deepEqual(developmentTypes(),['knight','road-building','invention','monopoly','victory-point']);
- assert.deepEqual(developmentTypes(true),['knight','gem','road-building','invention','monopoly','equalize-rich','equalize-poor','swap-terrain','earthquake','controlled-roll','upgrade','missile']);
+ assert.deepEqual(developmentTypes(true,3),['knight','gem','road-building','invention','monopoly','equalize-rich','equalize-poor','swap-terrain','earthquake','controlled-roll','upgrade','missile']);
  assert.deepEqual(developmentCardCounts(),{knight:14,'road-building':2,invention:2,monopoly:2,'victory-point':5});
- assert.deepEqual(developmentCardCounts(true),{knight:10,gem:3,'road-building':2,invention:2,'victory-point':0,monopoly:1,'equalize-rich':1,'equalize-poor':1,'swap-terrain':1,earthquake:1,hibernate:0,'controlled-roll':1,upgrade:1,missile:1});
- const classicDeck=developmentDeck(),richmanDeck=developmentDeck(true);
+ assert.deepEqual(developmentCardCounts(true,3),{knight:10,gem:3,'road-building':2,invention:2,'victory-point':0,monopoly:1,'equalize-rich':1,'equalize-poor':1,'swap-terrain':1,earthquake:1,hibernate:0,'controlled-roll':1,upgrade:1,missile:1});
+ const classicDeck=developmentDeck(),richmanDeck=developmentDeck(true,3);
  assert.ok(classicDeck.slice(0,14).every(card=>card==='knight'));assert.deepEqual(classicDeck.slice(14,20),['monopoly','monopoly','road-building','road-building','invention','invention']);
  assert.ok(richmanDeck.slice(0,10).every(card=>card==='knight'));assert.deepEqual(richmanDeck.slice(10,18),['gem','gem','gem','road-building','road-building','invention','invention','monopoly']);
 });
@@ -34,9 +34,9 @@ test('different purchased cards are indistinguishable to other players and spect
    assert.equal(result.ok,true);
   }
   assert.deepEqual(views(hosts[0]),views(hosts[1]));
-  for(const view of views(hosts[0])){assert.equal(view.public.deckCount,1);assert.ok(!JSON.stringify(view).includes('boughtTurn'));}
-  assert.equal(hosts[0].snapshot('a').private.cards[0].type,first);
-  assert.equal(hosts[1].snapshot('a').private.cards[0].type,second);
+  for(const view of views(hosts[0])){assert.equal(view.public.deckCount,1);assert.ok(!JSON.stringify(view.public).includes('boughtTurn'));if(view.private)assert.deepEqual(view.private.cards,state.players[1].cards);}
+  assert.equal(hosts[0].snapshot('a').private.cards.at(-1)!.type,first);
+  assert.equal(hosts[1].snapshot('a').private.cards.at(-1)!.type,second);
   assert.deepEqual(hosts[0].checkpoint().state.deck,[second]);
  }
 });

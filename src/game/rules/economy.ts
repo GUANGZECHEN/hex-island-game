@@ -1,3 +1,4 @@
+import { developmentTypes } from './development-stock.ts';
 import { robberVictims } from './turn.ts';
 import { canFuse, districtTargets, quakeHexes, type SwapMode } from './gem.ts';
 import { usesTradeStations } from './trade-stations.ts';
@@ -82,15 +83,14 @@ export function applyEconomyCommand(original:GameState, command:EconomyCommand, 
  if(command.type==='stop-free-roads' && state.phase==='free-road'){state.phase=state.resumePhase!;state.resumePhase=null;state.freeRoads=0;return state;}
  if(command.type==='play-card' && (state.phase==='roll'||state.phase==='action')) {
   if(state.sleepMarks?.[player.id])throw new Error('A sleeping player cannot play a development card.');
-  const special=['gem','equalize-rich','equalize-poor','swap-terrain','earthquake','hibernate','controlled-roll','upgrade','missile'];
-  if(special.includes(command.card)&&(!state.rules?.richmanCards||state.mode==='harbor-coop'))throw new Error('Optional development card unavailable.');
-  if(command.card==='hibernate'&&(state.richmanDeckVersion??1)>1 || (command.card==='upgrade'||command.card==='missile')&&(state.richmanDeckVersion??1)<2)throw new Error('Card unavailable in this deck version.');
+  const deck=developmentTypes(!!state.rules?.richmanCards&&!isHarbor(state),state.richmanDeckVersion??1);
+  if(!deck.includes(command.card))throw new Error('Card unavailable in this deck version.');
   if(state.playedDevelopment)throw new Error('A development card was already played this turn.');
   const index=player.cards.findIndex(c=>c.type===command.card && c.boughtTurn<state.turn);
   if(index<0)throw new Error('Card unavailable or purchased this turn.');
   const fused=command.fused===true;
   const gemIndex=player.cards.findIndex(c=>c.type==='gem'&&c.boughtTurn<state.turn);
-  if((command.card==='gem'||command.fused!==undefined)&&state.richmanDeckVersion!==3)throw new Error('Gem unavailable in this deck.');
+  if(command.fused!==undefined&&!deck.includes('gem'))throw new Error('Gem unavailable in this deck.');
   if(command.fused!==undefined&&(!fused||!canFuse(command.card)||gemIndex<0))throw new Error('Invalid Gem combination.');
   if(fused&&command.card==='swap-terrain'?!['terrain','numbers','both'].includes(command.swapMode!):command.swapMode!==undefined)throw new Error('Invalid swap mode.');
   const effect: import('./state.ts').DevelopmentPlayEffect={sequence:state.playedCards.length+(fused?2:1),turn:state.turn,playerId:player.id,card:command.card,...(fused?{fused:true}:{})};
@@ -113,7 +113,7 @@ export function applyEconomyCommand(original:GameState, command:EconomyCommand, 
    else {
     if(building.kind==='city'){
      owner.cities++;
-     grantFromBank(state.bank,owner.hand,{lumber:0,brick:0,wool:0,grain:fused?2:1,ore:fused||state.richmanDeckVersion!==3?2:1});
+     grantFromBank(state.bank,owner.hand,{lumber:0,brick:0,wool:0,grain:fused?2:1,ore:fused||!deck.includes('gem')?2:1});
     }
     if(fused){delete state.buildings[command.vertexId];updateLongestRoute(state);}
     else building.kind='settlement';

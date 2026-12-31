@@ -1,3 +1,4 @@
+import {developmentDeck} from '../src/game/rules/development-stock.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, type Development } from '../src/game/rules/state.ts';
@@ -9,7 +10,7 @@ import { specialTargetValid, type SpecialTarget } from '../src/game/ui/special-t
 import { playedDevelopment } from '../src/game/ui/activity.ts';
 import { DEVELOPMENT_LABELS } from '../src/game/ui/icons.ts';
 
-function fixture(card:Development){const s=createGame(9,['a','b','c'],undefined,{rules:{catchUp:false,ships:false,richmanCards:true}});if(card==='hibernate')s.richmanDeckVersion=1;s.currentSeat=0;s.turn=3;s.phase='action';s.players[0].cards=[{type:card,boughtTurn:1}];return s;}
+function fixture(card:Development){const s=createGame(9,['a','b','c'],undefined,{rules:{catchUp:false,ships:false,richmanCards:true}});s.richmanDeckVersion=card==='hibernate'?1:3;s.deck=developmentDeck(true,s.richmanDeckVersion);for(const p of s.players)p.cards=[];s.currentSeat=0;s.turn=3;s.phase='action';s.players[0].cards=[{type:card,boughtTurn:1}];return s;}
 test('controlled roll chooses a productive non-five total and produces a legal command',()=>{
  const s=fixture('controlled-roll');s.phase='roll';const geometry=createIslandBoard(s.board.layout,s.board.version);const tile=s.board.hexes.find(h=>h.resource&&h.hexId!==s.board.robberHexId)!;
  for(const h of s.board.hexes)if(h.token)h.token=6;tile.token=10;

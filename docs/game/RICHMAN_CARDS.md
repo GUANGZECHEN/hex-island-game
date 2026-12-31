@@ -6,34 +6,32 @@ Product Owner approval: 2026-12-11, amended 2026-12-19 by D059/D060. Architect c
 
 `richmanCards` is an independent, opt-in Classic rule alongside Harbor Ships and Catch-up. It is selected before a match, retained in complete restart settings and room setup, and included in authoritative state and recovery. Harbor Co-op does not use development cards. Existing Classic games without the option keep their original deck.
 
-## Version 3 deck with 25 cards (D067, 2026-12-27)
+## Version 4 deck with 25 cards (D068, 2026-12-31)
 
 | Card | Count |
 | --- | ---: |
-| Equalize Rich / 均富 | 1 |
-| Equalize Poor / 均贫 | 1 |
-| Monopoly | 1 |
-| Swap Terrain / 换地 | 1 |
-| Earthquake / 地震 | 1 |
-| Upgrade / 升级 | 1 |
-| Missile / 飞弹 | 1 |
-| Controlled Roll / 遥控骰子 | 1 |
-| Road Building | 2 |
-| Invention | 2 |
+| Knight | 7 |
 | Gem / 宝石 | 3 |
-| Knight | 10 |
+| Road Building | 3 |
+| Invention | 3 |
+| Monopoly | 1 |
+| Swap Terrain / 换地 | 2 |
+| Earthquake / 地震 | 3 |
+| Missile / 飞弹 | 3 |
 
-The purchase price remains one wool, one grain and one ore. Cards bought during the current turn cannot be played, and only one non-VP development card may be played per own turn. Except for Controlled Roll, action cards retain their existing roll-or-action timing. There are no VP cards in this deck. The concise Chinese hover descriptions omit the repeated cooldown and one-per-turn wording without changing enforcement.
+Each player starts with one additional Gem, including bots. A new match with N players has 25 cards in the deck and N in private hands. This opening gift is available before the first normal roll for a chosen resource or later for a combination. Setup remains placement only. Restoring a game preserves its hands exactly.
 
-New matches record `richmanDeckVersion: 3`. Version 2 retains 11 Knights, 2 Victory Points, no Gems and its old Missile compensation. A missing version identifies archived version 1, which retains twelve Knights, Hibernate and its original eleven-type catalogue instead of Upgrade and Missile. Recovery preserves existing private cards and deck order; it never silently replaces cards or reshuffles. A restart uses the current deck. Recovery rejects cards and pending effects incompatible with the recorded mode/version.
+The purchase price remains one wool, one grain and one ore. Cards bought during the current turn cannot be played, and only one non-VP development card may be played per own turn. Action cards retain their existing roll-or-action timing. There are no VP cards in this deck. The concise Chinese hover descriptions omit the repeated cooldown and one-per-turn wording without changing enforcement.
+
+New matches record `richmanDeckVersion: 4`. Version 3 retains its pre-D068 deck and the Upgrade combination. Version 2 retains 11 Knights, 2 Victory Points, no Gems and its old Missile compensation. A missing version identifies archived version 1, which retains twelve Knights, Hibernate and its original eleven-type catalogue instead of Upgrade and Missile. Recovery preserves existing private cards and deck order; it never silently replaces cards or reshuffles. A restart uses the current deck. Recovery rejects cards and pending effects incompatible with the recorded mode/version.
 
 ## Gem combinations
 
-A Gem can claim one chosen bank resource or combine with one eligible older card. Both must predate this turn. A combination consumes both cards together as the turn's single play. Knight moves the robber to a different productive tile, takes all opponents' resources of that tile's type, then uses ordinary theft among eligible neighbors still holding cards. It adds one Knight. Road Building grants up to four roads. Invention grants five freely chosen resources with repeats. Swap Terrain can exchange resources, number tokens or both, even if high numbers become adjacent. Earthquake affects all land tiles touching one vertex, including coastal vertices, and compensates each road once. Upgrade converts all owned settlements around one hex together at one grain and one ore each, requiring sufficient city pieces. Missile becomes a nuclear strike that destroys one settlement without compensation or one city for two grain and two ore to its owner. Ships are ineligible. Roads stay in place and Longest Road is recalculated. No other combinations are available.
+A Gem can claim one chosen bank resource or combine with one eligible older card. Both must predate this turn. A combination consumes both cards together as the turn's single play. Knight moves the robber to a different productive tile, takes all opponents' resources of that tile's type, then uses ordinary theft among eligible neighbors still holding cards. It adds one Knight. Road Building grants up to four roads. Invention grants five freely chosen resources with repeats. Swap Terrain can exchange resources, number tokens or both, even if high numbers become adjacent. Earthquake affects all land tiles touching one vertex, including coastal vertices, and compensates each road once. In version 3 only, Upgrade converts all owned settlements around one hex together at one grain and one ore each, requiring sufficient city pieces. Missile becomes a nuclear strike that destroys one settlement without compensation or one city for two grain and two ore to its owner. Ships are ineligible. Roads stay in place and Longest Road is recalculated. No other combinations are available.
 
 ## Ordinary card effects
 
-### Equalize Rich and Equalize Poor
+### Equalize Rich and Equalize Poor (versions 1–3 only)
 
 Both require the caster's resource-hand count to be no more than four below the largest resource-hand count. Development cards are excluded. Freeze all relevant counts before any transfer.
 
@@ -51,7 +49,7 @@ Permanently exchange the resource terrain kinds of two distinct productive land 
 
 Select a land hex and remove every existing road on its boundary. Process each edge once, including edges shared with neighboring hexes. Each road piece returns to its owner, and that owner independently receives one randomly chosen lumber or brick from the bank for that road. Buildings and ships remain. Recompute Longest Road using the existing award rules.
 
-### Upgrade
+### Upgrade (versions 2–3 only)
 
 Choose one of your own settlements and pay one grain plus one ore in addition to consuming the development card. An available city piece is required. Replace the settlement with your city on the same vertex; ownership, roads and port access remain. The resulting city has ordinary city victory points and production. Invalid targets, insufficient resources or absent city supply reject the entire command without spending anything.
 
@@ -63,7 +61,7 @@ The Product Owner explicitly confirmed that a target remains legal when its owne
 
 ### Hibernate (archived version 1 only)
 
-Hibernate is neither dealt nor playable in versions 2 and 3. The following behavior is retained only so existing version 1 games and pending effects can finish without changing players' owned cards.
+Hibernate is neither dealt nor playable in versions 2 through 4. The following behavior is retained only so existing version 1 games and pending effects can finish without changing players' owned cards.
 
 Choose another player. Their next turn still includes a normal roll, ordinary resource production and applicable Catch-up, but they cannot use development cards before rolling or perform optional actions afterward. Once mandatory roll consequences are complete, automatically end that turn exactly once. Other players' required discard actions remain available.
 
@@ -73,7 +71,7 @@ On seven, all ordinary discard obligations resolve normally. The player who play
 
 Persist public sleep status, caster identity and pending phases through recovery. During the delegated robber phase, authorize and time the caster; spectator and unrelated-player commands remain invalid. Roll visuals and resource-gain metadata still refer to the sleeping roller after automatic advancement.
 
-### Controlled Roll
+### Controlled Roll (versions 1–3 only)
 
 Use only during the caster's own pre-roll phase. Choose a total from **2, 3, 4, 5, 9, 10, 11, 12**. Record that pending total for the immediately upcoming normal roll. The regular Roll action consumes it, generates a legal two-die pair with that total, and resolves normal production and Catch-up exactly once. Totals 6, 7 and 8 are invalid. The card does not grant an extra roll or extra development-card play.
 

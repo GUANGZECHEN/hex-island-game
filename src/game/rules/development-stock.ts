@@ -24,23 +24,34 @@ const RICHMAN_DECK_ORDER_V2: readonly Development[] = [...RICHMAN_DECK_ORDER.fil
 
 const RICHMAN_COUNTS_V3 = Object.freeze({...RICHMAN_COUNTS_V2, knight:10, 'victory-point':0, gem:3} satisfies DevelopmentCounts);
 const RICHMAN_TYPES_V3: readonly Development[] = ['knight','gem',...RICHMAN_TYPES_V2.filter(x=>x!=='knight'&&x!=='victory-point')];
-export type DeckVersion=1|2|3;
-
-/** Fixed initial card totals for the enabled rules, independent of the deck. */
-export function developmentCardCounts(richmanCards = false, version:DeckVersion = 3): DevelopmentCounts {
- return richmanCards ? (version===1 ? RICHMAN_COUNTS_V1 : version===2 ? RICHMAN_COUNTS_V2 : RICHMAN_COUNTS_V3) : CLASSIC_COUNTS;
+const RICHMAN_COUNTS_V4 = Object.freeze({
+ knight:7, gem:3, 'road-building':3, invention:3, monopoly:1, 'swap-terrain':2, earthquake:3, missile:3,
+} satisfies DevelopmentCounts);
+const RICHMAN_TYPES_V4 = Object.freeze(Object.keys(RICHMAN_COUNTS_V4) as Development[]);
+const decks = {
+ 1: {counts:RICHMAN_COUNTS_V1, types:RICHMAN_TYPES, order:RICHMAN_DECK_ORDER},
+ 2: {counts:RICHMAN_COUNTS_V2, types:RICHMAN_TYPES_V2, order:RICHMAN_DECK_ORDER_V2},
+ 3: {counts:RICHMAN_COUNTS_V3, types:RICHMAN_TYPES_V3, order:RICHMAN_TYPES_V3},
+ 4: {counts:RICHMAN_COUNTS_V4, types:RICHMAN_TYPES_V4, order:RICHMAN_TYPES_V4},
+};
+export type DeckVersion=keyof typeof decks;
+export const CURRENT_RICHMAN_VERSION:DeckVersion=4;
+export function isDeckVersion(value:unknown):value is DeckVersion{
+ return typeof value==='number'&&Object.hasOwn(decks,value);
 }
 
-/** Fixed catalogue based only on the enabled rules, independent of the deck. */
-export function developmentTypes(richmanCards = false, version:DeckVersion = 3): readonly Development[] {
- return richmanCards ? (version===1 ? RICHMAN_TYPES : version===2 ? RICHMAN_TYPES_V2 : RICHMAN_TYPES_V3) : CLASSIC_TYPES;
+/** The opening gift is separate from the public purchase deck. */
+export function developmentCardCounts(richmanCards = false, version:DeckVersion = CURRENT_RICHMAN_VERSION): DevelopmentCounts {
+ return richmanCards ? decks[version].counts : CLASSIC_COUNTS;
 }
 
-/** Build the canonical, unshuffled initial deck for the selected rules. */
-export function developmentDeck(richmanCards = false, version:DeckVersion = 3): Development[] {
+export function developmentTypes(richmanCards = false, version:DeckVersion = CURRENT_RICHMAN_VERSION): readonly Development[] {
+ return richmanCards ? decks[version].types : CLASSIC_TYPES;
+}
+
+/** Preserve each historical pre-shuffle order for seeded games. */
+export function developmentDeck(richmanCards = false, version:DeckVersion = CURRENT_RICHMAN_VERSION): Development[] {
  const counts = developmentCardCounts(richmanCards, version);
- // Preserve the historical pre-shuffle order so seeded games keep their
- // existing card outcomes while counts remain defined in one canonical map.
- const order = richmanCards ? (version===1 ? RICHMAN_DECK_ORDER : version===2 ? RICHMAN_DECK_ORDER_V2 : RICHMAN_TYPES_V3) : CLASSIC_DECK_ORDER;
+ const order = richmanCards ? decks[version].order : CLASSIC_DECK_ORDER;
  return order.flatMap(type => Array.from({length: counts[type] ?? 0}, () => type));
 }

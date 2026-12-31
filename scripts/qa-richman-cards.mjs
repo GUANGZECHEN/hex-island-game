@@ -19,6 +19,7 @@ import {applyEconomyCommand as fixtureEconomy} from './game/rules/economy.ts';
   localUndoState=null;pendingLocalUndo=null;targetMode=null;specialTarget=null;localPaused=false;localActionDeadlines.clear();
   const s=createGame(24680,['Player 1','Player 2','Player 3'],()=>0,{rules:{catchUp:false,ships:false,richmanCards:true}});
   if(card==='hibernate')s.richmanDeckVersion=1;
+  else if(['upgrade','equalize-rich','equalize-poor','controlled-roll'].includes(card))s.richmanDeckVersion=3;
   s.currentSeat=0;s.turn=10;s.phase=card==='controlled-roll'?'roll':'action';s.playedDevelopment=false;s.players[0].cards=[{type:card,boughtTurn:0}];
   if(fused)s.players[0].cards.push({type:'gem',boughtTurn:0});
   if(card==='upgrade'||card==='missile'){const vertex=fixtureGeometry(s.board.layout,s.board.version).hexes[0].vertexIds[0];s.buildings[vertex]={playerId:card==='upgrade'?'Player 1':'Player 2',kind:card==='upgrade'?'settlement':'city'};s.players[0].hand.grain=2;s.players[0].hand.ore=2;}
@@ -77,7 +78,10 @@ try{
  assert.match(await page.locator('#turn-action-clock-seconds').innerText(),/^01:([12]\d|30)$/);
  await page.locator('#local-restart').click();assert.equal(await page.locator('#local-map-draft-richman').isChecked(),true);await page.locator('#local-map-cancel').click();
  await capture('setup-desktop');
- const bank=page.locator('#development-bank');assert.equal(await bank.locator('.development-bank-tile').count(),12);
+ const bank=page.locator('#development-bank');assert.equal(await bank.locator('.development-bank-tile').count(),8);
+ assert.equal(await page.locator('#cards [data-card-type="gem"] .development-count').textContent(),'1');
+ assert.equal(await page.locator('#cards .development-new').count(),0);
+ assert.equal(await bank.locator('[data-development="upgrade"],[data-development="controlled-roll"],[data-development^="equalize-"]').count(),0);
  for(const card of ['gem','equalize-rich','equalize-poor','swap-terrain','earthquake','controlled-roll','upgrade','missile']){
   await page.evaluate(card=>window.__richmanFixture.load(card),card);
   await page.waitForFunction(card=>{const image=document.querySelector('#cards .development-art[data-development-icon="'+card+'"] img');return image&&image.complete&&image.naturalWidth>0;},card,{timeout:15000});

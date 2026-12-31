@@ -1,5 +1,5 @@
 import { canFuse, quakeHexes } from '../rules/gem.ts';
-import { developmentTypes } from '../rules/development-stock.ts';
+import { developmentTypes, isDeckVersion } from '../rules/development-stock.ts';
 import { validateHarborState } from '../rules/harbor.ts';
 import { robberVictims } from '../rules/turn.ts';
 import { validateOptionalRules } from '../rules/optional-rules.ts';
@@ -46,7 +46,7 @@ export function validateSavedBoard(state:GameState, declared?:unknown):BoardLayo
   if(!board||!isBoardLayout(layout)||(board.layout!==undefined&&board.layout!==layout))throw new Error('Saved game board layout is invalid.');
   const {min,max}=boardPlayerRange(layout);
   if(!Array.isArray(state.players)||state.players.length<min||state.players.length>max)throw new Error('Saved game player count is invalid.');
-  if(state.richmanDeckVersion===3){
+  if((state.richmanDeckVersion??1)>=3){
     const original=generateBoardSetup(board.seed,layout,board.version);
     const tokens=(hexes:typeof original.hexes)=>hexes.map(h=>JSON.stringify(h.token)).sort().join('|');
     if(!Array.isArray(board.hexes)||tokens(board.hexes)!==tokens(original.hexes)||original.hexes.some((h,i)=>h.hexId!==board.hexes[i]?.hexId||(h.token===null)!==(board.hexes[i].token===null)))throw new Error('Invalid saved token distribution.');
@@ -61,7 +61,7 @@ export function validateSavedBoard(state:GameState, declared?:unknown):BoardLayo
   const expected=generateBoardSetup(board.seed,layout,board.version);
   const sameHexes=Array.isArray(board.hexes)&&board.hexes.length===expected.hexes.length&&expected.hexes.every((hex,index)=>{
     const saved=board.hexes[index];
-    return saved?.hexId===hex.hexId&&(state.richmanDeckVersion===3||saved.token===hex.token)&&(state.rules?.richmanCards ? (hex.resource===null ? saved.terrain===hex.terrain&&saved.resource===null : saved.resource!==null) : saved.terrain===hex.terrain&&saved.resource===hex.resource);
+    return saved?.hexId===hex.hexId&&((state.richmanDeckVersion??1)>=3||saved.token===hex.token)&&(state.rules?.richmanCards ? (hex.resource===null ? saved.terrain===hex.terrain&&saved.resource===null : saved.resource!==null) : saved.terrain===hex.terrain&&saved.resource===hex.resource);
   });
   const terrainPairs=(hexes:typeof expected.hexes)=>hexes.map(h=>`${h.terrain}:${h.resource}`).sort().join('|');
   if(state.rules?.richmanCards&&terrainPairs(board.hexes)!==terrainPairs(expected.hexes))throw new Error(`Invalid saved ${boardName} terrain.`);
@@ -86,7 +86,7 @@ export function validateSavedBoard(state:GameState, declared?:unknown):BoardLayo
 
 /** Reject corrupted pending effects before restoring an authority checkpoint. */
 export function validateDevelopmentMetadata(state:GameState):void {
- if(state.richmanDeckVersion!==undefined&&state.richmanDeckVersion!==1&&state.richmanDeckVersion!==2&&state.richmanDeckVersion!==3)throw new Error('Invalid deck version.');
+ if(state.richmanDeckVersion!==undefined&&!isDeckVersion(state.richmanDeckVersion))throw new Error('Invalid deck version.');
  if((state.richmanDeckVersion??1)>=2&&state.sleepMarks&&Object.keys(state.sleepMarks).length)throw new Error('Invalid v2 hibernation marks.');
  const rich=!!state.rules?.richmanCards&&state.mode!=='harbor-coop';
  if(state.richmanDeckVersion!==undefined&&!rich)throw new Error('Invalid deck version for rules.');
@@ -98,7 +98,7 @@ export function validateDevelopmentMetadata(state:GameState):void {
   const invalid=()=>{throw new Error('Invalid development effect target.');};
   if(!e||!Object.hasOwn(extras,e.card))invalid();
   if(e.fused!==undefined){
-   if(e.fused!==true||state.richmanDeckVersion!==3||!canFuse(e.card)||state.playedCards[e.sequence-2]!=='gem')invalid();
+   if(e.fused!==true||!allowed.includes('gem')||!canFuse(e.card)||state.playedCards[e.sequence-2]!=='gem')invalid();
    extras.knight=['resource','hexId'];extras.earthquake=['vertexId','hexIds','roads'];
    extras.upgrade=['hexId','vertexIds','targetPlayerId'];extras['swap-terrain'].push('swapMode');
    extras[e.card].push('fused');
@@ -137,7 +137,7 @@ export function validateRichmanState(state:GameState):void {
   const ids=new Set(state.players.map(p=>p.id));
   for(const [target,caster] of Object.entries(marks))if(!state.rules?.richmanCards||state.mode==='harbor-coop'||!ids.has(target)||typeof caster!=='string'||!ids.has(caster)||target===caster)throw new Error('Invalid saved hibernation marks.');
  }
- if(state.pendingControlledRoll!==undefined&&(!state.rules?.richmanCards||state.mode==='harbor-coop'||state.phase!=='roll'||!state.playedDevelopment||!!marks?.[state.players[state.currentSeat]?.id]||![2,3,4,5,9,10,11,12].includes(state.pendingControlledRoll)))throw new Error('Invalid saved controlled roll.');
+ if(state.pendingControlledRoll!==undefined&&(!allowed.includes('controlled-roll')||!state.rules?.richmanCards||state.mode==='harbor-coop'||state.phase!=='roll'||!state.playedDevelopment||!!marks?.[state.players[state.currentSeat]?.id]||![2,3,4,5,9,10,11,12].includes(state.pendingControlledRoll)))throw new Error('Invalid saved controlled roll.');
 }
 
 /** A reconnect may replay aggregate gains, but never another player's hand or resource types. */
