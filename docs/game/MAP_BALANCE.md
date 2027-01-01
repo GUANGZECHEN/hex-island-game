@@ -1,0 +1,13 @@
+# Classic random maps
+
+Use Random map in the local lobby, the local new-game dialog or the host room settings. Balanced is the default. Competitive narrows the accepted range. Random and Harbor Co-op use the original shuffle. A fixed seed (including the initial seed 1) stays fixed until the user asks for a new map. Typing a seed cancels automatic replacement. The picker is not part of a saved game.
+
+Seats follow the match roster. A bot game uses one human plus the bots, hotseat uses the player selector, and an online host uses reserved player seats including disconnected players waiting to rejoin. Spectators are separate. A solo host previews for two. Changes to the number of seats, layout, ships or screening level invalidate queued seeds. A previously rolled balanced selection is refreshed in the editable lobby. A published change follows the normal readiness reset. No automatic resizing of Standard beyond four players.
+
+## Initial tuning
+
+- Try up to three batches of 50 ordinary seeds. Reject extreme per-resource pip totals (outside 65–138% of the expectation for its tile count), a single number, no tile with at least three pips, more than two red tiles for one resource, or one tile supplying over 65% of its resource. Reject three identical producing resources on a vertex or a best point over two pips above the best independent alternative.
+- Rank spatial clustering, regional pip differences, strong matching ports and exceptional grain/ore sites. Take up to ten candidates per batch. Cache only geometry across evaluations.
+- Simulate 24 complete settlement drafts per candidate, four variations for each of six strategies. Block the selected vertex and all direct neighbors. Compare both settlements together using production, coverage, second-house starting cards, port utility, and possible expansion two edges away. Ship maps increase the value of port access. Road competition, later trades, robber play and victory odds are outside this opening heuristic.
+- Compare the spread of mean seat scores against their overall mean. Balanced allows 11.5% and a production-only spread of 2.75 pips. Competitive allows 7.5% and 2 pips. Randomly draw from up to five or two top qualifying boards respectively. After three unsuccessful batches keep the previous seed and report a retry. No unfiltered substitution.
+- Each editable preview has a private worker queue of up to five seeds. Closing or reconfiguring it discards outdated work. Browsers without module workers run one bounded search on demand. Only the selected seed enters the existing preview and start flow. Manual seed replication never depends on this heuristic.

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+ <defs>
+  <radialGradient id="glow"><stop stop-color="#6ffeff"/><stop offset="1" stop-color="#412786" stop-opacity="0"/></radialGradient>
+  <linearGradient id="rim" x2=".25" y2="1"><stop stop-color="#fffbca"/><stop offset=".5" stop-color="#e9ae34"/><stop offset="1" stop-color="#824511"/></linearGradient>
+ </defs>
+ <circle cx="60" cy="60" r="58" fill="url(#glow)"/>
+ <g stroke-linejoin="round"><path d="M10 48 33 20H87L110 48 60 105Z" fill="#442779" stroke="#45274e" stroke-width="9"/>
+ <path d="M10 48 33 20H87L110 48 60 105Z" fill="#7eabf8" stroke="url(#rim)" stroke-width="6"/>
+ <path d="M12 48 34 23 38 48Z" fill="#bcffff"/><path d="M34 23H86L60 47Z" fill="#fcffff"/>
+ <path d="M34 23 60 47 38 48Z" fill="#56efff"/><path d="M60 47 86 23 82 48" fill="#14a6eb"/>
+ <path d="M82 48 86 23 108 48" fill="#9fffff"/><path d="M12 48H108L60 101" fill="#5145bc"/>
+ <path d="M12 48H38L60 101" fill="#13c9ff"/><path d="M38 48H82L60 101" fill="#1474ef"/><path d="M38 48H82L53 66" fill="#39e5fe"/>
+ <path d="M12 48H108M38 48 60 101 82 48" stroke="#edffff" stroke-width="1.7" fill="none"/></g>
+ <path fill="white" d="m32 8 4 17 16 4-16 4-4 17-4-17-15-4 15-4zM93 62l3 11 10 3-10 3-3 11-3-11-10-3 10-3z"/>
+</svg>
